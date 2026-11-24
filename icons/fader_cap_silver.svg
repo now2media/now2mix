@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="64" viewBox="0 0 36 64">
+  <defs>
+    <linearGradient id="bodyBase" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f4f4f6"/>
+      <stop offset="10%" stop-color="#b4b6be"/>
+      <stop offset="38%" stop-color="#6e717a"/>
+      <stop offset="46%" stop-color="#22242a"/>
+      <stop offset="54%" stop-color="#1e2026"/>
+      <stop offset="62%" stop-color="#7c808a"/>
+      <stop offset="86%" stop-color="#dcdee4"/>
+      <stop offset="94%" stop-color="#8b8e98"/>
+      <stop offset="100%" stop-color="#3a3d45"/>
+    </linearGradient>
+    <linearGradient id="sideSheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.32"/>
+      <stop offset="16%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="84%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.38"/>
+    </linearGradient>
+  </defs>
+  <!-- Drop shadow -->
+  <rect x="3" y="4" width="30" height="58" rx="5" fill="#000000" fill-opacity="0.55"/>
+  <!-- Outer metallic shell -->
+  <rect x="3" y="2" width="30" height="57" rx="4.5" fill="url(#bodyBase)" stroke="#111216" stroke-width="1.4"/>
+  <rect x="3.7" y="2.7" width="28.6" height="55.6" rx="4" fill="url(#sideSheen)"/>
+  <!-- Top specular bevel -->
+  <line x1="6.5" y1="4.2" x2="29.5" y2="4.2" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.2" stroke-linecap="round"/>
+  <!-- Upper tactile Soundcraft grip ribs -->
+  <g stroke="#2a2c33" stroke-opacity="0.65" stroke-width="1">
+    <line x1="6" y1="9" x2="30" y2="9"/>
+    <line x1="6" y1="12" x2="30" y2="12"/>
+    <line x1="6" y1="15" x2="30" y2="15"/>
+    <line x1="6" y1="18" x2="30" y2="18"/>
+    <line x1="6" y1="21" x2="30" y2="21"/>
+  </g>
+  <!-- Recessed center saddle & white Hairline Index -->
+  <rect x="4" y="26.5" width="28" height="8" fill="#131519"/>
+  <line x1="4.5" y1="30.5" x2="31.5" y2="30.5" stroke="#ffffff" stroke-width="2.4"/>
+  <!-- Lower tactile Soundcraft grip ribs -->
+  <g stroke="#32353e" stroke-opacity="0.55" stroke-width="1">
+    <line x1="6" y1="39" x2="30" y2="39"/>
+    <line x1="6" y1="42" x2="30" y2="42"/>
+    <line x1="6" y1="45" x2="30" y2="45"/>
+    <line x1="6" y1="48" x2="30" y2="48"/>
+    <line x1="6" y1="51" x2="30" y2="51"/>
+  </g>
+  <!-- Lower specular ridge -->
+  <line x1="6.5" y1="54.5" x2="29.5" y2="54.5" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.1" stroke-linecap="round"/>
+</svg>

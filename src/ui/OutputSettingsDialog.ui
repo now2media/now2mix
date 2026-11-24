@@ -1,0 +1,2139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>OutputSettingsDialog</class>
+ <widget class="QDialog" name="OutputSettingsDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>780</width>
+    <height>690</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Outputs, Recording &amp; Streaming Settings</string>
+  </property>
+  <property name="windowIcon">
+   <iconset resource="../../resources.qrc">
+    <normaloff>:/icon-mix.png</normaloff>:/icon-mix.png</iconset>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout">
+   <item>
+    <widget class="QTabWidget" name="outputTabs">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="tabMasterFormat">
+      <attribute name="title">
+       <string>Settings</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="tabMasterLayout">
+       <item>
+        <widget class="QGroupBox" name="groupMasterFmt">
+         <property name="title">
+          <string>Master Production Video / Audio Format</string>
+         </property>
+         <layout class="QFormLayout" name="masterFmtForm">
+          <item row="0" column="0">
+           <widget class="QLabel" name="lblMasterVid">
+            <property name="text">
+             <string>Video Resolution &amp; FPS:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QComboBox" name="comboMasterVideoFormat"/>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="lblMasterAud">
+            <property name="text">
+             <string>Audio Sample Format:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QComboBox" name="comboMasterAudioFormat"/>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="groupStinger">
+         <property name="title">
+          <string>Stinger Transition Animation</string>
+         </property>
+         <layout class="QFormLayout" name="stingerForm">
+          <item row="0" column="0">
+           <widget class="QLabel" name="lblStingerPath">
+            <property name="text">
+             <string>Stinger Folder:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <layout class="QHBoxLayout" name="stingerBrowseRow">
+            <item>
+             <widget class="QLineEdit" name="editStingerPattern">
+              <property name="placeholderText">
+               <string>Select folder containing Stinger PNG sequence...</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="btnBrowseStinger">
+              <property name="text">
+               <string>Select Folder...</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="lblStingerDur">
+            <property name="text">
+             <string>Duration (ms):</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QSpinBox" name="spinStingerDurationMs">
+            <property name="minimum">
+             <number>100</number>
+            </property>
+            <property name="maximum">
+             <number>10000</number>
+            </property>
+            <property name="singleStep">
+             <number>100</number>
+            </property>
+            <property name="value">
+             <number>1000</number>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="groupOverlaySettings">
+         <property name="title">
+          <string>Overlay Transition</string>
+         </property>
+         <layout class="QFormLayout" name="overlaySettingsForm">
+          <item row="0" column="0">
+           <widget class="QLabel" name="lblOverlayDur">
+            <property name="text">
+             <string>Overlay Fade Duration (ms):</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QSpinBox" name="spinOverlayDurationMs">
+            <property name="minimum">
+             <number>40</number>
+            </property>
+            <property name="maximum">
+             <number>10000</number>
+            </property>
+            <property name="singleStep">
+             <number>100</number>
+            </property>
+            <property name="value">
+             <number>400</number>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="groupOutputRouting">
+         <property name="title">
+          <string>Outputs 1–4 / Overlays</string>
+         </property>
+         <layout class="QFormLayout" name="outRouteForm">
+          <item row="0" column="0">
+           <widget class="QLabel" name="lblSelOut">
+            <property name="text">
+             <string>Select Output:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QComboBox" name="comboSelectOutputBus">
+            <item>
+             <property name="text">
+              <string>Output 1 (Main)</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Output 2 (Aux 1)</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Output 3 (Aux 2)</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Output 4 (Aux 3)</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="lblOutBase">
+            <property name="text">
+             <string>Video Feed:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QComboBox" name="comboOutputBaseSource"/>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="lblOutOvs">
+            <property name="text">
+             <string>Visible Overlays:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <layout class="QGridLayout" name="outOvGrid">
+            <item row="0" column="0">
+             <widget class="QCheckBox" name="chkOutOv1">
+              <property name="text">
+               <string>Overlay 1</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="1">
+             <widget class="QCheckBox" name="chkOutOv2">
+              <property name="text">
+               <string>Overlay 2</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="2">
+             <widget class="QCheckBox" name="chkOutOv3">
+              <property name="text">
+               <string>Overlay 3</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="3">
+             <widget class="QCheckBox" name="chkOutOv4">
+              <property name="text">
+               <string>Overlay 4</string>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="0">
+             <widget class="QCheckBox" name="chkOutOv5">
+              <property name="text">
+               <string>Overlay 5</string>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="1">
+             <widget class="QCheckBox" name="chkOutOv6">
+              <property name="text">
+               <string>Overlay 6</string>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="2">
+             <widget class="QCheckBox" name="chkOutOv7">
+              <property name="text">
+               <string>Overlay 7</string>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="3">
+             <widget class="QCheckBox" name="chkOutOv8">
+              <property name="text">
+               <string>Overlay 8</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="lblMasterMvLayout">
+            <property name="text">
+             <string>Multiview Layout:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="QComboBox" name="comboMasterMvLayout">
+            <item><property name="text"><string>Preview/Program Top</string></property></item>
+            <item><property name="text"><string>Preview/Program Bottom</string></property></item>
+            <item><property name="text"><string>Preview/Program Left</string></property></item>
+            <item><property name="text"><string>Preview/Program Right</string></property></item>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="applyMasterRow">
+         <item>
+          <spacer name="applyMasterSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnApplyMasterFormat">
+           <property name="styleSheet">
+            <string notr="true">QPushButton { background-color: #1d4ed8; color: #ffffff; font-weight: bold; padding: 6px 14px; }</string>
+           </property>
+           <property name="text">
+            <string>Apply Settings</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="masterVertSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabRecording">
+      <attribute name="title">
+       <string>Recording</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="tabRecordingLayout">
+       <item>
+        <widget class="QTabWidget" name="recorderSubTabs">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="recSubTab1">
+          <attribute name="title">
+           <string>Recorder 1</string>
+          </attribute>
+          <layout class="QFormLayout" name="recForm1">
+           <item row="0" column="0">
+            <widget class="QLabel" name="lblRecEnable1">
+             <property name="text"><string>Recorder Status:</string></property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkRecEnabled_1">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Record when Master REC is pressed)</string></property>
+             <property name="checked"><bool>true</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="lblRecBus1">
+             <property name="text"><string>Source Output:</string></property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QComboBox" name="comboRecOutputBus_1">
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="lblRecFolder1">
+             <property name="text"><string>Destination Folder:</string></property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <layout class="QHBoxLayout" name="recFolderRow1">
+             <item><widget class="QLineEdit" name="editRecFolder_1"/></item>
+             <item><widget class="QPushButton" name="btnBrowseRecFolder_1"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="3" column="0">
+            <widget class="QLabel" name="lblRecPrefix1">
+             <property name="text"><string>File Name Prefix:</string></property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QLineEdit" name="editRecPrefix_1">
+             <property name="text"><string>now2mix_rec1</string></property>
+            </widget>
+           </item>
+           <item row="4" column="0">
+            <widget class="QLabel" name="lblRecCont1">
+             <property name="text"><string>Container Format:</string></property>
+            </widget>
+           </item>
+           <item row="4" column="1">
+            <widget class="QComboBox" name="comboRecContainer_1"/>
+           </item>
+           <item row="5" column="0">
+            <widget class="QLabel" name="lblRecVCodec1">
+             <property name="text"><string>Video Encoder:</string></property>
+            </widget>
+           </item>
+           <item row="5" column="1">
+            <widget class="QComboBox" name="comboRecVideoCodec_1"/>
+           </item>
+           <item row="6" column="0">
+            <widget class="QLabel" name="lblRecACodec1">
+             <property name="text"><string>Audio Encoder:</string></property>
+            </widget>
+           </item>
+           <item row="6" column="1">
+            <widget class="QComboBox" name="comboRecAudioCodec_1"/>
+           </item>
+           <item row="7" column="0">
+            <widget class="QLabel" name="lblRecAudCh1">
+             <property name="text"><string>Audio Channels:</string></property>
+            </widget>
+           </item>
+           <item row="7" column="1">
+            <widget class="QComboBox" name="comboRecAudioChannels_1"/>
+           </item>
+           <item row="8" column="0">
+            <widget class="QLabel" name="lblRecBitrates1">
+             <property name="text"><string>Bitrates &amp; Auto-Split:</string></property>
+            </widget>
+           </item>
+           <item row="8" column="1">
+            <layout class="QHBoxLayout" name="recRatesRow1">
+             <item><widget class="QLabel" name="lblRecVBit1"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecVideoBitrate_1">
+               <property name="minimum"><number>1000</number></property>
+               <property name="maximum"><number>300000</number></property>
+               <property name="singleStep"><number>1000</number></property>
+               <property name="value"><number>15000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblRecABit1"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecAudioBitrate_1">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>512</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>192</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblRecSplit1"><property name="text"><string>Split (min):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecSplitMinutes_1">
+               <property name="maximum"><number>720</number></property>
+               <property name="value"><number>0</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="recSubTab2">
+          <attribute name="title">
+           <string>Recorder 2</string>
+          </attribute>
+          <layout class="QFormLayout" name="recForm2">
+           <item row="0" column="0">
+            <widget class="QLabel" name="lblRecEnable2">
+             <property name="text"><string>Recorder Status:</string></property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkRecEnabled_2">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Record when Master REC is pressed)</string></property>
+             <property name="checked"><bool>false</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="lblRecBus2">
+             <property name="text"><string>Source Output:</string></property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QComboBox" name="comboRecOutputBus_2">
+             <property name="currentIndex"><number>1</number></property>
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="lblRecFolder2">
+             <property name="text"><string>Destination Folder:</string></property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <layout class="QHBoxLayout" name="recFolderRow2">
+             <item><widget class="QLineEdit" name="editRecFolder_2"/></item>
+             <item><widget class="QPushButton" name="btnBrowseRecFolder_2"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="3" column="0">
+            <widget class="QLabel" name="lblRecPrefix2">
+             <property name="text"><string>File Name Prefix:</string></property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QLineEdit" name="editRecPrefix_2">
+             <property name="text"><string>now2mix_rec2</string></property>
+            </widget>
+           </item>
+           <item row="4" column="0">
+            <widget class="QLabel" name="lblRecCont2">
+             <property name="text"><string>Container Format:</string></property>
+            </widget>
+           </item>
+           <item row="4" column="1">
+            <widget class="QComboBox" name="comboRecContainer_2"/>
+           </item>
+           <item row="5" column="0">
+            <widget class="QLabel" name="lblRecVCodec2">
+             <property name="text"><string>Video Encoder:</string></property>
+            </widget>
+           </item>
+           <item row="5" column="1">
+            <widget class="QComboBox" name="comboRecVideoCodec_2"/>
+           </item>
+           <item row="6" column="0">
+            <widget class="QLabel" name="lblRecACodec2">
+             <property name="text"><string>Audio Encoder:</string></property>
+            </widget>
+           </item>
+           <item row="6" column="1">
+            <widget class="QComboBox" name="comboRecAudioCodec_2"/>
+           </item>
+           <item row="7" column="0">
+            <widget class="QLabel" name="lblRecAudCh2">
+             <property name="text"><string>Audio Channels:</string></property>
+            </widget>
+           </item>
+           <item row="7" column="1">
+            <widget class="QComboBox" name="comboRecAudioChannels_2"/>
+           </item>
+           <item row="8" column="0">
+            <widget class="QLabel" name="lblRecBitrates2">
+             <property name="text"><string>Bitrates &amp; Auto-Split:</string></property>
+            </widget>
+           </item>
+           <item row="8" column="1">
+            <layout class="QHBoxLayout" name="recRatesRow2">
+             <item><widget class="QLabel" name="lblRecVBit2"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecVideoBitrate_2">
+               <property name="minimum"><number>1000</number></property>
+               <property name="maximum"><number>300000</number></property>
+               <property name="singleStep"><number>1000</number></property>
+               <property name="value"><number>15000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblRecABit2"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecAudioBitrate_2">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>512</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>192</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblRecSplit2"><property name="text"><string>Split (min):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecSplitMinutes_2">
+               <property name="maximum"><number>720</number></property>
+               <property name="value"><number>0</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="recSubTab3">
+          <attribute name="title">
+           <string>Recorder 3</string>
+          </attribute>
+          <layout class="QFormLayout" name="recForm3">
+           <item row="0" column="0">
+            <widget class="QLabel" name="lblRecEnable3">
+             <property name="text"><string>Recorder Status:</string></property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkRecEnabled_3">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Record when Master REC is pressed)</string></property>
+             <property name="checked"><bool>false</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="lblRecBus3">
+             <property name="text"><string>Source Output:</string></property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QComboBox" name="comboRecOutputBus_3">
+             <property name="currentIndex"><number>2</number></property>
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="lblRecFolder3">
+             <property name="text"><string>Destination Folder:</string></property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <layout class="QHBoxLayout" name="recFolderRow3">
+             <item><widget class="QLineEdit" name="editRecFolder_3"/></item>
+             <item><widget class="QPushButton" name="btnBrowseRecFolder_3"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="3" column="0">
+            <widget class="QLabel" name="lblRecPrefix3">
+             <property name="text"><string>File Name Prefix:</string></property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QLineEdit" name="editRecPrefix_3">
+             <property name="text"><string>now2mix_rec3</string></property>
+            </widget>
+           </item>
+           <item row="4" column="0">
+            <widget class="QLabel" name="lblRecCont3">
+             <property name="text"><string>Container Format:</string></property>
+            </widget>
+           </item>
+           <item row="4" column="1">
+            <widget class="QComboBox" name="comboRecContainer_3"/>
+           </item>
+           <item row="5" column="0">
+            <widget class="QLabel" name="lblRecVCodec3">
+             <property name="text"><string>Video Encoder:</string></property>
+            </widget>
+           </item>
+           <item row="5" column="1">
+            <widget class="QComboBox" name="comboRecVideoCodec_3"/>
+           </item>
+           <item row="6" column="0">
+            <widget class="QLabel" name="lblRecACodec3">
+             <property name="text"><string>Audio Encoder:</string></property>
+            </widget>
+           </item>
+           <item row="6" column="1">
+            <widget class="QComboBox" name="comboRecAudioCodec_3"/>
+           </item>
+           <item row="7" column="0">
+            <widget class="QLabel" name="lblRecAudCh3">
+             <property name="text"><string>Audio Channels:</string></property>
+            </widget>
+           </item>
+           <item row="7" column="1">
+            <widget class="QComboBox" name="comboRecAudioChannels_3"/>
+           </item>
+           <item row="8" column="0">
+            <widget class="QLabel" name="lblRecBitrates3">
+             <property name="text"><string>Bitrates &amp; Auto-Split:</string></property>
+            </widget>
+           </item>
+           <item row="8" column="1">
+            <layout class="QHBoxLayout" name="recRatesRow3">
+             <item><widget class="QLabel" name="lblRecVBit3"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecVideoBitrate_3">
+               <property name="minimum"><number>1000</number></property>
+               <property name="maximum"><number>300000</number></property>
+               <property name="singleStep"><number>1000</number></property>
+               <property name="value"><number>15000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblRecABit3"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecAudioBitrate_3">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>512</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>192</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblRecSplit3"><property name="text"><string>Split (min):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinRecSplitMinutes_3">
+               <property name="maximum"><number>720</number></property>
+               <property name="value"><number>0</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblRecStats">
+         <property name="styleSheet">
+          <string notr="true">background-color: #10131a; border: 1px solid #2d3242; border-radius: 4px; padding: 8px; font-family: monospace;</string>
+         </property>
+         <property name="text">
+          <string>Status: Idle</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="recActionsRow">
+         <item>
+          <widget class="QPushButton" name="btnSaveRecSettings">
+           <property name="text">
+            <string>Save Recording Settings</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnSplitRecNow">
+           <property name="text">
+            <string>Split Active Files Now</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="recActSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnStartStopRec">
+           <property name="minimumSize">
+            <size>
+             <width>180</width>
+             <height>34</height>
+            </size>
+           </property>
+           <property name="icon">
+            <iconset resource="../../resources.qrc">
+             <normaloff>:/icons/record.svg</normaloff>:/icons/record.svg</iconset>
+           </property>
+           <property name="text">
+            <string>Start Recording</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="recVertSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabStreaming">
+      <attribute name="title">
+       <string>Live Stream</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="tabStreamingLayout">
+       <item>
+        <widget class="QTabWidget" name="streamSubTabs">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="streamSubTab1">
+          <attribute name="title"><string>Stream 1</string></attribute>
+          <layout class="QFormLayout" name="streamOutForm1">
+           <item row="0" column="0"><widget class="QLabel" name="lblStrEn1"><property name="text"><string>Stream Status:</string></property></widget></item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkStreamEnabled_1">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Start when Master STREAM is pressed)</string></property>
+             <property name="checked"><bool>true</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0"><widget class="QLabel" name="lblStrName1"><property name="text"><string>Stream Name:</string></property></widget></item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="editStreamName_1">
+             <property name="placeholderText"><string>Optional custom name (e.g. YouTube Main)</string></property>
+            </widget>
+           </item>
+           <item row="2" column="0"><widget class="QLabel" name="lblStrBus1"><property name="text"><string>Source Output:</string></property></widget></item>
+           <item row="2" column="1">
+            <widget class="QComboBox" name="comboStreamOutputBus_1">
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="3" column="0"><widget class="QLabel" name="lblStrPlat1"><property name="text"><string>Platform:</string></property></widget></item>
+           <item row="3" column="1"><widget class="QComboBox" name="comboStreamPlatform_1"/></item>
+           <item row="4" column="0"><widget class="QLabel" name="lblStrReg1"><property name="text"><string>Server / Region:</string></property></widget></item>
+           <item row="4" column="1"><widget class="QComboBox" name="comboStreamRegion_1"/></item>
+           <item row="5" column="0"><widget class="QLabel" name="lblStrUrl1"><property name="text"><string>Server URL:</string></property></widget></item>
+           <item row="5" column="1">
+            <widget class="QLineEdit" name="editStreamOutUrl_1">
+             <property name="placeholderText"><string>rtmp://server/live   or   rtmps://server:443/live</string></property>
+            </widget>
+           </item>
+           <item row="6" column="0"><widget class="QLabel" name="lblStrKey1"><property name="text"><string>Stream Key:</string></property></widget></item>
+           <item row="6" column="1">
+            <layout class="QHBoxLayout" name="strKeyRow1">
+             <item><widget class="QLineEdit" name="editStreamOutKey_1"><property name="echoMode"><enum>QLineEdit::EchoMode::Password</enum></property><property name="placeholderText"><string>Paste platform stream key here...</string></property></widget></item>
+             <item><widget class="QCheckBox" name="chkShowStreamKey_1"><property name="text"><string>Show</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="7" column="0"><widget class="QLabel" name="lblStrCodec1"><property name="text"><string>Video Encoder:</string></property></widget></item>
+           <item row="7" column="1"><widget class="QComboBox" name="comboStreamVideoCodec_1"/></item>
+           <item row="8" column="0"><widget class="QLabel" name="lblStrAudCh1"><property name="text"><string>Audio Channels:</string></property></widget></item>
+           <item row="8" column="1"><widget class="QComboBox" name="comboStreamAudioChannels_1"/></item>
+           <item row="9" column="0"><widget class="QLabel" name="lblStrBitrates1"><property name="text"><string>Stream Bitrates:</string></property></widget></item>
+           <item row="9" column="1">
+            <layout class="QHBoxLayout" name="strRateRow1">
+             <item><widget class="QLabel" name="lblStrVBit1"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamVideoBitrate_1">
+               <property name="minimum"><number>500</number></property>
+               <property name="maximum"><number>50000</number></property>
+               <property name="singleStep"><number>500</number></property>
+               <property name="value"><number>6000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblStrABit1"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamAudioBitrate_1">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>320</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>160</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_1"><property name="text"><string>Save Local Copy:</string></property></widget></item>
+           <item row="10" column="1">
+            <layout class="QHBoxLayout" name="strCopyRow1">
+             <item><widget class="QLineEdit" name="editStreamCopyPath_1"><property name="placeholderText"><string>Optional local folder for stream .mp4 backup...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnBrowseStreamCopy_1"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="11" column="0" colspan="2">
+            <widget class="QGroupBox" name="groupStreamAdvanced_1">
+             <property name="title"><string>Advanced Encoder Settings</string></property>
+             <property name="checkable"><bool>true</bool></property>
+             <property name="checked"><bool>false</bool></property>
+             <layout class="QGridLayout" name="streamAdvGrid1">
+              <item row="0" column="0"><widget class="QLabel" name="lblStrAdvEnc1"><property name="text"><string>Rate / Preset:</string></property></widget></item>
+              <item row="0" column="1"><widget class="QComboBox" name="comboStreamRateControl_1"/></item>
+              <item row="0" column="2"><widget class="QComboBox" name="comboStreamPreset_1"/></item>
+              <item row="0" column="3"><widget class="QLabel" name="lblStrAdvProf1"><property name="text"><string>Profile / Tune:</string></property></widget></item>
+              <item row="0" column="4"><widget class="QComboBox" name="comboStreamProfile_1"/></item>
+              <item row="0" column="5"><widget class="QComboBox" name="comboStreamTune_1"/></item>
+              <item row="1" column="0"><widget class="QLabel" name="lblStrAdvProt1"><property name="text"><string>GOP (sec):</string></property></widget></item>
+              <item row="1" column="1">
+               <widget class="QSpinBox" name="spinStreamKeyframeSec_1">
+                <property name="minimum"><number>1</number></property>
+                <property name="maximum"><number>10</number></property>
+                <property name="value"><number>2</number></property>
+               </widget>
+              </item>
+              <item row="1" column="2"><widget class="QLabel" name="lblStrAdvCustom1"><property name="text"><string>Custom Params:</string></property></widget></item>
+              <item row="1" column="3" colspan="3">
+               <widget class="QLineEdit" name="editStreamCustomParams_1">
+                <property name="placeholderText"><string>Optional encoder options (e.g. bframes=0 threads=4)</string></property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="streamSubTab2">
+          <attribute name="title"><string>Stream 2</string></attribute>
+          <layout class="QFormLayout" name="streamOutForm2">
+           <item row="0" column="0"><widget class="QLabel" name="lblStrEn2"><property name="text"><string>Stream Status:</string></property></widget></item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkStreamEnabled_2">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Start when Master STREAM is pressed)</string></property>
+             <property name="checked"><bool>false</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0"><widget class="QLabel" name="lblStrName2"><property name="text"><string>Stream Name:</string></property></widget></item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="editStreamName_2">
+             <property name="placeholderText"><string>Optional custom name (e.g. YouTube Main)</string></property>
+            </widget>
+           </item>
+           <item row="2" column="0"><widget class="QLabel" name="lblStrBus2"><property name="text"><string>Source Output:</string></property></widget></item>
+           <item row="2" column="1">
+            <widget class="QComboBox" name="comboStreamOutputBus_2">
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="3" column="0"><widget class="QLabel" name="lblStrPlat2"><property name="text"><string>Platform:</string></property></widget></item>
+           <item row="3" column="1"><widget class="QComboBox" name="comboStreamPlatform_2"/></item>
+           <item row="4" column="0"><widget class="QLabel" name="lblStrReg2"><property name="text"><string>Server / Region:</string></property></widget></item>
+           <item row="4" column="1"><widget class="QComboBox" name="comboStreamRegion_2"/></item>
+           <item row="5" column="0"><widget class="QLabel" name="lblStrUrl2"><property name="text"><string>Server URL:</string></property></widget></item>
+           <item row="5" column="1">
+            <widget class="QLineEdit" name="editStreamOutUrl_2">
+             <property name="placeholderText"><string>rtmp://server/live   or   rtmps://server:443/live</string></property>
+            </widget>
+           </item>
+           <item row="6" column="0"><widget class="QLabel" name="lblStrKey2"><property name="text"><string>Stream Key:</string></property></widget></item>
+           <item row="6" column="1">
+            <layout class="QHBoxLayout" name="strKeyRow2">
+             <item><widget class="QLineEdit" name="editStreamOutKey_2"><property name="echoMode"><enum>QLineEdit::EchoMode::Password</enum></property><property name="placeholderText"><string>Paste platform stream key here...</string></property></widget></item>
+             <item><widget class="QCheckBox" name="chkShowStreamKey_2"><property name="text"><string>Show</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="7" column="0"><widget class="QLabel" name="lblStrCodec2"><property name="text"><string>Video Encoder:</string></property></widget></item>
+           <item row="7" column="1"><widget class="QComboBox" name="comboStreamVideoCodec_2"/></item>
+           <item row="8" column="0"><widget class="QLabel" name="lblStrAudCh2"><property name="text"><string>Audio Channels:</string></property></widget></item>
+           <item row="8" column="1"><widget class="QComboBox" name="comboStreamAudioChannels_2"/></item>
+           <item row="9" column="0"><widget class="QLabel" name="lblStrBitrates2"><property name="text"><string>Stream Bitrates:</string></property></widget></item>
+           <item row="9" column="1">
+            <layout class="QHBoxLayout" name="strRateRow2">
+             <item><widget class="QLabel" name="lblStrVBit2"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamVideoBitrate_2">
+               <property name="minimum"><number>500</number></property>
+               <property name="maximum"><number>50000</number></property>
+               <property name="singleStep"><number>500</number></property>
+               <property name="value"><number>6000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblStrABit2"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamAudioBitrate_2">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>320</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>160</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_2"><property name="text"><string>Save Local Copy:</string></property></widget></item>
+           <item row="10" column="1">
+            <layout class="QHBoxLayout" name="strCopyRow2">
+             <item><widget class="QLineEdit" name="editStreamCopyPath_2"><property name="placeholderText"><string>Optional local folder for stream .mp4 backup...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnBrowseStreamCopy_2"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="11" column="0" colspan="2">
+            <widget class="QGroupBox" name="groupStreamAdvanced_2">
+             <property name="title"><string>Advanced Encoder Settings</string></property>
+             <property name="checkable"><bool>true</bool></property>
+             <property name="checked"><bool>false</bool></property>
+             <layout class="QGridLayout" name="streamAdvGrid2">
+              <item row="0" column="0"><widget class="QLabel" name="lblStrAdvEnc2"><property name="text"><string>Rate / Preset:</string></property></widget></item>
+              <item row="0" column="1"><widget class="QComboBox" name="comboStreamRateControl_2"/></item>
+              <item row="0" column="2"><widget class="QComboBox" name="comboStreamPreset_2"/></item>
+              <item row="0" column="3"><widget class="QLabel" name="lblStrAdvProf2"><property name="text"><string>Profile / Tune:</string></property></widget></item>
+              <item row="0" column="4"><widget class="QComboBox" name="comboStreamProfile_2"/></item>
+              <item row="0" column="5"><widget class="QComboBox" name="comboStreamTune_2"/></item>
+              <item row="1" column="0"><widget class="QLabel" name="lblStrAdvProt2"><property name="text"><string>GOP (sec):</string></property></widget></item>
+              <item row="1" column="1">
+               <widget class="QSpinBox" name="spinStreamKeyframeSec_2">
+                <property name="minimum"><number>1</number></property>
+                <property name="maximum"><number>10</number></property>
+                <property name="value"><number>2</number></property>
+               </widget>
+              </item>
+              <item row="1" column="2"><widget class="QLabel" name="lblStrAdvCustom2"><property name="text"><string>Custom Params:</string></property></widget></item>
+              <item row="1" column="3" colspan="3">
+               <widget class="QLineEdit" name="editStreamCustomParams_2">
+                <property name="placeholderText"><string>Optional encoder options (e.g. bframes=0 threads=4)</string></property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="streamSubTab3">
+          <attribute name="title"><string>Stream 3</string></attribute>
+          <layout class="QFormLayout" name="streamOutForm3">
+           <item row="0" column="0"><widget class="QLabel" name="lblStrEn3"><property name="text"><string>Stream Status:</string></property></widget></item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkStreamEnabled_3">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Start when Master STREAM is pressed)</string></property>
+             <property name="checked"><bool>false</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0"><widget class="QLabel" name="lblStrName3"><property name="text"><string>Stream Name:</string></property></widget></item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="editStreamName_3">
+             <property name="placeholderText"><string>Optional custom name (e.g. YouTube Main)</string></property>
+            </widget>
+           </item>
+           <item row="2" column="0"><widget class="QLabel" name="lblStrBus3"><property name="text"><string>Source Output:</string></property></widget></item>
+           <item row="2" column="1">
+            <widget class="QComboBox" name="comboStreamOutputBus_3">
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="3" column="0"><widget class="QLabel" name="lblStrPlat3"><property name="text"><string>Platform:</string></property></widget></item>
+           <item row="3" column="1"><widget class="QComboBox" name="comboStreamPlatform_3"/></item>
+           <item row="4" column="0"><widget class="QLabel" name="lblStrReg3"><property name="text"><string>Server / Region:</string></property></widget></item>
+           <item row="4" column="1"><widget class="QComboBox" name="comboStreamRegion_3"/></item>
+           <item row="5" column="0"><widget class="QLabel" name="lblStrUrl3"><property name="text"><string>Server URL:</string></property></widget></item>
+           <item row="5" column="1">
+            <widget class="QLineEdit" name="editStreamOutUrl_3">
+             <property name="placeholderText"><string>rtmp://server/live   or   rtmps://server:443/live</string></property>
+            </widget>
+           </item>
+           <item row="6" column="0"><widget class="QLabel" name="lblStrKey3"><property name="text"><string>Stream Key:</string></property></widget></item>
+           <item row="6" column="1">
+            <layout class="QHBoxLayout" name="strKeyRow3">
+             <item><widget class="QLineEdit" name="editStreamOutKey_3"><property name="echoMode"><enum>QLineEdit::EchoMode::Password</enum></property><property name="placeholderText"><string>Paste platform stream key here...</string></property></widget></item>
+             <item><widget class="QCheckBox" name="chkShowStreamKey_3"><property name="text"><string>Show</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="7" column="0"><widget class="QLabel" name="lblStrCodec3"><property name="text"><string>Video Encoder:</string></property></widget></item>
+           <item row="7" column="1"><widget class="QComboBox" name="comboStreamVideoCodec_3"/></item>
+           <item row="8" column="0"><widget class="QLabel" name="lblStrAudCh3"><property name="text"><string>Audio Channels:</string></property></widget></item>
+           <item row="8" column="1"><widget class="QComboBox" name="comboStreamAudioChannels_3"/></item>
+           <item row="9" column="0"><widget class="QLabel" name="lblStrBitrates3"><property name="text"><string>Stream Bitrates:</string></property></widget></item>
+           <item row="9" column="1">
+            <layout class="QHBoxLayout" name="strRateRow3">
+             <item><widget class="QLabel" name="lblStrVBit3"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamVideoBitrate_3">
+               <property name="minimum"><number>500</number></property>
+               <property name="maximum"><number>50000</number></property>
+               <property name="singleStep"><number>500</number></property>
+               <property name="value"><number>6000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblStrABit3"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamAudioBitrate_3">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>320</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>160</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_3"><property name="text"><string>Save Local Copy:</string></property></widget></item>
+           <item row="10" column="1">
+            <layout class="QHBoxLayout" name="strCopyRow3">
+             <item><widget class="QLineEdit" name="editStreamCopyPath_3"><property name="placeholderText"><string>Optional local folder for stream .mp4 backup...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnBrowseStreamCopy_3"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="11" column="0" colspan="2">
+            <widget class="QGroupBox" name="groupStreamAdvanced_3">
+             <property name="title"><string>Advanced Encoder Settings</string></property>
+             <property name="checkable"><bool>true</bool></property>
+             <property name="checked"><bool>false</bool></property>
+             <layout class="QGridLayout" name="streamAdvGrid3">
+              <item row="0" column="0"><widget class="QLabel" name="lblStrAdvEnc3"><property name="text"><string>Rate / Preset:</string></property></widget></item>
+              <item row="0" column="1"><widget class="QComboBox" name="comboStreamRateControl_3"/></item>
+              <item row="0" column="2"><widget class="QComboBox" name="comboStreamPreset_3"/></item>
+              <item row="0" column="3"><widget class="QLabel" name="lblStrAdvProf3"><property name="text"><string>Profile / Tune:</string></property></widget></item>
+              <item row="0" column="4"><widget class="QComboBox" name="comboStreamProfile_3"/></item>
+              <item row="0" column="5"><widget class="QComboBox" name="comboStreamTune_3"/></item>
+              <item row="1" column="0"><widget class="QLabel" name="lblStrAdvProt3"><property name="text"><string>GOP (sec):</string></property></widget></item>
+              <item row="1" column="1">
+               <widget class="QSpinBox" name="spinStreamKeyframeSec_3">
+                <property name="minimum"><number>1</number></property>
+                <property name="maximum"><number>10</number></property>
+                <property name="value"><number>2</number></property>
+               </widget>
+              </item>
+              <item row="1" column="2"><widget class="QLabel" name="lblStrAdvCustom3"><property name="text"><string>Custom Params:</string></property></widget></item>
+              <item row="1" column="3" colspan="3">
+               <widget class="QLineEdit" name="editStreamCustomParams_3">
+                <property name="placeholderText"><string>Optional encoder options (e.g. bframes=0 threads=4)</string></property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="streamSubTab4">
+          <attribute name="title"><string>Stream 4</string></attribute>
+          <layout class="QFormLayout" name="streamOutForm4">
+           <item row="0" column="0"><widget class="QLabel" name="lblStrEn4"><property name="text"><string>Stream Status:</string></property></widget></item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkStreamEnabled_4">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Start when Master STREAM is pressed)</string></property>
+             <property name="checked"><bool>false</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0"><widget class="QLabel" name="lblStrName4"><property name="text"><string>Stream Name:</string></property></widget></item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="editStreamName_4">
+             <property name="placeholderText"><string>Optional custom name (e.g. YouTube Main)</string></property>
+            </widget>
+           </item>
+           <item row="2" column="0"><widget class="QLabel" name="lblStrBus4"><property name="text"><string>Source Output:</string></property></widget></item>
+           <item row="2" column="1">
+            <widget class="QComboBox" name="comboStreamOutputBus_4">
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="3" column="0"><widget class="QLabel" name="lblStrPlat4"><property name="text"><string>Platform:</string></property></widget></item>
+           <item row="3" column="1"><widget class="QComboBox" name="comboStreamPlatform_4"/></item>
+           <item row="4" column="0"><widget class="QLabel" name="lblStrReg4"><property name="text"><string>Server / Region:</string></property></widget></item>
+           <item row="4" column="1"><widget class="QComboBox" name="comboStreamRegion_4"/></item>
+           <item row="5" column="0"><widget class="QLabel" name="lblStrUrl4"><property name="text"><string>Server URL:</string></property></widget></item>
+           <item row="5" column="1">
+            <widget class="QLineEdit" name="editStreamOutUrl_4">
+             <property name="placeholderText"><string>rtmp://server/live   or   rtmps://server:443/live</string></property>
+            </widget>
+           </item>
+           <item row="6" column="0"><widget class="QLabel" name="lblStrKey4"><property name="text"><string>Stream Key:</string></property></widget></item>
+           <item row="6" column="1">
+            <layout class="QHBoxLayout" name="strKeyRow4">
+             <item><widget class="QLineEdit" name="editStreamOutKey_4"><property name="echoMode"><enum>QLineEdit::EchoMode::Password</enum></property><property name="placeholderText"><string>Paste platform stream key here...</string></property></widget></item>
+             <item><widget class="QCheckBox" name="chkShowStreamKey_4"><property name="text"><string>Show</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="7" column="0"><widget class="QLabel" name="lblStrCodec4"><property name="text"><string>Video Encoder:</string></property></widget></item>
+           <item row="7" column="1"><widget class="QComboBox" name="comboStreamVideoCodec_4"/></item>
+           <item row="8" column="0"><widget class="QLabel" name="lblStrAudCh4"><property name="text"><string>Audio Channels:</string></property></widget></item>
+           <item row="8" column="1"><widget class="QComboBox" name="comboStreamAudioChannels_4"/></item>
+           <item row="9" column="0"><widget class="QLabel" name="lblStrBitrates4"><property name="text"><string>Stream Bitrates:</string></property></widget></item>
+           <item row="9" column="1">
+            <layout class="QHBoxLayout" name="strRateRow4">
+             <item><widget class="QLabel" name="lblStrVBit4"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamVideoBitrate_4">
+               <property name="minimum"><number>500</number></property>
+               <property name="maximum"><number>50000</number></property>
+               <property name="singleStep"><number>500</number></property>
+               <property name="value"><number>6000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblStrABit4"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamAudioBitrate_4">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>320</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>160</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_4"><property name="text"><string>Save Local Copy:</string></property></widget></item>
+           <item row="10" column="1">
+            <layout class="QHBoxLayout" name="strCopyRow4">
+             <item><widget class="QLineEdit" name="editStreamCopyPath_4"><property name="placeholderText"><string>Optional local folder for stream .mp4 backup...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnBrowseStreamCopy_4"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="11" column="0" colspan="2">
+            <widget class="QGroupBox" name="groupStreamAdvanced_4">
+             <property name="title"><string>Advanced Encoder Settings</string></property>
+             <property name="checkable"><bool>true</bool></property>
+             <property name="checked"><bool>false</bool></property>
+             <layout class="QGridLayout" name="streamAdvGrid4">
+              <item row="0" column="0"><widget class="QLabel" name="lblStrAdvEnc4"><property name="text"><string>Rate / Preset:</string></property></widget></item>
+              <item row="0" column="1"><widget class="QComboBox" name="comboStreamRateControl_4"/></item>
+              <item row="0" column="2"><widget class="QComboBox" name="comboStreamPreset_4"/></item>
+              <item row="0" column="3"><widget class="QLabel" name="lblStrAdvProf4"><property name="text"><string>Profile / Tune:</string></property></widget></item>
+              <item row="0" column="4"><widget class="QComboBox" name="comboStreamProfile_4"/></item>
+              <item row="0" column="5"><widget class="QComboBox" name="comboStreamTune_4"/></item>
+              <item row="1" column="0"><widget class="QLabel" name="lblStrAdvProt4"><property name="text"><string>GOP (sec):</string></property></widget></item>
+              <item row="1" column="1">
+               <widget class="QSpinBox" name="spinStreamKeyframeSec_4">
+                <property name="minimum"><number>1</number></property>
+                <property name="maximum"><number>10</number></property>
+                <property name="value"><number>2</number></property>
+               </widget>
+              </item>
+              <item row="1" column="2"><widget class="QLabel" name="lblStrAdvCustom4"><property name="text"><string>Custom Params:</string></property></widget></item>
+              <item row="1" column="3" colspan="3">
+               <widget class="QLineEdit" name="editStreamCustomParams_4">
+                <property name="placeholderText"><string>Optional encoder options (e.g. bframes=0 threads=4)</string></property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="streamSubTab5">
+          <attribute name="title"><string>Stream 5</string></attribute>
+          <layout class="QFormLayout" name="streamOutForm5">
+           <item row="0" column="0"><widget class="QLabel" name="lblStrEn5"><property name="text"><string>Stream Status:</string></property></widget></item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="chkStreamEnabled_5">
+             <property name="styleSheet"><string notr="true">font-weight: bold;</string></property>
+             <property name="text"><string>Active (Start when Master STREAM is pressed)</string></property>
+             <property name="checked"><bool>false</bool></property>
+            </widget>
+           </item>
+           <item row="1" column="0"><widget class="QLabel" name="lblStrName5"><property name="text"><string>Stream Name:</string></property></widget></item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="editStreamName_5">
+             <property name="placeholderText"><string>Optional custom name (e.g. YouTube Main)</string></property>
+            </widget>
+           </item>
+           <item row="2" column="0"><widget class="QLabel" name="lblStrBus5"><property name="text"><string>Source Output:</string></property></widget></item>
+           <item row="2" column="1">
+            <widget class="QComboBox" name="comboStreamOutputBus_5">
+             <item><property name="text"><string>Output 1 (Main)</string></property></item>
+             <item><property name="text"><string>Output 2 (Aux 1)</string></property></item>
+             <item><property name="text"><string>Output 3 (Aux 2)</string></property></item>
+             <item><property name="text"><string>Output 4 (Aux 3)</string></property></item>
+            </widget>
+           </item>
+           <item row="3" column="0"><widget class="QLabel" name="lblStrPlat5"><property name="text"><string>Platform:</string></property></widget></item>
+           <item row="3" column="1"><widget class="QComboBox" name="comboStreamPlatform_5"/></item>
+           <item row="4" column="0"><widget class="QLabel" name="lblStrReg5"><property name="text"><string>Server / Region:</string></property></widget></item>
+           <item row="4" column="1"><widget class="QComboBox" name="comboStreamRegion_5"/></item>
+           <item row="5" column="0"><widget class="QLabel" name="lblStrUrl5"><property name="text"><string>Server URL:</string></property></widget></item>
+           <item row="5" column="1">
+            <widget class="QLineEdit" name="editStreamOutUrl_5">
+             <property name="placeholderText"><string>rtmp://server/live   or   rtmps://server:443/live</string></property>
+            </widget>
+           </item>
+           <item row="6" column="0"><widget class="QLabel" name="lblStrKey5"><property name="text"><string>Stream Key:</string></property></widget></item>
+           <item row="6" column="1">
+            <layout class="QHBoxLayout" name="strKeyRow5">
+             <item><widget class="QLineEdit" name="editStreamOutKey_5"><property name="echoMode"><enum>QLineEdit::EchoMode::Password</enum></property><property name="placeholderText"><string>Paste platform stream key here...</string></property></widget></item>
+             <item><widget class="QCheckBox" name="chkShowStreamKey_5"><property name="text"><string>Show</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="7" column="0"><widget class="QLabel" name="lblStrCodec5"><property name="text"><string>Video Encoder:</string></property></widget></item>
+           <item row="7" column="1"><widget class="QComboBox" name="comboStreamVideoCodec_5"/></item>
+           <item row="8" column="0"><widget class="QLabel" name="lblStrAudCh5"><property name="text"><string>Audio Channels:</string></property></widget></item>
+           <item row="8" column="1"><widget class="QComboBox" name="comboStreamAudioChannels_5"/></item>
+           <item row="9" column="0"><widget class="QLabel" name="lblStrBitrates5"><property name="text"><string>Stream Bitrates:</string></property></widget></item>
+           <item row="9" column="1">
+            <layout class="QHBoxLayout" name="strRateRow5">
+             <item><widget class="QLabel" name="lblStrVBit5"><property name="text"><string>Video (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamVideoBitrate_5">
+               <property name="minimum"><number>500</number></property>
+               <property name="maximum"><number>50000</number></property>
+               <property name="singleStep"><number>500</number></property>
+               <property name="value"><number>6000</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblStrABit5"><property name="text"><string>Audio (kbps):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamAudioBitrate_5">
+               <property name="minimum"><number>64</number></property>
+               <property name="maximum"><number>320</number></property>
+               <property name="singleStep"><number>32</number></property>
+               <property name="value"><number>160</number></property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_5"><property name="text"><string>Save Local Copy:</string></property></widget></item>
+           <item row="10" column="1">
+            <layout class="QHBoxLayout" name="strCopyRow5">
+             <item><widget class="QLineEdit" name="editStreamCopyPath_5"><property name="placeholderText"><string>Optional local folder for stream .mp4 backup...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnBrowseStreamCopy_5"><property name="text"><string>Browse...</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="11" column="0" colspan="2">
+            <widget class="QGroupBox" name="groupStreamAdvanced_5">
+             <property name="title"><string>Advanced Encoder Settings</string></property>
+             <property name="checkable"><bool>true</bool></property>
+             <property name="checked"><bool>false</bool></property>
+             <layout class="QGridLayout" name="streamAdvGrid5">
+              <item row="0" column="0"><widget class="QLabel" name="lblStrAdvEnc5"><property name="text"><string>Rate / Preset:</string></property></widget></item>
+              <item row="0" column="1"><widget class="QComboBox" name="comboStreamRateControl_5"/></item>
+              <item row="0" column="2"><widget class="QComboBox" name="comboStreamPreset_5"/></item>
+              <item row="0" column="3"><widget class="QLabel" name="lblStrAdvProf5"><property name="text"><string>Profile / Tune:</string></property></widget></item>
+              <item row="0" column="4"><widget class="QComboBox" name="comboStreamProfile_5"/></item>
+              <item row="0" column="5"><widget class="QComboBox" name="comboStreamTune_5"/></item>
+              <item row="1" column="0"><widget class="QLabel" name="lblStrAdvProt5"><property name="text"><string>GOP (sec):</string></property></widget></item>
+              <item row="1" column="1">
+               <widget class="QSpinBox" name="spinStreamKeyframeSec_5">
+                <property name="minimum"><number>1</number></property>
+                <property name="maximum"><number>10</number></property>
+                <property name="value"><number>2</number></property>
+               </widget>
+              </item>
+              <item row="1" column="2"><widget class="QLabel" name="lblStrAdvCustom5"><property name="text"><string>Custom Params:</string></property></widget></item>
+              <item row="1" column="3" colspan="3">
+               <widget class="QLineEdit" name="editStreamCustomParams_5">
+                <property name="placeholderText"><string>Optional encoder options (e.g. bframes=0 threads=4)</string></property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblStreamStats">
+         <property name="styleSheet">
+          <string notr="true">background-color: #10131a; border: 1px solid #2d3242; border-radius: 4px; padding: 8px; font-family: monospace;</string>
+         </property>
+         <property name="text">
+          <string>Stream Status: Offline</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="strActionRow">
+         <item>
+          <widget class="QPushButton" name="btnSaveStreamSettings">
+           <property name="text">
+            <string>Save Stream Settings</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="strActSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnStartStopStream">
+           <property name="minimumSize">
+            <size>
+             <width>180</width>
+             <height>34</height>
+            </size>
+           </property>
+           <property name="icon">
+            <iconset resource="../../resources.qrc">
+             <normaloff>:/icons/stream.svg</normaloff>:/icons/stream.svg</iconset>
+           </property>
+           <property name="text">
+            <string>Start Stream</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="strVertSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabExternal">
+      <attribute name="title">
+       <string>Outputs</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="tabExternalLayout">
+       <item>
+        <layout class="QHBoxLayout" name="extTopToolbarRow">
+         <item>
+          <widget class="QPushButton" name="btnAddExtOutput">
+           <property name="styleSheet">
+            <string notr="true">QPushButton { background-color: #1d4ed8; color: #ffffff; font-weight: bold; padding: 5px 12px; }</string>
+           </property>
+           <property name="icon">
+            <iconset resource="../../resources.qrc">
+             <normaloff>:/icons/add.svg</normaloff>:/icons/add.svg</iconset>
+           </property>
+           <property name="text">
+            <string>Add Output ▾</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnRemoveExtOutput">
+           <property name="icon">
+            <iconset resource="../../resources.qrc">
+             <normaloff>:/icons/delete.svg</normaloff>:/icons/delete.svg</iconset>
+           </property>
+           <property name="text">
+            <string>Remove</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="extTopSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnStartStopSingleExt">
+           <property name="minimumSize">
+            <size>
+             <width>150</width>
+             <height>28</height>
+            </size>
+           </property>
+           <property name="text">
+            <string>Start Selected</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="extSplitRow">
+         <item>
+          <widget class="QListWidget" name="listExtOutputs">
+           <property name="minimumSize">
+            <size>
+             <width>225</width>
+             <height>0</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>245</width>
+             <height>16777215</height>
+            </size>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QStackedWidget" name="stackExtOutputEditor">
+           <property name="currentIndex">
+            <number>0</number>
+           </property>
+           <widget class="QWidget" name="pageExtEmpty">
+            <layout class="QVBoxLayout" name="extEmptyLayout">
+             <item>
+              <widget class="QLabel" name="lblExtEmptyHint">
+               <property name="styleSheet">
+                <string notr="true">color: #8b93a7; font-size: 12px; padding: 24px;</string>
+               </property>
+               <property name="text">
+                <string>No outputs added yet. Click &quot;Add Output ▾&quot; to add Display Monitor, Multiview, Video Scopes, Hardware SDI/HDMI, NDI, VTP 2.0, or SRT outputs.</string>
+               </property>
+               <property name="alignment">
+                <set>Qt::AlignmentFlag::AlignCenter</set>
+               </property>
+               <property name="wordWrap">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+           <widget class="QWidget" name="pageExtConfig">
+            <layout class="QVBoxLayout" name="extConfigLayout">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <item>
+              <widget class="QGroupBox" name="groupExtCommon">
+               <property name="title">
+                <string>Output Source &amp;&amp; Status</string>
+               </property>
+               <layout class="QFormLayout" name="extCommonForm">
+                <item row="0" column="0">
+                 <widget class="QLabel" name="lblExtSlotEn">
+                  <property name="text">
+                   <string>Output Status:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="0" column="1">
+                 <widget class="QCheckBox" name="chkExtSlotEnabled">
+                  <property name="styleSheet">
+                   <string notr="true">font-weight: bold;</string>
+                  </property>
+                  <property name="text">
+                   <string>Active (Start with OUTPUT ALL &amp;&amp; show in Dropdown)</string>
+                  </property>
+                  <property name="checked">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item row="1" column="0">
+                 <widget class="QLabel" name="lblExtSlotName">
+                  <property name="text">
+                   <string>Type / Label:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="1" column="1">
+                 <layout class="QHBoxLayout" name="extSlotLabelRow">
+                  <item>
+                   <widget class="QLabel" name="lblExtSlotTypeBadge">
+                    <property name="styleSheet">
+                     <string notr="true">background-color: #1e293b; color: #93c5fd; border: 1px solid #334155; border-radius: 3px; padding: 3px 8px; font-weight: bold; font-size: 10px;</string>
+                    </property>
+                    <property name="text">
+                     <string>NDI</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="editExtSlotLabel">
+                    <property name="placeholderText">
+                     <string>Optional custom label (e.g. Multiview Wall, Return Feed)...</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item row="2" column="0">
+                 <widget class="QLabel" name="lblExtBus">
+                  <property name="text">
+                   <string>Source Output:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="2" column="1">
+                 <widget class="QComboBox" name="comboExtOutputBus"/>
+                </item>
+                <item row="3" column="0">
+                 <widget class="QLabel" name="lblExtMvLayout">
+                  <property name="text">
+                   <string>Multiview Layout:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="3" column="1">
+                 <widget class="QComboBox" name="comboExtMvLayout">
+                  <item><property name="text"><string>Preview/Program Top</string></property></item>
+                  <item><property name="text"><string>Preview/Program Bottom</string></property></item>
+                  <item><property name="text"><string>Preview/Program Left</string></property></item>
+                  <item><property name="text"><string>Preview/Program Right</string></property></item>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item>
+              <widget class="QStackedWidget" name="stackExtTypeParams">
+               <property name="currentIndex">
+                <number>0</number>
+               </property>
+               <widget class="QWidget" name="pageExtTypeHardware">
+                <layout class="QVBoxLayout" name="extHwPageLayout">
+                 <property name="leftMargin"><number>0</number></property>
+                 <property name="topMargin"><number>0</number></property>
+                 <property name="rightMargin"><number>0</number></property>
+                 <property name="bottomMargin"><number>0</number></property>
+                 <item>
+                  <widget class="QGroupBox" name="groupExtDevice">
+                   <property name="title">
+                    <string>Hardware SDI / HDMI Device Settings</string>
+                   </property>
+                   <layout class="QFormLayout" name="extDevForm">
+                    <item row="0" column="0">
+                     <widget class="QLabel" name="lblExtDev">
+                      <property name="text"><string>Output Device:</string></property>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <layout class="QHBoxLayout" name="extDevRow">
+                      <item>
+                       <widget class="QComboBox" name="comboExtDevice">
+                        <property name="sizePolicy">
+                         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                          <horstretch>1</horstretch>
+                          <verstretch>0</verstretch>
+                         </sizepolicy>
+                        </property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QPushButton" name="btnRefreshExtDevices">
+                        <property name="text"><string>Refresh</string></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                    <item row="1" column="0">
+                     <widget class="QLabel" name="lblExtChan">
+                      <property name="text"><string>Output Port / Line:</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="1">
+                     <widget class="QComboBox" name="comboExtChannel"/>
+                    </item>
+                    <item row="2" column="0">
+                     <widget class="QLabel" name="lblExtFmt">
+                      <property name="text"><string>Display Format:</string></property>
+                     </widget>
+                    </item>
+                    <item row="2" column="1">
+                     <widget class="QComboBox" name="comboExtFormat"/>
+                    </item>
+                    <item row="3" column="0">
+                     <widget class="QLabel" name="lblExtHwKey">
+                      <property name="text"><string>Keying Mode:</string></property>
+                     </widget>
+                    </item>
+                    <item row="3" column="1">
+                     <widget class="QComboBox" name="comboExtKeying">
+                      <item><property name="text"><string>Normal Video</string></property></item>
+                      <item><property name="text"><string>Internal Key</string></property></item>
+                      <item><property name="text"><string>External Key+Fill</string></property></item>
+                      <item><property name="text"><string>Fill Only</string></property></item>
+                      <item><property name="text"><string>Key Only</string></property></item>
+                     </widget>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="extHwSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                 </item>
+                </layout>
+               </widget>
+               <widget class="QWidget" name="pageExtTypeNdi">
+                <layout class="QVBoxLayout" name="extNdiPageLayout">
+                 <property name="leftMargin"><number>0</number></property>
+                 <property name="topMargin"><number>0</number></property>
+                 <property name="rightMargin"><number>0</number></property>
+                 <property name="bottomMargin"><number>0</number></property>
+                 <item>
+                  <widget class="QGroupBox" name="groupExtNdi">
+                   <property name="title">
+                    <string>NDI Network Output Settings</string>
+                   </property>
+                   <layout class="QFormLayout" name="extNdiForm">
+                    <item row="0" column="0">
+                     <widget class="QLabel" name="lblExtNdiName">
+                      <property name="text"><string>NDI Stream Name:</string></property>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QLineEdit" name="editExtNdiName">
+                      <property name="text"><string>now2mix_ndi</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="0">
+                     <widget class="QLabel" name="lblExtNdiColor">
+                      <property name="text"><string>Color / Alpha:</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="1">
+                     <widget class="QComboBox" name="comboExtNdiColor">
+                      <item><property name="text"><string>UYVY (4:2:2 Broadcast Standard)</string></property></item>
+                      <item><property name="text"><string>BGRA (With Alpha Channel)</string></property></item>
+                     </widget>
+                    </item>
+                    <item row="2" column="0">
+                     <widget class="QLabel" name="lblExtNdiFmt">
+                      <property name="text"><string>Video Resolution:</string></property>
+                     </widget>
+                    </item>
+                    <item row="2" column="1">
+                     <widget class="QComboBox" name="comboExtNdiFormat"/>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="extNdiSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                 </item>
+                </layout>
+               </widget>
+               <widget class="QWidget" name="pageExtTypeVtp">
+                <layout class="QVBoxLayout" name="extVtpPageLayout">
+                 <property name="leftMargin"><number>0</number></property>
+                 <property name="topMargin"><number>0</number></property>
+                 <property name="rightMargin"><number>0</number></property>
+                 <property name="bottomMargin"><number>0</number></property>
+                 <item>
+                  <widget class="QGroupBox" name="groupExtVtp">
+                   <property name="title">
+                    <string>VTP 2.0 Sender Settings</string>
+                   </property>
+                   <layout class="QFormLayout" name="extVtpForm">
+                    <item row="0" column="0">
+                     <widget class="QLabel" name="lblExtVtpName">
+                      <property name="text"><string>VTP Stream Name:</string></property>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QLineEdit" name="editExtVtpName">
+                      <property name="text"><string>now2mix_vtp</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="0">
+                     <widget class="QLabel" name="lblEVTrans">
+                      <property name="text"><string>Transport / Audio:</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="1">
+                     <layout class="QHBoxLayout" name="extVtpTransRow">
+                      <item>
+                       <widget class="QComboBox" name="comboExtVtpTransport">
+                        <item><property name="text"><string>TCP</string></property></item>
+                        <item><property name="text"><string>UDP</string></property></item>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QComboBox" name="comboExtVtpAudio">
+                        <item><property name="text"><string>PCM Audio</string></property></item>
+                        <item><property name="text"><string>Opus Audio</string></property></item>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QLabel" name="lblEVQual">
+                        <property name="text"><string>Quality (10–100):</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QSpinBox" name="spinExtVtpQuality">
+                        <property name="minimum"><number>10</number></property>
+                        <property name="maximum"><number>100</number></property>
+                        <property name="value"><number>90</number></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                    <item row="2" column="0">
+                     <widget class="QLabel" name="lblEVOpts">
+                      <property name="text"><string>Options:</string></property>
+                     </widget>
+                    </item>
+                    <item row="2" column="1">
+                     <layout class="QHBoxLayout" name="extVtpOptsRow">
+                      <item>
+                       <widget class="QCheckBox" name="chkExtVtpProxy">
+                        <property name="text"><string>Dual-Tier Proxy</string></property>
+                        <property name="checked"><bool>true</bool></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QCheckBox" name="chkExtVtpAlpha">
+                        <property name="text"><string>Send Alpha</string></property>
+                        <property name="checked"><bool>true</bool></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QCheckBox" name="chkExtVtpFec">
+                        <property name="text"><string>UDP FEC</string></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="extVtpSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                 </item>
+                </layout>
+               </widget>
+               <widget class="QWidget" name="pageExtTypeSrt">
+                <layout class="QVBoxLayout" name="extSrtPageLayout">
+                 <property name="leftMargin"><number>0</number></property>
+                 <property name="topMargin"><number>0</number></property>
+                 <property name="rightMargin"><number>0</number></property>
+                 <property name="bottomMargin"><number>0</number></property>
+                 <item>
+                  <widget class="QGroupBox" name="groupExtSrt">
+                   <property name="title">
+                    <string>SRT Output Settings</string>
+                   </property>
+                   <layout class="QFormLayout" name="extSrtForm">
+                    <item row="0" column="0">
+                     <widget class="QLabel" name="lblExtSrtMode">
+                      <property name="text"><string>SRT Mode:</string></property>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QComboBox" name="comboExtSrtMode">
+                      <item><property name="text"><string>Listener (Accept incoming connections)</string></property></item>
+                      <item><property name="text"><string>Caller (Push to destination IP)</string></property></item>
+                      <item><property name="text"><string>Rendezvous</string></property></item>
+                     </widget>
+                    </item>
+                    <item row="1" column="0">
+                     <widget class="QLabel" name="lblExtSrtAddr">
+                      <property name="text"><string>Host / Port:</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="1">
+                     <layout class="QHBoxLayout" name="extSrtAddrRow">
+                      <item>
+                       <widget class="QLineEdit" name="editExtSrtHost">
+                        <property name="text"><string>0.0.0.0</string></property>
+                        <property name="placeholderText"><string>0.0.0.0 (Listener) or destination IP / host</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QLabel" name="lblExtSrtPort">
+                        <property name="text"><string>Port:</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QSpinBox" name="spinExtSrtPort">
+                        <property name="minimum"><number>1</number></property>
+                        <property name="maximum"><number>65535</number></property>
+                        <property name="value"><number>9000</number></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                    <item row="2" column="0">
+                     <widget class="QLabel" name="lblExtSrtEnc">
+                      <property name="text"><string>Latency / Codec:</string></property>
+                     </widget>
+                    </item>
+                    <item row="2" column="1">
+                     <layout class="QHBoxLayout" name="extSrtEncRow">
+                      <item>
+                       <widget class="QLabel" name="lblExtSrtLatMs">
+                        <property name="text"><string>Latency (ms):</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QSpinBox" name="spinExtSrtLatency">
+                        <property name="minimum"><number>20</number></property>
+                        <property name="maximum"><number>5000</number></property>
+                        <property name="singleStep"><number>20</number></property>
+                        <property name="value"><number>200</number></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QLabel" name="lblExtSrtCodec">
+                        <property name="text"><string>Encoder:</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QComboBox" name="comboExtSrtCodec"/>
+                      </item>
+                     </layout>
+                    </item>
+                    <item row="3" column="0">
+                     <widget class="QLabel" name="lblExtSrtRates">
+                      <property name="text"><string>Bitrates (kbps):</string></property>
+                     </widget>
+                    </item>
+                    <item row="3" column="1">
+                     <layout class="QHBoxLayout" name="extSrtRateRow">
+                      <item>
+                       <widget class="QLabel" name="lblExtSrtVBit">
+                        <property name="text"><string>Video:</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QSpinBox" name="spinExtSrtVideoBitrate">
+                        <property name="minimum"><number>500</number></property>
+                        <property name="maximum"><number>100000</number></property>
+                        <property name="singleStep"><number>500</number></property>
+                        <property name="value"><number>10000</number></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QLabel" name="lblExtSrtABit">
+                        <property name="text"><string>Audio:</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QSpinBox" name="spinExtSrtAudioBitrate">
+                        <property name="minimum"><number>64</number></property>
+                        <property name="maximum"><number>320</number></property>
+                        <property name="singleStep"><number>32</number></property>
+                        <property name="value"><number>192</number></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                    <item row="4" column="0">
+                     <widget class="QLabel" name="lblExtSrtAuth">
+                      <property name="text"><string>Security / ID:</string></property>
+                     </widget>
+                    </item>
+                    <item row="4" column="1">
+                     <layout class="QHBoxLayout" name="extSrtAuthRow">
+                      <item>
+                       <widget class="QLineEdit" name="editExtSrtPassphrase">
+                        <property name="echoMode"><enum>QLineEdit::EchoMode::Password</enum></property>
+                        <property name="placeholderText"><string>Passphrase (optional, 10–79 chars)</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QLineEdit" name="editExtSrtStreamId">
+                        <property name="placeholderText"><string>Stream ID (optional)</string></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="extSrtSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                 </item>
+                </layout>
+               </widget>
+               <widget class="QWidget" name="pageExtTypeDisplay">
+                <layout class="QVBoxLayout" name="extDisplayPageLayout">
+                 <property name="leftMargin"><number>0</number></property>
+                 <property name="topMargin"><number>0</number></property>
+                 <property name="rightMargin"><number>0</number></property>
+                 <property name="bottomMargin"><number>0</number></property>
+                 <item>
+                  <widget class="QGroupBox" name="groupExtDisplay">
+                   <property name="title">
+                    <string>Monitor / Secondary Display Settings</string>
+                   </property>
+                   <layout class="QFormLayout" name="extDisplayForm">
+                    <item row="0" column="0">
+                     <widget class="QLabel" name="lblExtDispScreen">
+                      <property name="text"><string>Target Monitor:</string></property>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <layout class="QHBoxLayout" name="extDispScreenRow">
+                      <item>
+                       <widget class="QComboBox" name="comboExtDisplayScreen">
+                        <property name="sizePolicy">
+                         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                          <horstretch>1</horstretch>
+                          <verstretch>0</verstretch>
+                         </sizepolicy>
+                        </property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QPushButton" name="btnRefreshExtDisplays">
+                        <property name="text"><string>Refresh</string></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                    <item row="1" column="0">
+                     <widget class="QLabel" name="lblExtDispMode">
+                      <property name="text"><string>Display Mode:</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="1">
+                     <widget class="QCheckBox" name="chkExtDisplayFullscreen">
+                      <property name="text"><string>Fullscreen on Selected Monitor (Esc to Stop)</string></property>
+                      <property name="checked"><bool>true</bool></property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QGroupBox" name="groupExtScope">
+                   <property name="title">
+                    <string>Video Scopes Configuration</string>
+                   </property>
+                   <layout class="QFormLayout" name="extScopeForm">
+                    <item row="0" column="0">
+                     <widget class="QLabel" name="lblExtScopeSrc">
+                      <property name="text"><string>Scope Signal:</string></property>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QComboBox" name="comboExtScopeSource"/>
+                    </item>
+                    <item row="1" column="0">
+                     <widget class="QLabel" name="lblExtScopeType">
+                      <property name="text"><string>Scope View:</string></property>
+                     </widget>
+                    </item>
+                    <item row="1" column="1">
+                     <widget class="QComboBox" name="comboExtScopeType">
+                      <item><property name="text"><string>4-Up Quad View</string></property></item>
+                      <item><property name="text"><string>Waveform (Luma)</string></property></item>
+                      <item><property name="text"><string>Waveform (RGB)</string></property></item>
+                      <item><property name="text"><string>RGB Parade</string></property></item>
+                      <item><property name="text"><string>Vectorscope</string></property></item>
+                      <item><property name="text"><string>Histogram</string></property></item>
+                     </widget>
+                    </item>
+                    <item row="2" column="0">
+                     <widget class="QLabel" name="lblExtScopeOpts">
+                      <property name="text"><string>Trace &amp;&amp; Guides:</string></property>
+                     </widget>
+                    </item>
+                    <item row="2" column="1">
+                     <layout class="QHBoxLayout" name="extScopeOptsRow">
+                      <item>
+                       <widget class="QLabel" name="lblExtScopeBri">
+                        <property name="text"><string>Brightness:</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QSpinBox" name="spinExtScopeIntensity">
+                        <property name="minimum"><number>20</number></property>
+                        <property name="maximum"><number>400</number></property>
+                        <property name="singleStep"><number>10</number></property>
+                        <property name="value"><number>120</number></property>
+                        <property name="suffix"><string>%</string></property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QCheckBox" name="chkExtScopeGraticule">
+                        <property name="text"><string>Show IRE / Guides</string></property>
+                        <property name="checked"><bool>true</bool></property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="extDispSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                 </item>
+                </layout>
+               </widget>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblExtStats">
+         <property name="styleSheet">
+          <string notr="true">background-color: #10131a; border: 1px solid #2d3242; border-radius: 4px; padding: 8px; font-family: monospace;</string>
+         </property>
+         <property name="text">
+          <string>Outputs: Idle</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="extActRow">
+         <item>
+          <spacer name="extActSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnStartStopExt">
+           <property name="minimumSize">
+            <size>
+             <width>190</width>
+             <height>34</height>
+            </size>
+           </property>
+           <property name="icon">
+            <iconset resource="../../resources.qrc">
+             <normaloff>:/icons/live.svg</normaloff>:/icons/live.svg</iconset>
+           </property>
+           <property name="text">
+            <string>Start Active Outputs</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Close</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources>
+  <include location="../../resources.qrc"/>
+ </resources>
+ <connections/>
+</ui>

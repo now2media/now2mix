@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+    <mime-type type="application/x-now2mix-project">
+        <comment>Now2Mix Project</comment>
+        <comment xml:lang="tr">Now2Mix Projesi</comment>
+        <icon name="application-x-now2mix-project"/>
+        <generic-icon name="x-office-document"/>
+        <glob pattern="*.n2mix"/>
+    </mime-type>
+</mime-info>

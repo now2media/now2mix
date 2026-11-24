@@ -1,0 +1,22 @@
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+
+# MinGW Cross Compilers
+set(CMAKE_C_COMPILER x86_64-w64-mingw32-gcc)
+set(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++)
+set(CMAKE_RC_COMPILER x86_64-w64-mingw32-windres)
+
+# Target environment
+set(CMAKE_FIND_ROOT_PATH "${CMAKE_CURRENT_LIST_DIR}/win_deps/mingw64" /usr/x86_64-w64-mingw32)
+
+# Search behaviors
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM BOTH)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
+
+# Host Qt6 Autogen tools
+set(QT_HOST_PATH /usr)
+set(CMAKE_AUTOMOC_EXECUTABLE /usr/lib/qt6/moc)
+set(CMAKE_AUTOUIC_EXECUTABLE /usr/lib/qt6/uic)
+set(CMAKE_AUTORCC_EXECUTABLE /usr/lib/qt6/rcc)

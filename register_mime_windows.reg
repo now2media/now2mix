@@ -1,0 +1,17 @@
+Windows Registry Editor Version 5.00
+
+; ==============================================================
+; Now2Mix Project Association (.n2mix)
+; ==============================================================
+[HKEY_CURRENT_USER\Software\Classes\.n2mix]
+@="Now2Mix.Project"
+"Content Type"="application/x-now2mix-project"
+
+[HKEY_CURRENT_USER\Software\Classes\Now2Mix.Project]
+@="Now2Mix Project"
+
+[HKEY_CURRENT_USER\Software\Classes\Now2Mix.Project\DefaultIcon]
+@="\"%~dp0now2mix.exe\",1"
+
+[HKEY_CURRENT_USER\Software\Classes\Now2Mix.Project\shell\open\command]
+@="\"%~dp0now2mix.exe\" \"%1\""

@@ -1,0 +1,2053 @@
+#include "ChannelStrip.h"
+
+#include "LCharacter.h"
+#include "LColor.h"
+#include "LFile.h"
+#include "LFilter.h"
+#include "LLive.h"
+#include "LMixer.h"
+#include "LPlaylist.h"
+#include "LReader.h"
+#include "LSink.h"
+#include "LStreamPlay.h"
+
+#define NOW2SDK_H
+#include "LSignal.h"
+#undef NOW2SDK_H
+
+#include <QFileInfo>
+#include <QImage>
+#include <QImageReader>
+#include <QJsonArray>
+#include <algorithm>
+#include <cmath>
+
+static bool probeImageSize(const QString &filePath, int &outW, int &outH) {
+  outW = 0;
+  outH = 0;
+  if (filePath.isEmpty())
+    return false;
+
+  QSize imgSize;
+  {
+    QImageReader reader(filePath);
+    reader.setAutoTransform(true);
+    imgSize = reader.size();
+  }
+  if (imgSize.isEmpty()) {
+    const QImage fallbackImg(filePath);
+    imgSize = fallbackImg.size();
+  }
+  if (imgSize.width() <= 0 || imgSize.height() <= 0)
+    return false;
+
+  outW = imgSize.width();
+  outH = imgSize.height();
+  return true;
+}
+
+static videoFormatProps makeImageSignalFormat(const QString &filePath,
+                                              const videoFormatProps &masterVf,
+                                              int scaleMode) {
+  const videoProps vp = getVideoProps(masterVf.setVideoFormat);
+  const int cw = vp.width > 0 ? vp.width : 1920;
+  const int ch = vp.height > 0 ? vp.height : 1080;
+
+  int outW = cw;
+  int outH = ch;
+  int imgW = 0;
+  int imgH = 0;
+  if (scaleMode != 0 && probeImageSize(filePath, imgW, imgH)) {
+    if (scaleMode == 3) {
+      outW = std::clamp(imgW, 2, 3840);
+      outH = std::clamp(imgH, 2, 2160);
+    } else {
+      const double scale =
+          (scaleMode == 2)
+              ? std::max(static_cast<double>(cw) / imgW,
+                         static_cast<double>(ch) / imgH)
+              : std::min(static_cast<double>(cw) / imgW,
+                         static_cast<double>(ch) / imgH);
+      outW = std::clamp(static_cast<int>(std::lround(imgW * scale)), 2, 3840);
+      outH = std::clamp(static_cast<int>(std::lround(imgH * scale)), 2, 2160);
+    }
+  }
+
+  // Planar YUV420P chroma requires even width and height
+  outW = std::max(2, outW & ~1);
+  outH = std::max(2, outH & ~1);
+
+  videoFormatProps sigVf{};
+  sigVf.setVideoFormat = vF::Custom;
+  sigVf.width = outW;
+  sigVf.height = outH;
+  sigVf.fps = 5.0;
+  sigVf.colorSpace = cS::fcc_YUVA420P;
+  return sigVf;
+}
+
+static QString formatSecondsMmSs(double sec) {
+  if (sec < 0.0 || !std::isfinite(sec))
+    sec = 0.0;
+  const int total = static_cast<int>(std::round(sec));
+  const int mins = total / 60;
+  const int secs = total % 60;
+  return QString("%1:%2")
+      .arg(mins, 2, 10, QLatin1Char('0'))
+      .arg(secs, 2, 10, QLatin1Char('0'));
+}
+
+static bool defaultPairZeroLinkedForSpec(const InputCreationSpec &spec) {
+  return spec.type != InputType::Camera || spec.audioChannels > 0;
+}
+
+static int normalizeSupportedChannelCount(int rawCh) {
+  if (rawCh <= 2)
+    return 2;
+  if (rawCh <= 4)
+    return 4;
+  if (rawCh <= 6)
+    return 6;
+  if (rawCh <= 8)
+    return 8;
+  return 16;
+}
+
+static int detectLFileTotalChannels(LFile *f) {
+  if (!f)
+    return 0;
+  int total = 0;
+  const int nTracks = f->getAudioTrackCount();
+  for (int t = 0; t < nTracks; ++t) {
+    total += std::max(0, f->getAudioChannelCount(t));
+  }
+  return total > 0 ? normalizeSupportedChannelCount(total) : 0;
+}
+
+static int probeFileAudioChannels(const QString &filePath) {
+  if (filePath.isEmpty())
+    return 0;
+  LReader reader;
+  if (!reader.open(filePath.toStdString()))
+    return 0;
+  const int ch = reader.getAudioChannels();
+  reader.close();
+  return ch > 0 ? normalizeSupportedChannelCount(ch) : 0;
+}
+
+static bool fileNeeds8BitConversion(const QString &filePath) {
+  if (filePath.isEmpty())
+    return false;
+  LReader reader;
+  if (!reader.open(filePath.toStdString()))
+    return false;
+  const int depth = reader.getBitDepth();
+  const std::string sub = reader.getChromaSubsampling();
+  reader.close();
+  if (depth > 8)
+    return true;
+  if (sub == "4:4:4")
+    return true;
+  return false;
+}
+
+static bool isPlaceholderLiveChannelName(const QString &name) {
+  return name.isEmpty() ||
+         name.startsWith(QStringLiteral("No NDI Source"), Qt::CaseInsensitive) ||
+         name.startsWith(QStringLiteral("No VTP Source"), Qt::CaseInsensitive) ||
+         name.startsWith(QStringLiteral("No URL"), Qt::CaseInsensitive);
+}
+
+static int resolveLiveDeviceIndex(LLive *live, const QString &preferredName,
+                                  int fallbackIndex) {
+  int devCount = 0;
+  live->DeviceGetCount(devCount);
+  if (devCount <= 0)
+    return -1;
+  if (!preferredName.isEmpty()) {
+    for (int i = 0; i < devCount; ++i) {
+      std::string n, d;
+      live->DeviceGetByIndex(i, n, d);
+      if (QString::fromStdString(n).compare(preferredName, Qt::CaseInsensitive) ==
+          0) {
+        return i;
+      }
+    }
+  }
+  return std::clamp(fallbackIndex, 0, devCount - 1);
+}
+
+static int resolveLiveChannelIndex(LLive *live, int devIdx,
+                                   const QString &preferredChannel,
+                                   int fallbackIndex, bool isNetworkDiscovery,
+                                   bool *outMatched) {
+  if (outMatched)
+    *outMatched = false;
+  int chCount = 0;
+  live->DeviceChannelGetCount(devIdx, chCount);
+  if (chCount <= 0)
+    return -1;
+
+  const QString target = preferredChannel.trimmed();
+  const int parenPos = target.indexOf(QStringLiteral(" ("));
+  const QString targetPrefix =
+      (parenPos > 0) ? target.left(parenPos).trimmed() : QString();
+
+  int firstValidIdx = -1;
+  int prefixMatchIdx = -1;
+  for (int c = 0; c < chCount; ++c) {
+    std::string cn, cd;
+    live->DeviceChannelGetByIndex(devIdx, c, cn, cd);
+    const QString qcn = QString::fromStdString(cn);
+    if (isPlaceholderLiveChannelName(qcn))
+      continue;
+    if (firstValidIdx < 0)
+      firstValidIdx = c;
+    if (!target.isEmpty() && !isPlaceholderLiveChannelName(target)) {
+      if (qcn.compare(target, Qt::CaseInsensitive) == 0) {
+        if (outMatched)
+          *outMatched = true;
+        return c;
+      }
+      if (prefixMatchIdx < 0 && !targetPrefix.isEmpty() &&
+          qcn.startsWith(targetPrefix + QStringLiteral(" ("),
+                         Qt::CaseInsensitive)) {
+        prefixMatchIdx = c;
+      }
+    }
+  }
+
+  if (prefixMatchIdx >= 0) {
+    if (outMatched)
+      *outMatched = true;
+    return prefixMatchIdx;
+  }
+
+  if (isNetworkDiscovery) {
+    if (target.isEmpty() || isPlaceholderLiveChannelName(target)) {
+      if (firstValidIdx >= 0) {
+        if (outMatched)
+          *outMatched = true;
+        return firstValidIdx;
+      }
+    }
+    return -1;
+  }
+
+  if (outMatched)
+    *outMatched = true;
+  return std::clamp(fallbackIndex, 0, chCount - 1);
+}
+
+static std::string buildEffectiveStreamUrl(const InputCreationSpec &spec) {
+  QString url = spec.streamUrl.trimmed();
+  if (!url.isEmpty() && !spec.srtStreamId.trimmed().isEmpty() &&
+      url.startsWith(QStringLiteral("srt://"), Qt::CaseInsensitive) &&
+      !url.contains(QStringLiteral("streamid="), Qt::CaseInsensitive)) {
+    url += url.contains(QLatin1Char('?')) ? QLatin1Char('&') : QLatin1Char('?');
+    url += QStringLiteral("streamid=") + spec.srtStreamId.trimmed();
+  }
+  return url.toStdString();
+}
+
+aF_Type ChannelStrip::audioFormatForChannels(int chCount) {
+  switch (chCount) {
+  case 0:
+    return aF::Disabled;
+  case 4:
+    return aF::_16B_48K_4CH;
+  case 6:
+    return aF::_16B_48K_6CH;
+  case 8:
+    return aF::_16B_48K_8CH;
+  case 16:
+    return aF::_16B_48K_16CH;
+  default:
+    return aF::_16B_48K_2CH;
+  }
+}
+
+audioFormatProps ChannelStrip::makeAudioFormatProps(aF_Type fmt) {
+  audioFormatProps p;
+  const audioProps ap = getAudioProps(fmt);
+  p.setAudioFormat = fmt;
+  p.bitsPerSample = ap.bitsPerSample != 0 ? ap.bitsPerSample : 16;
+  p.sampleRate = ap.sampleRate > 0 ? ap.sampleRate : 48000;
+  p.channels = ap.channels > 0 ? ap.channels : 2;
+  return p;
+}
+
+class FirstFrameCueSink final : public LSink {
+public:
+  explicit FirstFrameCueSink(ChannelStrip *owner) : m_owner(owner) {}
+  void pushVideoFrame(AVFrame *) override {
+    if (m_owner) {
+      m_owner->onFirstCueFrameDelivered();
+    }
+  }
+  void pushAudioFrame(AVFrame *) override {}
+
+private:
+  ChannelStrip *m_owner = nullptr;
+};
+
+ChannelStrip::ChannelStrip(const QString &id, const InputCreationSpec &spec,
+                           const videoFormatProps &masterVf,
+                           const audioFormatProps &masterAf)
+    : m_id(id), m_spec(spec), m_masterVf(masterVf), m_masterAf(masterAf),
+      m_cueSink(std::make_unique<FirstFrameCueSink>(this)),
+      m_videoFilter(std::make_unique<LFilter>(LFilter::Video)),
+      m_audioFilter(std::make_unique<LFilter>(LFilter::Audio)),
+      m_audioChannels(std::clamp(spec.audioChannels, 0, 16)),
+      m_audioMode(spec.type == InputType::AudioInput ? AudioActiveMode::On
+                                                     : AudioActiveMode::Apv) {
+  m_chGains.fill(100);
+  m_chMutes.fill(false);
+  m_pairLinked.fill(false);
+  m_pairLinked[0] = defaultPairZeroLinkedForSpec(m_spec);
+  const int masterCh = masterAf.channels > 0
+                           ? masterAf.channels
+                           : getAudioProps(masterAf.setAudioFormat).channels;
+  resetDefaultAudioRoutes(masterCh > 0 ? masterCh : 2);
+  initializeSource();
+}
+
+ChannelStrip::~ChannelStrip() {
+  if (m_color) {
+    m_color->setSource(nullptr);
+    m_color.reset();
+  }
+  m_sceneMixer.reset();
+  stopAndDestroySource();
+}
+
+void ChannelStrip::changeSource(const InputCreationSpec &newSpec) {
+  const QString keepName =
+      newSpec.name.trimmed().isEmpty() ? m_spec.name : newSpec.name;
+  m_spec = newSpec;
+  m_spec.name = keepName;
+  if (newSpec.audioChannels > 0 || newSpec.type == InputType::Camera) {
+    m_audioChannels = newSpec.audioChannels;
+  }
+  if (m_spec.type == InputType::AudioInput &&
+      m_audioMode == AudioActiveMode::Apv) {
+    m_audioMode = AudioActiveMode::On;
+  }
+
+  if (m_color) {
+    m_color->setSource(nullptr);
+    if (!supportsColorAndKey()) {
+      m_color.reset();
+      m_colorGradingEnabled = false;
+    }
+  }
+  if (!isScene()) {
+    m_sceneMixer.reset();
+    m_subLayers.clear();
+    m_sceneLayerImagePaths.clear();
+  }
+  stopAndDestroySource();
+  initializeSource();
+  rebuildVideoFilter();
+  rebuildAudioFilter();
+  if (m_color) {
+    m_color->setSource(m_rawSource);
+    syncColorMasterEnable();
+  }
+}
+
+void ChannelStrip::onFirstCueFrameDelivered() {
+  int prev = m_cueFramesRemaining.load();
+  while (prev > 0) {
+    if (m_cueFramesRemaining.compare_exchange_weak(prev, prev - 1)) {
+      if (prev - 1 == 0) {
+        if (m_file) {
+          m_file->pause();
+          m_file->setProps("audio_gain", "100");
+          m_file->resetAudioPeak();
+        } else if (m_playlist) {
+          m_playlist->pause();
+          m_playlist->resetAudioPeak();
+        }
+      }
+      return;
+    }
+  }
+}
+
+void ChannelStrip::refreshPausedPreviewFrame() {
+  if (m_file) {
+    if (!m_file->isRunning())
+      return;
+    if (m_cueFramesRemaining.load() > 0) {
+      m_cueFramesRemaining.store(2);
+      return;
+    }
+    if (m_file->isPaused()) {
+      m_file->setProps("audio_gain", "0");
+      m_cueFramesRemaining.store(1);
+      m_file->resume();
+    }
+  } else if (m_playlist) {
+    if (m_cueFramesRemaining.load() > 0) {
+      m_cueFramesRemaining.store(2);
+      return;
+    }
+    if (isMediaPaused()) {
+      m_cueFramesRemaining.store(1);
+      m_playlist->resume();
+    }
+  }
+}
+
+void ChannelStrip::initializeSource() {
+  m_cueFramesRemaining.store(0);
+  m_liveNeedsDiscoveryBind = false;
+  const audioFormatProps srcAudio =
+      (m_audioChannels <= 0)
+          ? audioFormatProps{aF::Disabled, 0, 0, 0}
+          : makeAudioFormatProps(audioFormatForChannels(m_audioChannels));
+  LFilter *activeVidFilter = m_mirrorHoriz ? m_videoFilter.get() : nullptr;
+  LFilter *activeAudFilter = hasActiveAudioDsp() ? m_audioFilter.get() : nullptr;
+
+  switch (m_spec.type) {
+  case InputType::Video: {
+    m_file = new LFile();
+    m_file->setAudioFormat(srcAudio);
+    m_file->setProps("loop", m_spec.loop ? "true" : "false");
+    m_file->setProps("last_frame", "true");
+    m_file->setProps("deinterlace", m_spec.deinterlace ? "true" : "false");
+    if (m_spec.audioTrackIndex > 0) {
+      m_file->setProps("audio_track", std::to_string(m_spec.audioTrackIndex));
+    }
+    m_file->setVideoFilter(activeVidFilter);
+    m_file->setAudioFilter(activeAudFilter);
+    if (m_cueSink) {
+      m_file->addSink(m_cueSink.get());
+    }
+    if (!m_spec.filePath.isEmpty()) {
+      if (fileNeeds8BitConversion(m_spec.filePath)) {
+        videoFormatProps compatVf{};
+        compatVf.setVideoFormat = vF::Disabled;
+        compatVf.colorSpace = cS::fcc_I420;
+        m_file->setVideoFormat(compatVf);
+      }
+      m_file->fileNameSet(m_spec.filePath.toStdString());
+      m_file->setProps("audio_gain", "0");
+      m_cueFramesRemaining.store(1);
+      if (!m_file->play()) {
+        m_cueFramesRemaining.store(0);
+        m_file->setProps("audio_gain", "100");
+      }
+      if (m_audioChannels > 0) {
+        const int realCh = detectLFileTotalChannels(m_file);
+        if (realCh > m_audioChannels) {
+          m_audioChannels = realCh;
+          m_spec.audioChannels = realCh;
+          m_file->setAudioFormat(
+              makeAudioFormatProps(audioFormatForChannels(m_audioChannels)));
+        }
+      }
+    }
+    m_rawSource = m_file;
+    break;
+  }
+  case InputType::List: {
+    m_playlist = new LPlaylist();
+    int maxListCh = m_audioChannels;
+    for (const QString &path : m_spec.playlistFiles) {
+      if (!path.isEmpty()) {
+        maxListCh = std::max(maxListCh, probeFileAudioChannels(path));
+        LItem *item = nullptr;
+        m_playlist->playlistAdd(nullptr, path.toStdString(), "", -1, &item);
+      }
+    }
+    if (m_audioChannels > 0 && maxListCh > m_audioChannels) {
+      m_audioChannels = maxListCh;
+      m_spec.audioChannels = maxListCh;
+    }
+    const audioFormatProps listAudio =
+        (m_audioChannels <= 0)
+            ? audioFormatProps{aF::Disabled, 0, 0, 0}
+            : makeAudioFormatProps(audioFormatForChannels(m_audioChannels));
+    m_playlist->setAudioFormat(listAudio);
+    m_playlist->setProps("loop", m_spec.loop ? "true" : "false");
+    if (m_cueSink) {
+      m_playlist->addSink(m_cueSink.get());
+    }
+    if (!m_spec.playlistFiles.isEmpty()) {
+      m_cueFramesRemaining.store(1);
+      if (!m_playlist->play()) {
+        m_cueFramesRemaining.store(0);
+      }
+    }
+    m_rawSource = m_playlist;
+    break;
+  }
+  case InputType::Camera:
+  case InputType::NetworkCapture: {
+    m_live = new LLive();
+    const bool isNet = (m_spec.type == InputType::NetworkCapture);
+    const bool isVtp = isNet && (m_spec.networkSubMode == 0);
+    const bool isNdi = isNet && (m_spec.networkSubMode == 1);
+    const bool isDesktop = isNet && (m_spec.networkSubMode == 2);
+
+    m_live->setProps("decklink", !isNet ? "true" : "false");
+    m_live->setProps("usb", !isNet ? "true" : "false");
+    m_live->setProps("vtp", isVtp ? "true" : "false");
+    m_live->setProps("ndi", isNdi ? "true" : "false");
+    m_live->setProps("desktop", isDesktop ? "true" : "false");
+    m_live->setProps("test", "false");
+
+    if (!isNet) {
+      m_live->setProps("gpu", !m_mirrorHoriz ? "true" : "false");
+    }
+    m_live->setProps("timecode", "true");
+    m_live->setProps("timecodeSource", "0");
+    m_live->setProps("deinterlace", m_spec.deinterlace ? "true" : "false");
+    m_live->setAudioFormat(srcAudio);
+    m_live->setVideoFilter(activeVidFilter);
+    m_live->setAudioFilter(activeAudFilter);
+    if (isVtp) {
+      m_live->setProps("vtp_tier", m_spec.vtpTier.toStdString());
+      m_live->setProps("vtp_transport", m_spec.vtpTransport.toStdString());
+      m_live->setProps("vtp_auto_reconnect",
+                       m_spec.vtpAutoReconnect ? "true" : "false");
+    } else if (isNdi) {
+      m_live->setProps("ndi_bandwidth",
+                       m_spec.ndiLowBandwidth ? "lowest" : "highest");
+    }
+
+    const int devIdx =
+        resolveLiveDeviceIndex(m_live, m_spec.deviceName, m_spec.deviceIndex);
+    int chIdx = -1;
+    int fmtCount = 0;
+    if (devIdx >= 0) {
+      m_live->DeviceSet(devIdx);
+      bool matchedCh = false;
+      chIdx = resolveLiveChannelIndex(
+          m_live, devIdx, m_spec.channelName, m_spec.channelIndex,
+          isVtp || isNdi, &matchedCh);
+      if (chIdx >= 0) {
+        m_live->DeviceChannelSet(chIdx);
+        if (!isVtp && !isNdi) {
+          m_live->DeviceFormatVideoGetCount(devIdx, chIdx, fmtCount);
+          if (fmtCount > 0) {
+            const int fmtIdx = std::clamp(m_spec.formatIndex, 0, fmtCount - 1);
+            m_live->DeviceFormatVideoSet(fmtIdx);
+          }
+          // Re-populate LLive::m_videoLines cleared by DeviceFormatVideoGetCount
+          int refreshChCount = 0;
+          m_live->DeviceChannelGetCount(devIdx, refreshChCount);
+        }
+      }
+      if ((isVtp || isNdi) && !matchedCh) {
+        m_liveNeedsDiscoveryBind = true;
+      }
+    }
+
+    bool started = m_live->Start();
+    if (!started && !isNet && devIdx >= 0 && chIdx >= 0 && fmtCount > 1) {
+      std::vector<int> candidates;
+      static const char *kPrefModes[] = {"1080p50", "1080i50", "1080p25",
+                                         "720p50", "625i50", "PAL"};
+      for (const char *pat : kPrefModes) {
+        for (int f = 1; f < fmtCount; ++f) {
+          std::string fn;
+          videoFormatProps vf;
+          m_live->DeviceFormatVideoGetByIndex(devIdx, chIdx, f, fn, vf);
+          if (QString::fromStdString(fn).contains(QLatin1String(pat),
+                                                  Qt::CaseInsensitive) &&
+              std::find(candidates.begin(), candidates.end(), f) ==
+                  candidates.end()) {
+            candidates.push_back(f);
+          }
+        }
+      }
+      for (int f = 1; f < fmtCount; ++f) {
+        if (std::find(candidates.begin(), candidates.end(), f) ==
+            candidates.end()) {
+          candidates.push_back(f);
+        }
+      }
+      for (int candFmt : candidates) {
+        m_live->DeviceFormatVideoSet(candFmt);
+        int refreshChCount = 0;
+        m_live->DeviceChannelGetCount(devIdx, refreshChCount);
+        if (m_live->Start()) {
+          started = true;
+          break;
+        }
+      }
+    }
+    m_rawSource = m_live;
+    break;
+  }
+  case InputType::Stream: {
+    m_streamPlay = new LStreamPlay();
+    m_streamPlay->setAudioFormat(srcAudio);
+    m_streamPlay->setBufferMb(std::max(1, m_spec.bufferMb));
+    const std::string streamUrl = buildEffectiveStreamUrl(m_spec);
+    const QString urlCheck = QString::fromStdString(streamUrl);
+    const bool isRtmp =
+        urlCheck.startsWith(QStringLiteral("rtmp://"), Qt::CaseInsensitive) ||
+        urlCheck.startsWith(QStringLiteral("rtmps://"), Qt::CaseInsensitive) ||
+        urlCheck.startsWith(QStringLiteral("rtmpt://"), Qt::CaseInsensitive) ||
+        urlCheck.startsWith(QStringLiteral("rtmpe://"), Qt::CaseInsensitive) ||
+        m_spec.streamProtocol.compare(QStringLiteral("rtmp"), Qt::CaseInsensitive) == 0 ||
+        m_spec.streamProtocol.compare(QStringLiteral("rtmps"), Qt::CaseInsensitive) == 0;
+    if (isRtmp) {
+      m_spec.lowLatency = false;
+    }
+    const bool isHttpOrHls =
+        urlCheck.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
+        urlCheck.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) ||
+        urlCheck.contains(QStringLiteral(".m3u8"), Qt::CaseInsensitive);
+    m_streamPlay->setProps("low_latency",
+                           (!isRtmp && !isHttpOrHls && m_spec.lowLatency) ? "true" : "false");
+    m_streamPlay->setProps("srt_latency", std::to_string(m_spec.srtLatencyMs));
+    if (!m_spec.srtPassphrase.isEmpty()) {
+      m_streamPlay->setProps("passphrase", m_spec.srtPassphrase.toStdString());
+    }
+    m_streamPlay->setProps("rtsp_transport",
+                           m_spec.rtspTransport.toStdString());
+    if (!streamUrl.empty()) {
+      m_streamPlay->streamUrlSet(streamUrl);
+      m_streamPlay->play();
+    }
+    m_rawSource = m_streamPlay;
+    break;
+  }
+  case InputType::Image: {
+    m_signal = new LSignal();
+    m_signal->setVideoFormat(makeImageSignalFormat(
+        m_spec.filePath, m_masterVf, std::clamp(m_spec.imageScaleMode, 0, 3)));
+    if (!m_spec.filePath.isEmpty()) {
+      m_signal->setImage(m_spec.filePath.toStdString());
+    }
+    m_signal->Start();
+    m_rawSource = m_signal;
+    break;
+  }
+  case InputType::AudioInput: {
+    videoFormatProps disabledVf{};
+    disabledVf.setVideoFormat = vF::Disabled;
+    if (m_spec.audioInputSubMode == 1) {
+      m_file = new LFile();
+      m_file->setVideoFormat(disabledVf);
+      m_file->setAudioFormat(srcAudio);
+      m_file->setProps("loop", m_spec.loop ? "true" : "false");
+      m_file->setAudioFilter(activeAudFilter);
+      if (!m_spec.filePath.isEmpty()) {
+        m_file->fileNameSet(m_spec.filePath.toStdString());
+        m_file->play();
+        if (m_audioChannels > 0) {
+          const int realCh = detectLFileTotalChannels(m_file);
+          if (realCh > m_audioChannels) {
+            m_audioChannels = realCh;
+            m_spec.audioChannels = realCh;
+            m_file->setAudioFormat(
+                makeAudioFormatProps(audioFormatForChannels(m_audioChannels)));
+          }
+        }
+      }
+      m_rawSource = m_file;
+    } else {
+      m_live = new LLive();
+      m_live->setProps("decklink", "true");
+      m_live->setProps("usb", "true");
+      m_live->setProps("ndi", "true");
+      m_live->setProps("vtp", "true");
+      m_live->setProps("desktop", "false");
+      m_live->setProps("test", "false");
+      const int devIdx =
+          resolveLiveDeviceIndex(m_live, m_spec.deviceName, m_spec.deviceIndex);
+      if (devIdx >= 0) {
+        m_live->DeviceSet(devIdx);
+        std::string devNameStd, devDescStd;
+        m_live->DeviceGetByIndex(devIdx, devNameStd, devDescStd);
+        const QString resolvedDevName = QString::fromStdString(devNameStd);
+        const bool isNetAud =
+            resolvedDevName.contains(QStringLiteral("NDI"), Qt::CaseInsensitive) ||
+            resolvedDevName.contains(QStringLiteral("VTP"), Qt::CaseInsensitive);
+        bool matchedCh = false;
+        const int chIdx = resolveLiveChannelIndex(
+            m_live, devIdx, m_spec.channelName, m_spec.channelIndex, isNetAud,
+            &matchedCh);
+        if (chIdx >= 0) {
+          m_live->DeviceChannelSet(chIdx);
+        }
+        if (isNetAud && !matchedCh) {
+          m_liveNeedsDiscoveryBind = true;
+        }
+      }
+      m_live->setVideoFormat(disabledVf);
+      m_live->setAudioFormat(srcAudio);
+      m_live->setAudioFilter(activeAudFilter);
+      m_live->Start();
+      m_rawSource = m_live;
+    }
+    break;
+  }
+  case InputType::Gfx: {
+    m_character = new LCharacter();
+    m_character->setVideoFormat(m_masterVf);
+    if (!m_spec.emptyGfx && !m_spec.filePath.isEmpty()) {
+      m_gfxData.loadFromFile(m_spec.filePath);
+    }
+    m_gfxData.applyToCharacter(m_character, m_masterVf, false);
+    if (!m_character->isPlaying()) {
+      m_character->startPlayback();
+    }
+    m_rawSource = m_character;
+    break;
+  }
+  case InputType::MixerScene: {
+    if (!m_sceneMixer) {
+      m_sceneMixer = std::make_unique<LMixer>();
+      m_sceneMixer->setProps("bg.alpha", "false");
+      m_sceneMixer->setProps("scale_mode", "canvas");
+      m_sceneMixer->setProps("pull_render", "false");
+      m_sceneLayerImagePaths.clear();
+    }
+    videoFormatProps sceneVf = m_masterVf;
+    sceneVf.colorSpace = cS::fcc_YUVA420P;
+    m_sceneMixer->setVideoFormat(sceneVf);
+    m_sceneMixer->setAudioFormat(m_masterAf);
+    m_rawSource = m_sceneMixer.get();
+    break;
+  }
+  case InputType::MatteBars: {
+    if (m_spec.matteBarsMode == 0) {
+      m_signal = new LSignal();
+      m_signal->setVideoFormat(m_masterVf);
+      m_signal->setColor(m_spec.solidColorHex.isEmpty()
+                             ? "#000000"
+                             : m_spec.solidColorHex.toStdString());
+      m_signal->Start();
+      m_rawSource = m_signal;
+    } else {
+      m_live = new LLive();
+      m_live->setProps("decklink", "false");
+      m_live->setProps("usb", "false");
+      m_live->setProps("ndi", "false");
+      m_live->setProps("vtp", "false");
+      m_live->setProps("desktop", "false");
+      m_live->setProps("test", "true");
+      int devCount = 0;
+      m_live->DeviceGetCount(devCount);
+      if (devCount > 0) {
+        m_live->DeviceSet(0);
+        m_live->DeviceChannelSet(0);
+      }
+      m_live->setVideoFormat(m_masterVf);
+      m_live->setAudioFormat(srcAudio);
+      m_live->Start();
+      m_rawSource = m_live;
+    }
+    break;
+  }
+  }
+
+  if (m_color) {
+    m_color->setSource(m_rawSource);
+    syncColorMasterEnable();
+  }
+}
+
+void ChannelStrip::stopAndDestroySource() {
+  m_cueFramesRemaining.store(0);
+  if (m_live) {
+    m_live->setVideoFilter(nullptr);
+    m_live->setAudioFilter(nullptr);
+    m_live->Stop();
+    delete m_live;
+    m_live = nullptr;
+  }
+  if (m_file) {
+    if (m_cueSink)
+      m_file->removeSink(m_cueSink.get());
+    m_file->setVideoFilter(nullptr);
+    m_file->setAudioFilter(nullptr);
+    m_file->stop();
+    delete m_file;
+    m_file = nullptr;
+  }
+  if (m_playlist) {
+    if (m_cueSink)
+      m_playlist->removeSink(m_cueSink.get());
+    m_playlist->stop();
+    delete m_playlist;
+    m_playlist = nullptr;
+  }
+  if (m_streamPlay) {
+    m_streamPlay->stop();
+    delete m_streamPlay;
+    m_streamPlay = nullptr;
+  }
+  if (m_character) {
+    m_character->shutdownPlayback();
+    delete m_character;
+    m_character = nullptr;
+  }
+  if (m_signal) {
+    m_signal->Stop();
+    delete m_signal;
+    m_signal = nullptr;
+  }
+  if (!isScene()) {
+    m_rawSource = nullptr;
+  }
+}
+
+LColor *ChannelStrip::ensureColorProcessor() {
+  if (!supportsColorAndKey())
+    return nullptr;
+  if (!m_color) {
+    m_color = std::make_unique<LColor>();
+    m_color->setEnabled(false);
+    if (m_rawSource) {
+      m_color->setSource(m_rawSource);
+    }
+  }
+  return m_color.get();
+}
+
+void ChannelStrip::setColorGradingEnabled(bool on) {
+  m_colorGradingEnabled = on;
+  if (on) {
+    ensureColorProcessor();
+  }
+  syncColorMasterEnable();
+}
+
+void ChannelStrip::syncColorMasterEnable() {
+  if (!m_color)
+    return;
+  const bool needGpuShader = m_colorGradingEnabled ||
+                             m_color->isChromaKeyEnabled() ||
+                             m_color->isLumaKeyEnabled();
+  if (needGpuShader) {
+    if (m_color->getSource() != m_rawSource) {
+      m_color->setSource(m_rawSource);
+    }
+    m_color->setEnabled(true);
+  } else {
+    m_color->setEnabled(false);
+    if (m_color->getSource() != nullptr) {
+      m_color->setSource(nullptr);
+    }
+  }
+}
+
+void ChannelStrip::setSolidColor(const QString &hex) {
+  m_spec.solidColorHex = hex;
+  if (m_signal) {
+    m_signal->setColor(hex.isEmpty() ? "#000000" : hex.toStdString());
+  }
+}
+
+void ChannelStrip::setMirrored(bool mirror) {
+  m_mirrorHoriz = mirror;
+  rebuildVideoFilter();
+}
+
+bool ChannelStrip::loadGfxFile(const QString &gfxsPath) {
+  if (m_spec.type != InputType::Gfx || !m_character)
+    return false;
+  if (!m_gfxData.loadFromFile(gfxsPath))
+    return false;
+  m_spec.emptyGfx = false;
+  m_spec.filePath = m_gfxData.filePath();
+  m_gfxData.applyToCharacter(m_character, m_masterVf, false);
+  return true;
+}
+
+void ChannelStrip::playGfxIn() {
+  if (!m_character || m_spec.type != InputType::Gfx || !m_gfxData.isLoaded())
+    return;
+  m_character->seekPlayback(0);
+  m_character->startPlayback();
+  m_character->forceUpdate();
+}
+
+void ChannelStrip::playGfxOut() {
+  if (!m_character || m_spec.type != InputType::Gfx || !m_gfxData.isLoaded())
+    return;
+  m_character->stopPlayback();
+  m_character->forceUpdate();
+}
+
+bool ChannelStrip::hasGfxOutAnimation() const {
+  return m_character && m_spec.type == InputType::Gfx && m_gfxData.isLoaded() &&
+         m_gfxData.outStartFrame() > 0 &&
+         m_gfxData.outStartFrame() < m_gfxData.totalFrames();
+}
+
+bool ChannelStrip::isGfxPlaybackFinished() const {
+  return !m_character || m_character->isPlaybackFinished();
+}
+
+void ChannelStrip::parkGfxPreview() {
+  if (!m_character || m_spec.type != InputType::Gfx || !m_gfxData.isLoaded())
+    return;
+  const int parkFrame = (m_gfxData.inStopFrame() > 0 &&
+                         m_gfxData.inStopFrame() < m_gfxData.totalFrames())
+                            ? m_gfxData.inStopFrame()
+                            : 0;
+  m_character->seekPlayback(parkFrame);
+}
+
+bool ChannelStrip::updateGfxText(const QString &itemId,
+                                 const QString &newText) {
+  return m_gfxData.updateItemTextLive(m_character, itemId, newText);
+}
+
+bool ChannelStrip::updateGfxImage(const QString &itemId,
+                                  const QString &newImagePath) {
+  return m_gfxData.updateItemImageLive(m_character, itemId, newImagePath);
+}
+
+QString ChannelStrip::typeBadgeText() const {
+  switch (m_spec.type) {
+  case InputType::Video:
+    return QStringLiteral("VIDEO");
+  case InputType::List:
+    return QStringLiteral("LIST");
+  case InputType::Camera:
+    return QStringLiteral("CAM");
+  case InputType::NetworkCapture:
+    if (m_spec.networkSubMode == 0)
+      return QStringLiteral("VTP");
+    if (m_spec.networkSubMode == 1)
+      return QStringLiteral("NDI");
+    return QStringLiteral("DESK");
+  case InputType::Stream:
+    return m_spec.streamProtocol.toUpper();
+  case InputType::Image:
+    return QStringLiteral("IMAGE");
+  case InputType::AudioInput:
+    return QStringLiteral("AUDIO");
+  case InputType::Gfx:
+    return QStringLiteral("GFX");
+  case InputType::MixerScene:
+    return QStringLiteral("MIXER");
+  case InputType::MatteBars:
+    return (m_spec.matteBarsMode == 0) ? QStringLiteral("MATTE")
+                                       : QStringLiteral("BARS");
+  }
+  return QStringLiteral("INPUT");
+}
+
+QString ChannelStrip::sourceSummaryText() const {
+  switch (m_spec.type) {
+  case InputType::Video:
+  case InputType::Image:
+    return m_spec.filePath.isEmpty() ? QStringLiteral("No file")
+                                     : QFileInfo(m_spec.filePath).fileName();
+  case InputType::List:
+    return QString("%1 clip(s)").arg(m_spec.playlistFiles.size());
+  case InputType::Camera:
+  case InputType::NetworkCapture:
+    return !m_spec.channelName.isEmpty() ? m_spec.channelName
+                                         : m_spec.deviceName;
+  case InputType::Stream:
+    return m_spec.streamUrl;
+  case InputType::AudioInput:
+    return m_spec.audioInputSubMode == 1 ? QFileInfo(m_spec.filePath).fileName()
+                                         : m_spec.deviceName;
+  case InputType::Gfx:
+    return m_gfxData.isLoaded() ? QFileInfo(m_gfxData.filePath()).fileName()
+                                : QStringLiteral("Empty GFX");
+  case InputType::MixerScene:
+    return QString("Mixer / Overlay Scene (%1 layers)").arg(m_subLayers.size());
+  case InputType::MatteBars:
+    return (m_spec.matteBarsMode == 0)
+               ? QString("Matte %1").arg(m_spec.solidColorHex)
+               : QStringLiteral("SMPTE Color Bars");
+  }
+  return QString();
+}
+
+bool ChannelStrip::hasAudio() const {
+  if (m_audioChannels <= 0)
+    return false;
+  return m_spec.type == InputType::Video || m_spec.type == InputType::List ||
+         m_spec.type == InputType::Camera ||
+         m_spec.type == InputType::NetworkCapture ||
+         m_spec.type == InputType::Stream ||
+         m_spec.type == InputType::AudioInput;
+}
+
+bool ChannelStrip::isMediaControllable() const {
+  return m_spec.type == InputType::Video || m_spec.type == InputType::List ||
+         (m_spec.type == InputType::AudioInput &&
+          m_spec.audioInputSubMode == 1);
+}
+
+LObject *ChannelStrip::outputObject() const {
+  if (m_color && m_color->isEnabled()) {
+    return m_color.get();
+  }
+  return m_rawSource;
+}
+
+void ChannelStrip::updateMasterFormat(const videoFormatProps &vf,
+                                      const audioFormatProps &af) {
+  m_masterVf = vf;
+  m_masterAf = af;
+  if (m_character) {
+    m_character->setVideoFormat(vf);
+    if (m_spec.type == InputType::Gfx) {
+      m_gfxData.applyToCharacter(m_character, vf, true);
+    }
+  }
+  if (m_signal) {
+    if (m_spec.type == InputType::Image) {
+      m_signal->setVideoFormat(makeImageSignalFormat(
+          m_spec.filePath, vf, std::clamp(m_spec.imageScaleMode, 0, 3)));
+    } else {
+      m_signal->setVideoFormat(vf);
+    }
+  }
+  if (m_live && m_spec.type == InputType::MatteBars &&
+      m_spec.matteBarsMode == 1) {
+    m_live->Stop();
+    m_live->setVideoFormat(vf);
+    m_live->Start();
+  }
+  if (m_sceneMixer) {
+    videoFormatProps sceneVf = vf;
+    sceneVf.colorSpace = cS::fcc_YUVA420P;
+    m_sceneMixer->setVideoFormat(sceneVf);
+    m_sceneMixer->setAudioFormat(af);
+  }
+}
+
+void ChannelStrip::playMedia() {
+  m_cueFramesRemaining.store(0);
+  if (m_file) {
+    m_file->setProps("audio_gain", "100");
+    if (m_file->isPaused())
+      m_file->resume();
+    else if (m_file->isRunning() && m_file->isEOF())
+      m_file->setPos(0.0);
+    else
+      m_file->play();
+  } else if (m_playlist) {
+    m_playlist->play();
+  } else if (m_spec.type == InputType::Gfx) {
+    playGfxIn();
+  }
+}
+
+void ChannelStrip::restartMedia() {
+  m_cueFramesRemaining.store(0);
+  if (m_file) {
+    m_file->setProps("audio_gain", "100");
+    if (!m_file->isRunning()) {
+      m_file->play();
+    } else {
+      m_file->setPos(0.0);
+      if (m_file->isPaused())
+        m_file->resume();
+    }
+  } else if (m_playlist) {
+    m_playlist->playlistPosSet(0, 0.0, 0.0);
+    m_playlist->play();
+  } else if (m_spec.type == InputType::Gfx) {
+    playGfxIn();
+  }
+}
+
+void ChannelStrip::pauseMedia() {
+  m_cueFramesRemaining.store(0);
+  if (m_file) {
+    m_file->pause();
+  } else if (m_playlist) {
+    m_playlist->pause();
+  }
+}
+
+void ChannelStrip::stopMedia() {
+  m_cueFramesRemaining.store(0);
+  if (m_file) {
+    m_file->stop();
+  } else if (m_playlist) {
+    m_playlist->stop();
+  } else if (m_spec.type == InputType::Gfx) {
+    playGfxOut();
+  }
+}
+
+bool ChannelStrip::isMediaPlaying() const {
+  if (m_cueFramesRemaining.load() > 0)
+    return false;
+  if (m_file) {
+    return m_file->isRunning() && !m_file->isPaused() && !m_file->isEOF();
+  }
+  if (m_playlist) {
+    int st = 0;
+    double rem = 0.0;
+    m_playlist->fileStateGet(st, rem);
+    return st == 1;
+  }
+  return false;
+}
+
+bool ChannelStrip::isMediaPaused() const {
+  if (m_cueFramesRemaining.load() > 0)
+    return true;
+  if (m_file) {
+    return m_file->isRunning() && m_file->isPaused();
+  }
+  if (m_playlist) {
+    int st = 0;
+    double rem = 0.0;
+    m_playlist->fileStateGet(st, rem);
+    return st == 2;
+  }
+  return false;
+}
+
+bool ChannelStrip::isMediaStopped() const {
+  if (m_file) {
+    return !m_file->isRunning() || (!m_spec.loop && m_file->isEOF());
+  }
+  if (m_playlist) {
+    int st = 0;
+    double rem = 0.0;
+    m_playlist->fileStateGet(st, rem);
+    return st == 0;
+  }
+  return false;
+}
+
+void ChannelStrip::setMediaLoop(bool loop) {
+  m_spec.loop = loop;
+  if (m_file) {
+    m_file->setProps("loop", loop ? "true" : "false");
+  } else if (m_playlist) {
+    m_playlist->setProps("loop", loop ? "true" : "false");
+  }
+}
+
+QString ChannelStrip::mediaTimeStatus() const {
+  if (m_file) {
+    const bool stopped = isMediaStopped();
+    const double posSec = !m_file->isRunning() ? 0.0 : (m_file->getPos() / 1000.0);
+    const double durSec = m_file->getDurationMs() / 1000.0;
+    const QString prefix = isMediaPaused() ? QStringLiteral("⏸ ")
+                                           : (stopped ? QStringLiteral("⏹ ") : QString());
+    return QString("%1%2 / %3").arg(prefix, formatSecondsMmSs(posSec),
+                                    formatSecondsMmSs(durSec));
+  }
+  if (m_playlist) {
+    int idx = 0;
+    int nextIdx = 0;
+    double filePosSec = 0.0;
+    double listPosSec = 0.0;
+    m_playlist->playlistPosGet(idx, nextIdx, filePosSec, listPosSec);
+    const int count = std::max(1, static_cast<int>(m_spec.playlistFiles.size()));
+    const QString prefix = isMediaPaused() ? QStringLiteral("⏸ ")
+                                           : (isMediaStopped() ? QStringLiteral("⏹ ") : QString());
+    return QString("%1#%2/%3  %4")
+        .arg(prefix)
+        .arg(std::max(0, idx) + 1)
+        .arg(count)
+        .arg(formatSecondsMmSs(filePosSec));
+  }
+  return QString();
+}
+
+void ChannelStrip::nextPlaylistItem() {
+  if (!m_playlist)
+    return;
+  int count = 0;
+  double totalDur = 0.0;
+  m_playlist->playlistGetCount(count, totalDur);
+  if (count <= 0)
+    return;
+  int curIdx = 0, nextIdx = 0;
+  double filePos = 0.0, listPos = 0.0;
+  m_playlist->playlistPosGet(curIdx, nextIdx, filePos, listPos);
+  const int target = (std::max(0, curIdx) + 1) % count;
+  m_playlist->playlistPosSet(target, 0.0, 0.0);
+  int st = 0;
+  double rem = 0.0;
+  m_playlist->fileStateGet(st, rem);
+  if (st == 0)
+    m_playlist->play();
+}
+
+void ChannelStrip::prevPlaylistItem() {
+  if (!m_playlist)
+    return;
+  int count = 0;
+  double totalDur = 0.0;
+  m_playlist->playlistGetCount(count, totalDur);
+  if (count <= 0)
+    return;
+  int curIdx = 0, nextIdx = 0;
+  double filePos = 0.0, listPos = 0.0;
+  m_playlist->playlistPosGet(curIdx, nextIdx, filePos, listPos);
+  const int target = (std::max(0, curIdx) - 1 + count) % count;
+  m_playlist->playlistPosSet(target, 0.0, 0.0);
+  int st = 0;
+  double rem = 0.0;
+  m_playlist->fileStateGet(st, rem);
+  if (st == 0)
+    m_playlist->play();
+}
+
+void ChannelStrip::jumpToPlaylistItem(int index) {
+  if (!m_playlist || index < 0)
+    return;
+  int count = 0;
+  double totalDur = 0.0;
+  m_playlist->playlistGetCount(count, totalDur);
+  if (index >= count)
+    return;
+  m_cueFramesRemaining.store(0);
+  m_playlist->playlistPosSet(index, 0.0, 0.0);
+  int st = 0;
+  double rem = 0.0;
+  m_playlist->fileStateGet(st, rem);
+  if (st == 2)
+    m_playlist->resume();
+  else if (st == 0)
+    m_playlist->play();
+}
+
+int ChannelStrip::currentPlaylistIndex() const {
+  if (!m_playlist)
+    return -1;
+  int curIdx = -1, nextIdx = -1;
+  double filePos = 0.0, listPos = 0.0;
+  m_playlist->playlistPosGet(curIdx, nextIdx, filePos, listPos);
+  return curIdx;
+}
+
+void ChannelStrip::addPlaylistFiles(const QStringList &paths) {
+  if (!m_playlist || paths.isEmpty())
+    return;
+  const bool wasEmpty = m_spec.playlistFiles.isEmpty();
+  for (const QString &p : paths) {
+    if (p.isEmpty())
+      continue;
+    LItem *item = nullptr;
+    m_playlist->playlistAdd(nullptr, p.toStdString(), "", -1, &item);
+    m_spec.playlistFiles.append(p);
+  }
+  if (wasEmpty && !m_spec.playlistFiles.isEmpty()) {
+    m_cueFramesRemaining.store(1);
+    if (!m_playlist->play()) {
+      m_cueFramesRemaining.store(0);
+    }
+  }
+}
+
+void ChannelStrip::removePlaylistItem(int index) {
+  if (!m_playlist || index < 0 || index >= m_spec.playlistFiles.size())
+    return;
+  m_playlist->playlistRemoveByIndex(index, 1);
+  m_spec.playlistFiles.removeAt(index);
+}
+
+void ChannelStrip::movePlaylistItem(int fromIndex, int delta) {
+  const int toIndex = fromIndex + delta;
+  if (!m_playlist || fromIndex < 0 || fromIndex >= m_spec.playlistFiles.size() ||
+      toIndex < 0 || toIndex >= m_spec.playlistFiles.size() || delta == 0)
+    return;
+  m_playlist->playlistReorder(fromIndex, delta);
+  m_spec.playlistFiles.move(fromIndex, toIndex);
+}
+
+void ChannelStrip::updateTally(bool onProgram, bool onPreview) {
+  if (m_live && m_spec.type == InputType::NetworkCapture &&
+      m_spec.networkSubMode == 0) {
+    m_live->setTally(onProgram, onPreview);
+  }
+}
+
+void ChannelStrip::setVtpStreamTier(const QString &tier) {
+  m_spec.vtpTier = tier;
+  if (m_live) {
+    m_live->setProps("vtp_tier", tier.toStdString());
+  }
+}
+
+void ChannelStrip::pollLiveDiscovery() {
+  if (!m_live || !m_liveNeedsDiscoveryBind)
+    return;
+  const int devIdx =
+      resolveLiveDeviceIndex(m_live, m_spec.deviceName, m_spec.deviceIndex);
+  if (devIdx < 0)
+    return;
+  bool matched = false;
+  const int chIdx = resolveLiveChannelIndex(
+      m_live, devIdx, m_spec.channelName, m_spec.channelIndex, true, &matched);
+  if (matched && chIdx >= 0) {
+    m_liveNeedsDiscoveryBind = false;
+    m_live->Stop();
+    m_live->DeviceSet(devIdx);
+    m_live->DeviceChannelSet(chIdx);
+    m_live->Start();
+  }
+}
+
+bool ChannelStrip::hasActiveAudioDsp() const {
+  return m_audioDsp.gateEnabled || m_audioDsp.compEnabled ||
+         (m_audioDsp.eqEnabled &&
+          (m_audioDsp.highpassHz > 0 || m_audioDsp.bassDb != 0 ||
+           m_audioDsp.midDb != 0 || m_audioDsp.trebleDb != 0));
+}
+
+void ChannelStrip::rebuildVideoFilter() {
+  if (!m_videoFilter)
+    return;
+  m_videoFilter->setProps("hflip", m_mirrorHoriz ? "true" : "false");
+  LFilter *vf = m_mirrorHoriz ? m_videoFilter.get() : nullptr;
+  if (m_file) {
+    m_file->setVideoFilter(vf);
+  }
+  if (m_live) {
+    if (m_spec.type == InputType::Camera) {
+      m_live->setProps("gpu", m_mirrorHoriz ? "false" : "true");
+    }
+    m_live->setVideoFilter(vf);
+  }
+}
+
+void ChannelStrip::setAudioChannelCount(int chCount) {
+  if (m_audioChannels == chCount)
+    return;
+
+  m_audioChannels = chCount;
+  m_spec.audioChannels = chCount;
+  const audioFormatProps af =
+      (chCount <= 0) ? audioFormatProps{aF::Disabled, 0, 0, 0}
+                     : makeAudioFormatProps(audioFormatForChannels(chCount));
+
+  if (m_live) {
+    m_live->setAudioFormat(af);
+  }
+  if (m_file) {
+    m_file->setAudioFormat(af);
+  }
+  if (m_playlist) {
+    m_playlist->setAudioFormat(af);
+  }
+  if (m_streamPlay) {
+    m_streamPlay->setAudioFormat(af);
+  }
+}
+
+void ChannelStrip::setPairLinked(int pairIdx, bool linked) {
+  if (pairIdx < 0 || pairIdx >= 8)
+    return;
+  m_pairLinked[pairIdx] = linked;
+  if (linked) {
+    const int chA = 2 * pairIdx;
+    const int chB = 2 * pairIdx + 1;
+    m_chGains[chB] = m_chGains[chA];
+    m_chMutes[chB] = m_chMutes[chA];
+    if (m_chMainSend[chA] || m_chMainSend[chB]) {
+      setChannelMainSend(chA, true);
+      setChannelMainSend(chB, true);
+    }
+  }
+}
+
+void ChannelStrip::setChannelMainSend(int srcCh, bool enabled) {
+  if (srcCh < 0 || srcCh >= 16)
+    return;
+  m_chMainSend[srcCh] = enabled;
+  if (enabled) {
+    // Engaging M clears all individual 1..16 (0..15) routes on this channel
+    m_audioRoutes.erase(
+        std::remove_if(m_audioRoutes.begin(), m_audioRoutes.end(),
+                       [srcCh](const std::pair<int, int> &r) {
+                         return r.first == srcCh;
+                       }),
+        m_audioRoutes.end());
+  }
+}
+
+bool ChannelStrip::hasAudioRoute(int srcCh, int dstCh) const {
+  return std::find(m_audioRoutes.begin(), m_audioRoutes.end(),
+                   std::make_pair(srcCh, dstCh)) != m_audioRoutes.end();
+}
+
+bool ChannelStrip::hasEffectiveAudioRoute(int srcCh, int dstCh,
+                                          int masterChannels) const {
+  if (srcCh >= 0 && srcCh < 16 && m_chMainSend[srcCh]) {
+    const int dstMax = std::clamp(masterChannels > 0 ? masterChannels : 2, 1, 16);
+    const int mainTarget = ((srcCh % 2) == 0) ? 0 : std::min(1, dstMax - 1);
+    if (dstCh == mainTarget)
+      return true;
+  }
+  return hasAudioRoute(srcCh, dstCh);
+}
+
+bool ChannelStrip::hasAnyRouteForSource(int srcCh, int masterChannels) const {
+  if (srcCh >= 0 && srcCh < 16 && m_chMainSend[srcCh])
+    return true;
+  const int dstMax = std::clamp(masterChannels > 0 ? masterChannels : 2, 2, 16);
+  for (const auto &rt : m_audioRoutes) {
+    if (rt.first == srcCh && rt.second >= 0 && rt.second < dstMax)
+      return true;
+  }
+  return false;
+}
+
+QString ChannelStrip::routeSummaryForSource(int srcCh,
+                                            int masterChannels) const {
+  const int dstMax = std::clamp(masterChannels > 0 ? masterChannels : 2, 2, 16);
+  std::vector<int> dsts;
+  for (const auto &rt : m_audioRoutes) {
+    if (rt.first == srcCh && rt.second >= 0 && rt.second < dstMax) {
+      if (std::find(dsts.begin(), dsts.end(), rt.second + 1) == dsts.end())
+        dsts.push_back(rt.second + 1);
+    }
+  }
+  if (dsts.empty())
+    return QStringLiteral("--");
+  std::sort(dsts.begin(), dsts.end());
+  if (dsts.size() == 1)
+    return QString::number(dsts[0]);
+  if (dsts.size() == 2)
+    return QString("%1,%2").arg(dsts[0]).arg(dsts[1]);
+  // Check if contiguous range (e.g. 1-4)
+  if (dsts.back() - dsts.front() == static_cast<int>(dsts.size()) - 1)
+    return QString("%1-%2").arg(dsts.front()).arg(dsts.back());
+  return QString("%1,%2+").arg(dsts[0]).arg(dsts[1]);
+}
+
+void ChannelStrip::setAudioRoute(int srcCh, int dstCh, bool enabled) {
+  if (enabled && srcCh >= 0 && srcCh < 16) {
+    // Selecting any individual output 1..16 disengages M on this channel
+    m_chMainSend[srcCh] = false;
+  }
+  const auto pair = std::make_pair(srcCh, dstCh);
+  auto it = std::find(m_audioRoutes.begin(), m_audioRoutes.end(), pair);
+  if (enabled && it == m_audioRoutes.end()) {
+    m_audioRoutes.push_back(pair);
+  } else if (!enabled && it != m_audioRoutes.end()) {
+    m_audioRoutes.erase(it);
+  }
+}
+
+void ChannelStrip::clearAudioRoutes() {
+  m_chMainSend.fill(false);
+  m_audioRoutes.clear();
+}
+
+void ChannelStrip::clearAudioRoutesForSource(int srcCh) {
+  if (srcCh >= 0 && srcCh < 16)
+    m_chMainSend[srcCh] = false;
+  m_audioRoutes.erase(std::remove_if(m_audioRoutes.begin(), m_audioRoutes.end(),
+                                     [srcCh](const std::pair<int, int> &r) {
+                                       return r.first == srcCh;
+                                     }),
+                      m_audioRoutes.end());
+}
+
+void ChannelStrip::resetDefaultAudioRoutes(int masterChannels) {
+  Q_UNUSED(masterChannels);
+  m_audioRoutes.clear();
+  m_chMainSend.fill(false);
+  const int srcMax =
+      std::clamp(m_audioChannels > 0 ? m_audioChannels : 2, 2, 16);
+
+  // Default: ch 1-2 routed to MAIN, ch 3-16 unrouted
+  m_chMainSend[0] = true;
+  if (srcMax >= 2) {
+    m_chMainSend[1] = true;
+  }
+}
+
+void ChannelStrip::setAudioDsp(const AudioDspConfig &dsp) {
+  m_audioDsp = dsp;
+  rebuildAudioFilter();
+}
+
+void ChannelStrip::rebuildAudioFilter() {
+  if (!m_audioFilter)
+    return;
+
+  if (m_audioDsp.gateEnabled) {
+    const double lin =
+        std::pow(10.0, static_cast<double>(m_audioDsp.gateThresholdDb) / 20.0);
+    m_audioFilter->setProps(
+        "agate", QString("threshold=%1").arg(lin, 0, 'f', 5).toStdString());
+  } else {
+    m_audioFilter->setProps("agate", "");
+  }
+
+  if (m_audioDsp.compEnabled) {
+    const double lin =
+        std::pow(10.0, static_cast<double>(m_audioDsp.compThresholdDb) / 20.0);
+    m_audioFilter->setProps("acompressor",
+                            QString("threshold=%1:ratio=%2")
+                                .arg(lin, 0, 'f', 5)
+                                .arg(std::max(1, m_audioDsp.compRatio))
+                                .toStdString());
+  } else {
+    m_audioFilter->setProps("acompressor", "");
+  }
+
+  if (m_audioDsp.eqEnabled && m_audioDsp.highpassHz > 0) {
+    m_audioFilter->setProps(
+        "highpass", QString("f=%1").arg(m_audioDsp.highpassHz).toStdString());
+  } else {
+    m_audioFilter->setProps("highpass", "");
+  }
+
+  if (m_audioDsp.eqEnabled && m_audioDsp.bassDb != 0) {
+    m_audioFilter->setProps(
+        "lowshelf", QString("f=120:g=%1").arg(m_audioDsp.bassDb).toStdString());
+  } else {
+    m_audioFilter->setProps("lowshelf", "");
+  }
+
+  if (m_audioDsp.eqEnabled && m_audioDsp.midDb != 0) {
+    m_audioFilter->setProps(
+        "equalizer",
+        QString("f=1000:t=q:w=1.0:g=%1").arg(m_audioDsp.midDb).toStdString());
+  } else {
+    m_audioFilter->setProps("equalizer", "");
+  }
+
+  if (m_audioDsp.eqEnabled && m_audioDsp.trebleDb != 0) {
+    m_audioFilter->setProps(
+        "highshelf",
+        QString("f=6000:g=%1").arg(m_audioDsp.trebleDb).toStdString());
+  } else {
+    m_audioFilter->setProps("highshelf", "");
+  }
+
+  LFilter *af = hasActiveAudioDsp() ? m_audioFilter.get() : nullptr;
+  if (m_file) {
+    m_file->setAudioFilter(af);
+  }
+  if (m_live) {
+    m_live->setAudioFilter(af);
+  }
+}
+
+void ChannelStrip::setSubLayers(
+    const std::vector<SceneSubLayer> &layers,
+    const std::vector<ResolvedSceneSource> &resolvedSources,
+    int animateDurationMs) {
+  if (!isScene())
+    return;
+  m_subLayers = layers;
+  rebuildSceneComposition(resolvedSources, animateDurationMs);
+}
+
+void ChannelStrip::rebuildSceneComposition(
+    const std::vector<ResolvedSceneSource> &resolvedSources,
+    int animateDurationMs) {
+  if (!isScene() || !m_sceneMixer)
+    return;
+
+  const videoProps vp = getVideoProps(m_masterVf.setVideoFormat);
+  const float baseW = vp.width > 0 ? static_cast<float>(vp.width) : 1920.0f;
+  const float baseH = vp.height > 0 ? static_cast<float>(vp.height) : 1080.0f;
+
+  std::vector<std::string> keepIds;
+  for (size_t i = 0; i < m_subLayers.size(); ++i) {
+    const auto &sl = m_subLayers[i];
+    keepIds.push_back(sl.layerId.isEmpty() ? ("sub_" + std::to_string(i + 1))
+                                           : sl.layerId.toStdString());
+  }
+
+  std::vector<std::string> staleIds;
+  for (int idx = 0; idx < m_sceneMixer->getLayerCount(); ++idx) {
+    if (LLayerItem *it = m_sceneMixer->getLayerByIndex(idx)) {
+      if (std::find(keepIds.begin(), keepIds.end(), it->layerID) ==
+          keepIds.end()) {
+        staleIds.push_back(it->layerID);
+      }
+    }
+  }
+  for (const auto &sid : staleIds) {
+    m_sceneMixer->removeLayer(sid);
+    m_sceneLayerImagePaths.erase(sid);
+  }
+
+  auto findResolved = [&](const QString &chId) -> const ResolvedSceneSource * {
+    for (const auto &p : resolvedSources) {
+      if (p.channelId == chId)
+        return &p;
+    }
+    return nullptr;
+  };
+
+  for (size_t i = 0; i < m_subLayers.size(); ++i) {
+    const auto &sl = m_subLayers[i];
+    const std::string lid = sl.layerId.isEmpty()
+                                ? ("sub_" + std::to_string(i + 1))
+                                : sl.layerId.toStdString();
+    const int zIdx = sl.zIndex > 0 ? sl.zIndex : static_cast<int>(i + 1);
+    const ResolvedSceneSource *rs =
+        sl.sourceChannelId.isEmpty() ? nullptr : findResolved(sl.sourceChannelId);
+    const QString effImagePath =
+        !sl.imagePath.isEmpty()
+            ? sl.imagePath
+            : (rs ? rs->directImagePath : QString());
+
+    if (!effImagePath.isEmpty()) {
+      int imgW = 0;
+      int imgH = 0;
+      probeImageSize(effImagePath, imgW, imgH);
+      const float lSrcW = (imgW > 0) ? static_cast<float>(imgW) : baseW;
+      const float lSrcH = (imgH > 0) ? static_cast<float>(imgH) : baseH;
+      const float cropPxL = std::clamp(sl.cropLeft, 0.0f, 0.9f) * lSrcW;
+      const float cropPxR = std::clamp(sl.cropRight, 0.0f, 0.9f) * lSrcW;
+      const float cropPxT = std::clamp(sl.cropTop, 0.0f, 0.9f) * lSrcH;
+      const float cropPxB = std::clamp(sl.cropBottom, 0.0f, 0.9f) * lSrcH;
+
+      LLayerItem *existing = m_sceneMixer->getLayer(lid);
+      auto pathIt = m_sceneLayerImagePaths.find(lid);
+      const bool sameLoadedImage =
+          (existing != nullptr && existing->pObj == nullptr &&
+           pathIt != m_sceneLayerImagePaths.end() &&
+           pathIt->second == effImagePath);
+
+      if (!sameLoadedImage) {
+        if (existing) {
+          m_sceneMixer->removeLayer(lid);
+        }
+        LLayerItem *item = m_sceneMixer->addImage(
+            lid, effImagePath.toStdString(), zIdx, sl.posX, sl.posY, sl.alpha,
+            sl.width, sl.height, cropPxT, cropPxB, cropPxL, cropPxR,
+            sl.borderSize, sl.borderColor.toStdString());
+        if (item) {
+          item->refCanvasW = static_cast<int>(baseW);
+          item->refCanvasH = static_cast<int>(baseH);
+        }
+        m_sceneMixer->setLayerBorderRadius(lid, sl.borderRadius);
+        m_sceneLayerImagePaths[lid] = effImagePath;
+      } else {
+        existing->zIndex = zIdx;
+        existing->borderSize = sl.borderSize;
+        existing->borderColor = sl.borderColor.toStdString();
+        existing->refCanvasW = static_cast<int>(baseW);
+        existing->refCanvasH = static_cast<int>(baseH);
+        m_sceneMixer->setLayerBorderRadius(lid, sl.borderRadius);
+        m_sceneMixer->updateLayer(lid, sl.posX, sl.posY, sl.width, sl.height,
+                                  sl.alpha, cropPxT, cropPxB, cropPxL, cropPxR,
+                                  std::max(0, animateDurationMs));
+      }
+      continue;
+    }
+
+    m_sceneLayerImagePaths.erase(lid);
+    LObject *srcObj = rs ? rs->object : nullptr;
+    if (!srcObj)
+      continue;
+
+    float lSrcW = (srcObj->getWidth() > 0)
+                      ? static_cast<float>(srcObj->getWidth())
+                      : baseW;
+    float lSrcH = (srcObj->getHeight() > 0)
+                      ? static_cast<float>(srcObj->getHeight())
+                      : baseH;
+    if (lSrcW <= 0.0f)
+      lSrcW = baseW;
+    if (lSrcH <= 0.0f)
+      lSrcH = baseH;
+
+    const float cropPxL = std::clamp(sl.cropLeft, 0.0f, 0.9f) * lSrcW;
+    const float cropPxR = std::clamp(sl.cropRight, 0.0f, 0.9f) * lSrcW;
+    const float cropPxT = std::clamp(sl.cropTop, 0.0f, 0.9f) * lSrcH;
+    const float cropPxB = std::clamp(sl.cropBottom, 0.0f, 0.9f) * lSrcH;
+
+    LLayerItem *existing = m_sceneMixer->getLayer(lid);
+    if (existing && existing->pObj != srcObj) {
+      m_sceneMixer->removeLayer(lid);
+      existing = nullptr;
+    }
+    if (existing && animateDurationMs > 0) {
+      existing->zIndex = zIdx;
+      existing->borderSize = sl.borderSize;
+      existing->borderColor = sl.borderColor.toStdString();
+      m_sceneMixer->setLayerBorderRadius(lid, sl.borderRadius);
+      m_sceneMixer->updateLayer(lid, sl.posX, sl.posY, sl.width, sl.height,
+                                sl.alpha, cropPxT, cropPxB, cropPxL, cropPxR,
+                                animateDurationMs);
+    } else {
+      LLayerItem *item = m_sceneMixer->addLayer(
+          lid, srcObj, zIdx, sl.posX, sl.posY, sl.alpha, sl.width, sl.height,
+          cropPxT, cropPxB, cropPxL, cropPxR, sl.borderSize,
+          sl.borderColor.toStdString(), false, 0);
+      if (item) {
+        item->refCanvasW = static_cast<int>(baseW);
+        item->refCanvasH = static_cast<int>(baseH);
+      }
+      m_sceneMixer->setLayerBorderRadius(lid, sl.borderRadius);
+    }
+  }
+}
+
+void ChannelStrip::clearSubLayers() {
+  m_subLayers.clear();
+  rebuildSceneComposition({}, 0);
+}
+
+QJsonObject ChannelStrip::toJson() const {
+  QJsonObject o;
+  o["id"] = m_id;
+  o["type"] = static_cast<int>(m_spec.type);
+  o["name"] = m_spec.name;
+  o["device_index"] = m_spec.deviceIndex;
+  o["channel_index"] = m_spec.channelIndex;
+  o["format_index"] = m_spec.formatIndex;
+  o["device_name"] = m_spec.deviceName;
+  o["channel_name"] = m_spec.channelName;
+  o["network_sub_mode"] = m_spec.networkSubMode;
+  o["vtp_tier"] = m_spec.vtpTier;
+  o["vtp_transport"] = m_spec.vtpTransport;
+  o["vtp_auto_reconnect"] = m_spec.vtpAutoReconnect;
+  o["ndi_low_bw"] = m_spec.ndiLowBandwidth;
+  o["file_path"] = m_spec.filePath;
+  o["loop"] = m_spec.loop;
+  o["deinterlace"] = m_spec.deinterlace;
+  o["audio_track_index"] = m_spec.audioTrackIndex;
+  o["image_scale_mode"] = m_spec.imageScaleMode;
+
+  QJsonArray plArr;
+  for (const QString &f : m_spec.playlistFiles)
+    plArr.append(f);
+  o["playlist_files"] = plArr;
+
+  o["stream_protocol"] = m_spec.streamProtocol;
+  o["stream_url"] = m_spec.streamUrl;
+  o["low_latency"] = m_spec.lowLatency;
+  o["srt_latency_ms"] = m_spec.srtLatencyMs;
+  o["srt_passphrase"] = m_spec.srtPassphrase;
+  o["srt_stream_id"] = m_spec.srtStreamId;
+  o["rtsp_transport"] = m_spec.rtspTransport;
+  o["buffer_mb"] = m_spec.bufferMb;
+
+  o["audio_input_sub_mode"] = m_spec.audioInputSubMode;
+  o["audio_channels"] = m_audioChannels;
+  o["empty_gfx"] = m_spec.emptyGfx;
+  o["matte_bars_mode"] = m_spec.matteBarsMode;
+  o["solid_color_hex"] = m_spec.solidColorHex;
+
+  o["auto_play_pgm"] = m_autoPlayOnPgm;
+  o["auto_restart_pgm"] = m_autoRestartOnPgm;
+  o["auto_pause_off"] = m_autoPauseOffPgm;
+  o["mirror"] = m_mirrorHoriz;
+
+  if (m_spec.type == InputType::Gfx && m_gfxData.isLoaded()) {
+    o["gfx_state"] = m_gfxData.rawJson();
+  }
+
+  if (isScene()) {
+    QJsonArray layersArr;
+    for (const auto &sl : m_subLayers) {
+      QJsonObject lo;
+      lo["layer_id"] = sl.layerId;
+      lo["source_id"] = sl.sourceChannelId;
+      if (!sl.imagePath.isEmpty())
+        lo["image_path"] = sl.imagePath;
+      lo["x"] = static_cast<double>(sl.posX);
+      lo["y"] = static_cast<double>(sl.posY);
+      lo["w"] = static_cast<double>(sl.width);
+      lo["h"] = static_cast<double>(sl.height);
+      lo["crop_l"] = static_cast<double>(sl.cropLeft);
+      lo["crop_r"] = static_cast<double>(sl.cropRight);
+      lo["crop_t"] = static_cast<double>(sl.cropTop);
+      lo["crop_b"] = static_cast<double>(sl.cropBottom);
+      lo["alpha"] = sl.alpha;
+      lo["border_size"] = sl.borderSize;
+      lo["border_radius"] = sl.borderRadius;
+      lo["border_color"] = sl.borderColor;
+      lo["z_index"] = sl.zIndex;
+      layersArr.append(lo);
+    }
+    o["sub_layers"] = layersArr;
+  }
+
+  o["audio_mode"] = static_cast<int>(m_audioMode);
+  o["gain"] = m_userGain;
+  o["delay_ms"] = m_userDelayMs;
+
+  QJsonArray chGainArr, chMuteArr, chMainArr, pairLinkArr;
+  for (int i = 0; i < 16; ++i) {
+    chGainArr.append(m_chGains[i]);
+    chMuteArr.append(m_chMutes[i]);
+    chMainArr.append(m_chMainSend[i]);
+  }
+  for (int p = 0; p < 8; ++p) {
+    pairLinkArr.append(m_pairLinked[p]);
+  }
+  o["ch_gains"] = chGainArr;
+  o["ch_mutes"] = chMuteArr;
+  o["ch_main_send"] = chMainArr;
+  o["pair_linked"] = pairLinkArr;
+  o["routes_explicit"] = true;
+
+  QJsonArray routesArr;
+  for (const auto &rt : m_audioRoutes) {
+    QJsonObject ro;
+    ro["src"] = rt.first;
+    ro["dst"] = rt.second;
+    routesArr.append(ro);
+  }
+  o["audio_routes"] = routesArr;
+
+  QJsonObject dsp;
+  dsp["gate"] = m_audioDsp.gateEnabled;
+  dsp["gate_db"] = m_audioDsp.gateThresholdDb;
+  dsp["comp"] = m_audioDsp.compEnabled;
+  dsp["comp_db"] = m_audioDsp.compThresholdDb;
+  dsp["comp_ratio"] = m_audioDsp.compRatio;
+  dsp["eq"] = m_audioDsp.eqEnabled;
+  dsp["hp_hz"] = m_audioDsp.highpassHz;
+  dsp["bass_db"] = m_audioDsp.bassDb;
+  dsp["mid_db"] = m_audioDsp.midDb;
+  dsp["treble_db"] = m_audioDsp.trebleDb;
+  o["audio_dsp"] = dsp;
+
+  if (m_color) {
+    QJsonObject col;
+    col["enabled"] = m_colorGradingEnabled;
+    col["brightness"] = static_cast<double>(m_color->getBrightness());
+    col["contrast"] = static_cast<double>(m_color->getContrast());
+    col["saturation"] = static_cast<double>(m_color->getSaturation());
+    col["exposure"] = static_cast<double>(m_color->getExposure());
+    col["temperature"] = static_cast<double>(m_color->getTemperature());
+    col["tint"] = static_cast<double>(m_color->getTint());
+    col["hue"] = static_cast<double>(m_color->getHue());
+    col["red"] = static_cast<double>(m_color->getRed());
+    col["green"] = static_cast<double>(m_color->getGreen());
+    col["blue"] = static_cast<double>(m_color->getBlue());
+    col["lut_path"] = QString::fromStdString(m_color->getProps("lut_path"));
+    col["lut_mix"] = static_cast<double>(m_color->getLUTMix());
+    col["chroma_key"] = m_color->isChromaKeyEnabled();
+    col["chroma_color"] =
+        QString::fromStdString(m_color->getProps("chroma_key_color"));
+    col["chroma_similarity"] =
+        static_cast<double>(m_color->getChromaKeySimilarity());
+    col["chroma_smoothness"] =
+        static_cast<double>(m_color->getChromaKeySmoothness());
+    col["chroma_spill"] = static_cast<double>(m_color->getChromaKeySpill());
+    col["luma_key"] = m_color->isLumaKeyEnabled();
+    float lmin = 0.0f, lmax = 0.1f;
+    m_color->getLumaKeyRange(lmin, lmax);
+    col["luma_min"] = static_cast<double>(lmin);
+    col["luma_max"] = static_cast<double>(lmax);
+    col["luma_softness"] = static_cast<double>(m_color->getLumaKeySoftness());
+    col["luma_invert"] = m_color->isLumaKeyInvert();
+    o["color"] = col;
+  }
+
+  return o;
+}
+
+InputCreationSpec ChannelStrip::specFromJson(const QJsonObject &o) {
+  InputCreationSpec s;
+  const int rawType = std::clamp(o.value("type").toInt(0), 0, 9);
+  s.type = static_cast<InputType>(rawType);
+  if (rawType == 8 && !o.contains("matte_bars_mode") &&
+      o.contains("scene_color_mode")) {
+    const int legacyScm = o.value("scene_color_mode").toInt(0);
+    if (legacyScm == 1 || legacyScm == 2) {
+      s.type = InputType::MatteBars;
+      s.matteBarsMode = legacyScm - 1;
+    }
+  }
+  s.name = o.value("name").toString("Input");
+  s.deviceIndex = o.value("device_index").toInt(0);
+  s.channelIndex = o.value("channel_index").toInt(0);
+  s.formatIndex = o.value("format_index").toInt(0);
+  s.deviceName = o.value("device_name").toString();
+  s.channelName = o.value("channel_name").toString();
+  s.networkSubMode = o.value("network_sub_mode").toInt(0);
+  s.vtpTier = o.value("vtp_tier").toString("full");
+  s.vtpTransport = o.value("vtp_transport").toString("tcp");
+  s.vtpAutoReconnect = o.value("vtp_auto_reconnect").toBool(true);
+  s.ndiLowBandwidth = o.value("ndi_low_bw").toBool(false);
+  s.filePath = o.value("file_path").toString();
+  s.loop = o.value("loop").toBool(true);
+  s.deinterlace = o.value("deinterlace").toBool(true);
+  s.audioTrackIndex = o.value("audio_track_index").toInt(0);
+  s.imageScaleMode = o.value("image_scale_mode").toInt(1);
+
+  for (const QJsonValue &v : o.value("playlist_files").toArray())
+    s.playlistFiles.append(v.toString());
+
+  s.streamProtocol = o.value("stream_protocol").toString("srt");
+  s.streamUrl = o.value("stream_url").toString();
+  s.lowLatency = o.value("low_latency").toBool(true);
+  s.srtLatencyMs = o.value("srt_latency_ms").toInt(200);
+  s.srtPassphrase = o.value("srt_passphrase").toString();
+  s.srtStreamId = o.value("srt_stream_id").toString();
+  s.rtspTransport = o.value("rtsp_transport").toString("tcp");
+  s.bufferMb = o.value("buffer_mb").toInt(3);
+
+  s.audioInputSubMode = o.value("audio_input_sub_mode").toInt(0);
+  s.audioChannels = o.value("audio_channels").toInt(2);
+  s.emptyGfx = o.value("empty_gfx").toBool(false);
+  if (o.contains("matte_bars_mode")) {
+    s.matteBarsMode = std::clamp(o.value("matte_bars_mode").toInt(0), 0, 1);
+  }
+  s.solidColorHex = o.value("solid_color_hex").toString("#000000");
+  return s;
+}
+
+void ChannelStrip::restoreSettingsFromJson(const QJsonObject &o) {
+  m_autoPlayOnPgm = o.value("auto_play_pgm").toBool(true);
+  m_autoRestartOnPgm = o.value("auto_restart_pgm").toBool(false);
+  m_autoPauseOffPgm = o.value("auto_pause_off").toBool(true);
+  m_mirrorHoriz = o.value("mirror").toBool(false);
+  rebuildVideoFilter();
+
+  if (m_spec.type == InputType::Gfx && o.contains("gfx_state") && m_character) {
+    m_gfxData.loadFromJson(o.value("gfx_state").toObject(), m_spec.filePath);
+    m_gfxData.applyToCharacter(m_character, m_masterVf, false);
+  }
+
+  m_subLayers.clear();
+  if (isScene()) {
+    for (const QJsonValue &lv : o.value("sub_layers").toArray()) {
+      const QJsonObject lo = lv.toObject();
+      SceneSubLayer sl;
+      sl.layerId = lo.value("layer_id").toString();
+      sl.sourceChannelId = lo.value("source_id").toString();
+      sl.imagePath = lo.value("image_path").toString();
+      sl.posX = static_cast<float>(lo.value("x").toDouble(0.0));
+      sl.posY = static_cast<float>(lo.value("y").toDouble(0.0));
+      sl.width = static_cast<float>(lo.value("w").toDouble(640.0));
+      sl.height = static_cast<float>(lo.value("h").toDouble(360.0));
+      sl.cropLeft = static_cast<float>(lo.value("crop_l").toDouble(0.0));
+      sl.cropRight = static_cast<float>(lo.value("crop_r").toDouble(0.0));
+      sl.cropTop = static_cast<float>(lo.value("crop_t").toDouble(0.0));
+      sl.cropBottom = static_cast<float>(lo.value("crop_b").toDouble(0.0));
+      sl.alpha = lo.value("alpha").toInt(255);
+      sl.borderSize = lo.value("border_size").toInt(0);
+      sl.borderRadius = lo.value("border_radius").toInt(0);
+      sl.borderColor = lo.value("border_color").toString("#FFFFFF");
+      sl.zIndex = lo.value("z_index").toInt(1);
+      m_subLayers.push_back(sl);
+    }
+  }
+
+  if (o.contains("audio_mode")) {
+    m_audioMode = static_cast<AudioActiveMode>(
+        std::clamp(o.value("audio_mode").toInt(0), 0, 2));
+  } else if (o.value("muted").toBool(false)) {
+    m_audioMode = AudioActiveMode::Off;
+  } else if (o.contains("afv") && !o.value("afv").toBool(true)) {
+    m_audioMode = AudioActiveMode::On;
+  } else {
+    m_audioMode = AudioActiveMode::Apv;
+  }
+  m_userGain = o.value("gain").toInt(100);
+  m_userDelayMs = o.value("delay_ms").toInt(0);
+
+  const QJsonArray cg = o.value("ch_gains").toArray();
+  for (int i = 0; i < std::min(16, static_cast<int>(cg.size())); ++i)
+    m_chGains[i] = cg[i].toInt(100);
+  const QJsonArray cm = o.value("ch_mutes").toArray();
+  for (int i = 0; i < std::min(16, static_cast<int>(cm.size())); ++i)
+    m_chMutes[i] = cm[i].toBool(false);
+
+  if (o.contains("pair_linked")) {
+    const QJsonArray pl = o.value("pair_linked").toArray();
+    for (int p = 0; p < std::min(8, static_cast<int>(pl.size())); ++p)
+      m_pairLinked[p] = pl[p].toBool(false);
+  } else {
+    m_pairLinked.fill(false);
+    m_pairLinked[0] = defaultPairZeroLinkedForSpec(m_spec);
+  }
+
+  const int masterCh = m_masterAf.channels > 0
+                           ? m_masterAf.channels
+                           : getAudioProps(m_masterAf.setAudioFormat).channels;
+  const bool hasExplicitRoutes = o.value("routes_explicit").toBool(false) ||
+                                 o.value("custom_matrix").toBool(false);
+  if (hasExplicitRoutes) {
+    m_chMainSend.fill(false);
+    if (o.contains("ch_main_send")) {
+      const QJsonArray cms = o.value("ch_main_send").toArray();
+      for (int i = 0; i < std::min(16, static_cast<int>(cms.size())); ++i)
+        m_chMainSend[i] = cms[i].toBool(false);
+    }
+    m_audioRoutes.clear();
+    for (const QJsonValue &rv : o.value("audio_routes").toArray()) {
+      const QJsonObject ro = rv.toObject();
+      m_audioRoutes.emplace_back(ro.value("src").toInt(0),
+                                 ro.value("dst").toInt(0));
+    }
+  } else {
+    resetDefaultAudioRoutes(masterCh > 0 ? masterCh : 2);
+  }
+
+  const QJsonObject dsp = o.value("audio_dsp").toObject();
+  if (!dsp.isEmpty()) {
+    m_audioDsp.gateEnabled = dsp.value("gate").toBool(false);
+    m_audioDsp.gateThresholdDb = dsp.value("gate_db").toInt(-40);
+    m_audioDsp.compEnabled = dsp.value("comp").toBool(false);
+    m_audioDsp.compThresholdDb = dsp.value("comp_db").toInt(-18);
+    m_audioDsp.compRatio = dsp.value("comp_ratio").toInt(4);
+    m_audioDsp.eqEnabled = dsp.value("eq").toBool(false);
+    m_audioDsp.highpassHz = dsp.value("hp_hz").toInt(0);
+    m_audioDsp.bassDb = dsp.value("bass_db").toInt(0);
+    m_audioDsp.midDb = dsp.value("mid_db").toInt(0);
+    m_audioDsp.trebleDb = dsp.value("treble_db").toInt(0);
+    rebuildAudioFilter();
+  }
+
+  const QJsonObject col = o.value("color").toObject();
+  if (!col.isEmpty()) {
+    const bool wantGrading = col.value("enabled").toBool(false);
+    const bool wantChroma = col.value("chroma_key").toBool(false);
+    const bool wantLuma = col.value("luma_key").toBool(false);
+    if ((wantGrading || wantChroma || wantLuma) && supportsColorAndKey()) {
+      if (LColor *c = ensureColorProcessor()) {
+        m_colorGradingEnabled = wantGrading;
+        c->setBrightness(
+            static_cast<float>(col.value("brightness").toDouble(0.0)));
+        c->setContrast(static_cast<float>(col.value("contrast").toDouble(1.0)));
+        c->setSaturation(
+            static_cast<float>(col.value("saturation").toDouble(1.0)));
+        c->setExposure(static_cast<float>(col.value("exposure").toDouble(0.0)));
+        c->setTemperature(
+            static_cast<float>(col.value("temperature").toDouble(0.0)));
+        c->setTint(static_cast<float>(col.value("tint").toDouble(0.0)));
+        c->setHue(static_cast<float>(col.value("hue").toDouble(0.0)));
+        c->setRed(static_cast<float>(col.value("red").toDouble(1.0)));
+        c->setGreen(static_cast<float>(col.value("green").toDouble(1.0)));
+        c->setBlue(static_cast<float>(col.value("blue").toDouble(1.0)));
+        const QString lutPath = col.value("lut_path").toString();
+        if (!lutPath.isEmpty())
+          c->loadLUT(lutPath.toStdString());
+        c->setLUTMix(static_cast<float>(col.value("lut_mix").toDouble(1.0)));
+        c->setChromaKeyEnabled(wantChroma);
+        c->setProps(
+            "chroma_key_color",
+            col.value("chroma_color").toString("#00FF00").toStdString());
+        c->setChromaKeySimilarity(
+            static_cast<float>(col.value("chroma_similarity").toDouble(0.35)));
+        c->setChromaKeySmoothness(
+            static_cast<float>(col.value("chroma_smoothness").toDouble(0.10)));
+        c->setChromaKeySpill(
+            static_cast<float>(col.value("chroma_spill").toDouble(0.25)));
+        c->setLumaKeyEnabled(wantLuma);
+        c->setLumaKeyRange(
+            static_cast<float>(col.value("luma_min").toDouble(0.0)),
+            static_cast<float>(col.value("luma_max").toDouble(0.10)));
+        c->setLumaKeySoftness(
+            static_cast<float>(col.value("luma_softness").toDouble(0.05)));
+        c->setLumaKeyInvert(col.value("luma_invert").toBool(false));
+        syncColorMasterEnable();
+      }
+    }
+  }
+}

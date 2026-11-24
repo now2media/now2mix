@@ -1,0 +1,2370 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1920</width>
+    <height>1040</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>1280</width>
+    <height>760</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>now2mix - 0.1.0 | [now2media]</string>
+  </property>
+  <property name="windowIcon">
+   <iconset resource="../../resources.qrc">
+    <normaloff>:/icon-mix.png</normaloff>:/icon-mix.png</iconset>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="centralVerticalLayout">
+    <property name="spacing">
+     <number>4</number>
+    </property>
+    <property name="leftMargin">
+     <number>0</number>
+    </property>
+    <property name="topMargin">
+     <number>6</number>
+    </property>
+    <property name="rightMargin">
+     <number>0</number>
+    </property>
+    <property name="bottomMargin">
+     <number>0</number>
+    </property>
+    <item>
+     <widget class="QSplitter" name="mainVerticalSplitter">
+      <property name="orientation">
+       <enum>Qt::Orientation::Vertical</enum>
+      </property>
+      <property name="childrenCollapsible">
+       <bool>false</bool>
+      </property>
+      <widget class="QWidget" name="topControlWidget">
+       <layout class="QHBoxLayout" name="topMonitorsLayout">
+        <property name="spacing">
+         <number>8</number>
+        </property>
+        <property name="leftMargin">
+         <number>8</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>8</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QWidget" name="pstSlotWidget" native="true">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+            <horstretch>5</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <layout class="QHBoxLayout" name="pstSlotLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QGroupBox" name="pstGroupBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QGroupBox#pstGroupBox { background-color: #151821; border: 2px solid #16a34a; border-radius: 6px; margin-top: 10px; }
+QGroupBox#pstGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #22c55e; font-size: 10px; font-weight: bold; }</string>
+             </property>
+             <property name="title">
+              <string>PREVIEW</string>
+             </property>
+             <layout class="QVBoxLayout" name="pstLayout">
+              <property name="spacing">
+               <number>4</number>
+              </property>
+              <property name="leftMargin">
+               <number>6</number>
+              </property>
+              <property name="topMargin">
+               <number>8</number>
+              </property>
+              <property name="rightMargin">
+               <number>6</number>
+              </property>
+              <property name="bottomMargin">
+               <number>6</number>
+              </property>
+              <item>
+               <widget class="QWidget" name="pstVideoWidget" native="true">
+                <property name="minimumSize">
+                 <size>
+                  <width>320</width>
+                  <height>180</height>
+                 </size>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">background-color: #000000;</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="pstFooterLayout">
+                <item>
+                 <widget class="QLabel" name="lblPstSourceName">
+                  <property name="styleSheet">
+                   <string notr="true">color: #22c55e; font-weight: bold;</string>
+                  </property>
+                  <property name="text">
+                   <string>No Input Selected</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="pstFooterSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>40</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblPstFormatInfo">
+                  <property name="styleSheet">
+                   <string notr="true">color: #9ca3af; font-family: monospace;</string>
+                  </property>
+                  <property name="text">
+                   <string>1920x1080 50p</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QWidget" name="centerTransitionWidget" native="true">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <property name="minimumSize">
+           <size>
+            <width>306</width>
+            <height>0</height>
+           </size>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>306</width>
+            <height>16777215</height>
+           </size>
+          </property>
+          <property name="styleSheet">
+           <string notr="true">QWidget#centerTransitionWidget QGroupBox { background-color: #15171e; border: 1px solid #2b2f3d; border-radius: 6px; margin-top: 10px; }
+QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0px 6px; color: #b4b8c5; font-size: 10px; font-weight: bold; }</string>
+          </property>
+          <layout class="QVBoxLayout" name="centerTransitionLayout">
+           <property name="spacing">
+            <number>10</number>
+           </property>
+           <property name="leftMargin">
+            <number>2</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>2</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QGroupBox" name="transitionGroupBox">
+             <property name="title">
+              <string>TRANSITION</string>
+             </property>
+             <layout class="QHBoxLayout" name="transitionInnerLayout">
+              <property name="spacing">
+               <number>12</number>
+              </property>
+              <property name="leftMargin">
+               <number>12</number>
+              </property>
+              <property name="topMargin">
+               <number>12</number>
+              </property>
+              <property name="rightMargin">
+               <number>12</number>
+              </property>
+              <property name="bottomMargin">
+               <number>10</number>
+              </property>
+              <item>
+               <layout class="QVBoxLayout" name="transitionLeftCol">
+                <property name="spacing">
+                 <number>8</number>
+                </property>
+                <item>
+                 <widget class="QComboBox" name="comboTransitionType">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>0</width>
+                    <height>26</height>
+                   </size>
+                  </property>
+                  <item><property name="text"><string>Fade (Mix)</string></property></item>
+                  <item><property name="text"><string>Dip to Black</string></property></item>
+                  <item><property name="text"><string>Wipe Left-&gt;Right</string></property></item>
+                  <item><property name="text"><string>Wipe Right-&gt;Left</string></property></item>
+                  <item><property name="text"><string>Wipe Top-&gt;Bottom</string></property></item>
+                  <item><property name="text"><string>Wipe Bottom-&gt;Top</string></property></item>
+                  <item><property name="text"><string>Slide Left-&gt;Right</string></property></item>
+                  <item><property name="text"><string>Squeeze Left-&gt;Right</string></property></item>
+                  <item><property name="text"><string>Stinger Animation</string></property></item>
+                 </widget>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="transDurationRow">
+                  <property name="spacing">
+                   <number>6</number>
+                  </property>
+                  <item>
+                   <widget class="QSpinBox" name="spinTransitionMs">
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                      <horstretch>1</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <property name="minimumSize">
+                     <size>
+                      <width>0</width>
+                      <height>26</height>
+                     </size>
+                    </property>
+                    <property name="toolTip">
+                     <string>Transition Duration (ms)</string>
+                    </property>
+                    <property name="minimum">
+                     <number>40</number>
+                    </property>
+                    <property name="maximum">
+                     <number>10000</number>
+                    </property>
+                    <property name="singleStep">
+                     <number>100</number>
+                    </property>
+                    <property name="value">
+                     <number>500</number>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="lblTransMsUnit">
+                    <property name="styleSheet">
+                     <string notr="true">color: #9ca3af; font-size: 11px;</string>
+                    </property>
+                    <property name="text">
+                     <string>ms</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <spacer name="transLeftVertSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Vertical</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>10</width>
+                    <height>6</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="cutAutoButtonsLayout">
+                  <property name="spacing">
+                   <number>16</number>
+                  </property>
+                  <item>
+                   <spacer name="cutAutoLeftSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>6</width>
+                      <height>20</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="btnCut">
+                    <property name="minimumSize">
+                     <size>
+                      <width>48</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>48</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="styleSheet">
+                     <string notr="true">QPushButton { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.72, fx:0.5, fy:0.5, stop:0 rgba(255, 224, 115, 255), stop:0.52 rgba(235, 138, 0, 255), stop:1 rgba(95, 42, 0, 255)); border-top: 2px solid #ffe58f; border-left: 2px solid #e08600; border-right: 2px solid #994d00; border-bottom: 2px solid #7a3b00; border-radius: 5px; color: #111111; font-size: 10px; font-weight: bold; padding: 0px; }
+QPushButton:hover { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.75, fx:0.5, fy:0.5, stop:0 rgba(255, 240, 150, 255), stop:0.55 rgba(250, 155, 10, 255), stop:1 rgba(115, 52, 0, 255)); }
+QPushButton:pressed { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.8, fx:0.5, fy:0.5, stop:0 rgba(255, 250, 190, 255), stop:0.6 rgba(255, 170, 20, 255), stop:1 rgba(140, 65, 0, 255)); border-top: 2px solid #7a3b00; border-left: 2px solid #994d00; border-right: 2px solid #ffe58f; border-bottom: 2px solid #ffe58f; }</string>
+                    </property>
+                    <property name="text">
+                     <string>CUT</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="btnAuto">
+                    <property name="minimumSize">
+                     <size>
+                      <width>48</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>48</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="styleSheet">
+                     <string notr="true">QPushButton { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.72, fx:0.5, fy:0.5, stop:0 rgba(120, 255, 120, 255), stop:0.52 rgba(0, 190, 0, 255), stop:1 rgba(0, 55, 0, 255)); border-top: 2px solid #99ff99; border-left: 2px solid #00cc00; border-right: 2px solid #008800; border-bottom: 2px solid #006600; border-radius: 5px; color: #111111; font-size: 10px; font-weight: bold; padding: 0px; }
+QPushButton:hover { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.75, fx:0.5, fy:0.5, stop:0 rgba(165, 255, 165, 255), stop:0.55 rgba(20, 215, 20, 255), stop:1 rgba(0, 70, 0, 255)); }
+QPushButton:pressed { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.8, fx:0.5, fy:0.5, stop:0 rgba(200, 255, 200, 255), stop:0.6 rgba(40, 235, 40, 255), stop:1 rgba(0, 90, 0, 255)); border-top: 2px solid #006600; border-left: 2px solid #008800; border-right: 2px solid #99ff99; border-bottom: 2px solid #99ff99; }</string>
+                    </property>
+                    <property name="text">
+                     <string>AUTO</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="cutAutoRightSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>6</width>
+                      <height>20</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QFrame" name="tbarHousingFrame">
+                <property name="minimumSize">
+                 <size>
+                  <width>68</width>
+                  <height>124</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>68</width>
+                  <height>124</height>
+                 </size>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">QFrame#tbarHousingFrame { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0b0d12, stop:0.5 #151821, stop:1 #0b0d12); border: 1px solid #2e3342; border-radius: 5px; }</string>
+                </property>
+                <layout class="QVBoxLayout" name="tbarHousingLayout">
+                 <property name="spacing">
+                  <number>4</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>8</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>6</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>8</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>6</number>
+                 </property>
+                 <item>
+                  <widget class="QLabel" name="lblTBarCap">
+                   <property name="styleSheet">
+                    <string notr="true">color: #8b8f9c; font-size: 8px; font-weight: bold; background: transparent; border: none;</string>
+                   </property>
+                   <property name="text">
+                    <string>T-BAR</string>
+                   </property>
+                   <property name="alignment">
+                    <set>Qt::AlignmentFlag::AlignCenter</set>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QSlider" name="tbarSlider">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                     <horstretch>0</horstretch>
+                     <verstretch>1</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="toolTip">
+                    <string>Manual Transition T-Bar</string>
+                   </property>
+                   <property name="styleSheet">
+                    <string notr="true">QSlider { background: transparent; }
+QSlider::groove:vertical { background: #050608; width: 6px; border: 1px solid #2a2e3b; border-radius: 3px; margin: 6px 0px; }
+QSlider::sub-page:vertical { background: #080a0f; width: 6px; border: 1px solid #2a2e3b; border-radius: 3px; margin: 6px 0px; }
+QSlider::add-page:vertical { background: #1c202c; width: 6px; border: 1px solid #2a2e3b; border-radius: 3px; margin: 6px 0px; }
+QSlider::handle:vertical { height: 16px; margin: 0px -17px; border-radius: 3px; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f4f4f5, stop:0.20 #d4d4d8, stop:0.42 #27272a, stop:0.50 #f59e0b, stop:0.58 #27272a, stop:0.80 #a1a1aa, stop:1 #52525b); border-top: 2px solid #ffffff; border-bottom: 2px solid #09090b; border-left: 1px solid #e4e4e7; border-right: 1px solid #52525b; }
+QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #ffffff, stop:0.20 #e4e4e7, stop:0.42 #3f3f46, stop:0.50 #fbbf24, stop:0.58 #3f3f46, stop:0.80 #d4d4d8, stop:1 #71717a); }</string>
+                   </property>
+                   <property name="maximum">
+                    <number>1000</number>
+                   </property>
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Vertical</enum>
+                   </property>
+                   <property name="invertedAppearance">
+                    <bool>true</bool>
+                   </property>
+                   <property name="invertedControls">
+                    <bool>true</bool>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QGroupBox" name="dskGroupBox">
+             <property name="title">
+              <string>OVERLAYS (1–8)</string>
+             </property>
+             <layout class="QVBoxLayout" name="overlayBoxLayout">
+              <property name="spacing">
+               <number>10</number>
+              </property>
+              <property name="leftMargin">
+               <number>12</number>
+              </property>
+              <property name="topMargin">
+               <number>12</number>
+              </property>
+              <property name="rightMargin">
+               <number>12</number>
+              </property>
+              <property name="bottomMargin">
+               <number>10</number>
+              </property>
+              <item>
+               <layout class="QHBoxLayout" name="dskGridOuterRow">
+                <property name="spacing">
+                 <number>0</number>
+                </property>
+                <item>
+                 <spacer name="dskGridLeftSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>8</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+                <item>
+                 <layout class="QGridLayout" name="dskGridLayout">
+                  <property name="horizontalSpacing">
+                   <number>14</number>
+                  </property>
+                  <property name="verticalSpacing">
+                   <number>10</number>
+                  </property>
+                  <item row="0" column="0">
+                   <widget class="QPushButton" name="btnDsk1">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 1</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item row="0" column="1">
+                   <widget class="QPushButton" name="btnDsk2">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 2</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item row="0" column="2">
+                   <widget class="QPushButton" name="btnDsk3">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 3</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item row="0" column="3">
+                   <widget class="QPushButton" name="btnDsk4">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 4</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item row="1" column="0">
+                   <widget class="QPushButton" name="btnDsk5">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 5</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item row="1" column="1">
+                   <widget class="QPushButton" name="btnDsk6">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 6</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item row="1" column="2">
+                   <widget class="QPushButton" name="btnDsk7">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 7</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item row="1" column="3">
+                   <widget class="QPushButton" name="btnDsk8">
+                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="text"><string>OV 8</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <spacer name="dskGridRightSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>8</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="overlayFooterRow">
+                <item>
+                 <widget class="QCheckBox" name="chkOverlayFade">
+                  <property name="styleSheet">
+                   <string notr="true">QCheckBox { color: #a1a1aa; font-size: 11px; }</string>
+                  </property>
+                  <property name="text">
+                   <string>Smooth Fade</string>
+                  </property>
+                  <property name="checked">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="ovFootSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QGroupBox" name="outputQuickGroupBox">
+             <property name="title">
+              <string>RECORD / STREAM / OUTPUT</string>
+             </property>
+             <layout class="QHBoxLayout" name="outputQuickOuterLayout">
+              <property name="spacing">
+               <number>6</number>
+              </property>
+              <property name="leftMargin">
+               <number>8</number>
+              </property>
+              <property name="topMargin">
+               <number>12</number>
+              </property>
+              <property name="rightMargin">
+               <number>8</number>
+              </property>
+              <property name="bottomMargin">
+               <number>10</number>
+              </property>
+              <item>
+               <layout class="QVBoxLayout" name="recQuickCol">
+                <property name="spacing">
+                 <number>7</number>
+                </property>
+                <item>
+                 <layout class="QHBoxLayout" name="recCapCenterRow">
+                  <property name="spacing">
+                   <number>0</number>
+                  </property>
+                  <item>
+                   <spacer name="recCapLeftSp">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>4</width>
+                      <height>10</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="btnRecToggle">
+                    <property name="minimumSize">
+                     <size>
+                      <width>54</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>54</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="toolTip">
+                     <string>Start / Stop All Enabled Recorders</string>
+                    </property>
+                    <property name="text">
+                     <string>REC
+ALL</string>
+                    </property>
+                    <property name="checkable">
+                     <bool>true</bool>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="recCapRightSp">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>4</width>
+                      <height>10</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnRecSettings">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>72</width>
+                    <height>22</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>22</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Select Enabled Recorder to Start / Stop</string>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">QPushButton { background-color: #20232d; color: #d4d7e1; border: 1px solid #383d4d; border-radius: 3px; font-size: 9px; font-weight: 600; padding: 0px 4px; }
+QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ffffff; }</string>
+                  </property>
+                  <property name="text">
+                   <string>Record to ▾</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <layout class="QVBoxLayout" name="streamQuickCol">
+                <property name="spacing">
+                 <number>7</number>
+                </property>
+                <item>
+                 <layout class="QHBoxLayout" name="streamCapCenterRow">
+                  <property name="spacing">
+                   <number>0</number>
+                  </property>
+                  <item>
+                   <spacer name="streamCapLeftSp">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>4</width>
+                      <height>10</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="btnStreamToggle">
+                    <property name="minimumSize">
+                     <size>
+                      <width>54</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>54</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="toolTip">
+                     <string>Start / Stop All Enabled Live Streams</string>
+                    </property>
+                    <property name="text">
+                     <string>STREAM
+ALL</string>
+                    </property>
+                    <property name="checkable">
+                     <bool>true</bool>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="streamCapRightSp">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>4</width>
+                      <height>10</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnStreamSettings">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>72</width>
+                    <height>22</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>22</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Select Enabled Live Stream to Start / Stop</string>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">QPushButton { background-color: #20232d; color: #d4d7e1; border: 1px solid #383d4d; border-radius: 3px; font-size: 9px; font-weight: 600; padding: 0px 4px; }
+QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ffffff; }</string>
+                  </property>
+                  <property name="text">
+                   <string>Stream to ▾</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <layout class="QVBoxLayout" name="extOutQuickCol">
+                <property name="spacing">
+                 <number>7</number>
+                </property>
+                <item>
+                 <layout class="QHBoxLayout" name="extOutCapCenterRow">
+                  <property name="spacing">
+                   <number>0</number>
+                  </property>
+                  <item>
+                   <spacer name="extOutCapLeftSp">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>4</width>
+                      <height>10</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="btnExtOutToggle">
+                    <property name="minimumSize">
+                     <size>
+                      <width>54</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>54</width>
+                      <height>48</height>
+                     </size>
+                    </property>
+                    <property name="toolTip">
+                     <string>Start / Stop External Output (SDI / NDI / VTP)</string>
+                    </property>
+                    <property name="text">
+                     <string>OUTPUT
+ALL</string>
+                    </property>
+                    <property name="checkable">
+                     <bool>true</bool>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="extOutCapRightSp">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>4</width>
+                      <height>10</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnExtOutSettings">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>72</width>
+                    <height>22</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>22</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Start / Stop External Output (SDI / NDI / VTP)</string>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">QPushButton { background-color: #20232d; color: #d4d7e1; border: 1px solid #383d4d; border-radius: 3px; font-size: 9px; font-weight: 600; padding: 0px 4px; }
+QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ffffff; }</string>
+                  </property>
+                  <property name="text">
+                   <string>Output to ▾</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="centerControlsSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>10</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QWidget" name="pgmSlotWidget" native="true">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+            <horstretch>5</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <layout class="QHBoxLayout" name="pgmSlotLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QGroupBox" name="pgmGroupBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QGroupBox#pgmGroupBox { background-color: #151821; border: 2px solid #dc2626; border-radius: 6px; margin-top: 10px; }
+QGroupBox#pgmGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #ef4444; font-size: 10px; font-weight: bold; }</string>
+             </property>
+             <property name="title">
+              <string>PROGRAM  (Out 1)</string>
+             </property>
+             <layout class="QVBoxLayout" name="pgmLayout">
+              <property name="spacing">
+               <number>4</number>
+              </property>
+              <property name="leftMargin">
+               <number>6</number>
+              </property>
+              <property name="topMargin">
+               <number>8</number>
+              </property>
+              <property name="rightMargin">
+               <number>6</number>
+              </property>
+              <property name="bottomMargin">
+               <number>6</number>
+              </property>
+              <item>
+               <widget class="QWidget" name="pgmVideoWidget" native="true">
+                <property name="minimumSize">
+                 <size>
+                  <width>320</width>
+                  <height>180</height>
+                 </size>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">background-color: #000000;</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="pgmFooterLayout">
+                <item>
+                 <widget class="QComboBox" name="comboPgmOutputBus">
+                  <property name="minimumSize">
+                   <size>
+                    <width>68</width>
+                    <height>18</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>76</width>
+                    <height>18</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Select Output Bus to Monitor (Out 1 – Out 4)</string>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">QComboBox { background-color: #1e1317; border: 1px solid #991b1b; border-radius: 3px; color: #fecaca; font-size: 10px; font-weight: bold; padding: 0px 5px; }
+QComboBox:hover { background-color: #2c161c; border-color: #ef4444; color: #ffffff; }
+QComboBox QAbstractItemView { background-color: #181a20; border: 1px solid #ef4444; selection-background-color: #b91c1c; selection-color: #ffffff; color: #e4e4e7; padding: 3px; }</string>
+                  </property>
+                  <item><property name="text"><string>Out 1</string></property></item>
+                  <item><property name="text"><string>Out 2</string></property></item>
+                  <item><property name="text"><string>Out 3</string></property></item>
+                  <item><property name="text"><string>Out 4</string></property></item>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblPgmSourceName">
+                  <property name="styleSheet">
+                   <string notr="true">color: #ef4444; font-weight: bold;</string>
+                  </property>
+                  <property name="text">
+                   <string>Black</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="pgmMidSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>20</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblPgmTimecode">
+                  <property name="styleSheet">
+                   <string notr="true">color: #f87171; font-family: monospace; font-weight: bold;</string>
+                  </property>
+                  <property name="text">
+                   <string>00:00:00:00</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblPgmFps">
+                  <property name="styleSheet">
+                   <string notr="true">color: #9ca3af; font-family: monospace;</string>
+                  </property>
+                  <property name="text">
+                   <string>50.00 FPS</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QStackedWidget" name="bottomWorkspaceTabs">
+       <property name="styleSheet">
+        <string notr="true">QStackedWidget#bottomWorkspaceTabs { background-color: #0e1016; border: none; }</string>
+       </property>
+       <property name="currentIndex">
+        <number>0</number>
+       </property>
+       <widget class="QWidget" name="tabInputsPage">
+        <layout class="QVBoxLayout" name="tabChannelsLayout">
+         <property name="spacing">
+          <number>6</number>
+         </property>
+         <property name="leftMargin">
+          <number>8</number>
+         </property>
+         <property name="topMargin">
+          <number>6</number>
+         </property>
+         <property name="rightMargin">
+          <number>8</number>
+         </property>
+         <property name="bottomMargin">
+          <number>6</number>
+         </property>
+         <item>
+          <widget class="QScrollArea" name="channelsScrollArea">
+           <property name="frameShape">
+            <enum>QFrame::Shape::NoFrame</enum>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">QScrollArea#channelsScrollArea, QWidget#channelsScrollContents { background-color: transparent; border: none; }</string>
+           </property>
+           <property name="widgetResizable">
+            <bool>true</bool>
+           </property>
+           <widget class="QWidget" name="channelsScrollContents">
+            <property name="geometry">
+             <rect>
+              <x>0</x>
+              <y>0</y>
+              <width>1320</width>
+              <height>380</height>
+             </rect>
+            </property>
+            <layout class="QGridLayout" name="channelsGridLayout">
+             <property name="spacing">
+              <number>8</number>
+             </property>
+            </layout>
+           </widget>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+       <widget class="QWidget" name="tabAudioMixerPage">
+        <layout class="QVBoxLayout" name="audioPanelLayout">
+         <property name="spacing">
+          <number>6</number>
+         </property>
+         <property name="leftMargin">
+          <number>8</number>
+         </property>
+         <property name="topMargin">
+          <number>6</number>
+         </property>
+         <property name="rightMargin">
+          <number>8</number>
+         </property>
+         <property name="bottomMargin">
+          <number>6</number>
+         </property>
+         <item>
+          <layout class="QHBoxLayout" name="audioConsoleBodyLayout">
+           <property name="spacing">
+            <number>6</number>
+           </property>
+           <item>
+            <widget class="QScrollArea" name="audioStripsScrollArea">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+               <horstretch>1</horstretch>
+               <verstretch>1</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="frameShape">
+              <enum>QFrame::Shape::NoFrame</enum>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QScrollArea#audioStripsScrollArea, QWidget#audioStripsContents { background-color: transparent; border: none; }</string>
+             </property>
+             <property name="widgetResizable">
+              <bool>true</bool>
+             </property>
+             <widget class="QWidget" name="audioStripsContents">
+              <property name="geometry">
+               <rect>
+                <x>0</x>
+                <y>0</y>
+                <width>260</width>
+                <height>310</height>
+               </rect>
+              </property>
+              <layout class="QHBoxLayout" name="audioStripsHorizontalLayout">
+               <property name="spacing">
+                <number>6</number>
+               </property>
+              </layout>
+             </widget>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="masterMixerFrame">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Fixed" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>1</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>118</width>
+               <height>0</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>118</width>
+               <height>16777215</height>
+              </size>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QFrame#masterMixerFrame {
+ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #262520, stop:0.5 #1c1c1a, stop:1 #161614);
+ border: 1px solid #574922;
+ border-radius: 4px;
+}</string>
+             </property>
+             <property name="frameShape">
+              <enum>QFrame::Shape::StyledPanel</enum>
+             </property>
+             <layout class="QVBoxLayout" name="masterMixerLayout">
+              <property name="spacing">
+               <number>4</number>
+              </property>
+              <property name="leftMargin">
+               <number>4</number>
+              </property>
+              <property name="topMargin">
+               <number>4</number>
+              </property>
+              <property name="rightMargin">
+               <number>4</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <layout class="QHBoxLayout" name="masterTopHeaderRow">
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QComboBox" name="comboMasterChannels">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>0</width>
+                    <height>18</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>18</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Master Audio Bus Channel Count (2, 4, 6, 8, or 16 Channels)</string>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">QComboBox { background-color: #161510; border: 1px solid #4d411c; border-radius: 3px; color: #fde047; font-weight: bold; font-size: 9px; padding: 0px 4px; }</string>
+                  </property>
+                  <item>
+                   <property name="text">
+                    <string>2 CH</string>
+                   </property>
+                  </item>
+                  <item>
+                   <property name="text">
+                    <string>4 CH</string>
+                   </property>
+                  </item>
+                  <item>
+                   <property name="text">
+                    <string>6 CH</string>
+                   </property>
+                  </item>
+                  <item>
+                   <property name="text">
+                    <string>8 CH</string>
+                   </property>
+                  </item>
+                  <item>
+                   <property name="text">
+                    <string>16 CH</string>
+                   </property>
+                  </item>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QLabel" name="lblMasterDb">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>22</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>22</height>
+                 </size>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">background-color: #090b0f; border: 1px solid #4d411c; border-radius: 3px; color: #facc15; font-family: monospace; font-size: 11px; font-weight: bold;</string>
+                </property>
+                <property name="text">
+                 <string>0.0 dB</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignCenter</set>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="masterModeBtnRow">
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QPushButton" name="btnMasterMute">
+                  <property name="minimumSize">
+                   <size>
+                    <width>50</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>50</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Mute All Main Mixer Outputs</string>
+                  </property>
+                  <property name="text">
+                   <string>MUTE</string>
+                  </property>
+                  <property name="checkable">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnMasterPvw">
+                  <property name="minimumSize">
+                   <size>
+                    <width>50</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>50</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Preview Main Mixer Audio on Headphones / Monitor Device</string>
+                  </property>
+                  <property name="text">
+                   <string>PVW</string>
+                  </property>
+                  <property name="checkable">
+                   <bool>true</bool>
+                  </property>
+                  <property name="checked">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QWidget" name="masterFaderWellHost" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>1</horstretch>
+                  <verstretch>1</verstretch>
+                 </sizepolicy>
+                </property>
+                <layout class="QVBoxLayout" name="masterFaderWellLayout">
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                </layout>
+               </widget>
+              </item>
+              <item>
+               <widget class="QFrame" name="masterScribbleFrame">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>24</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>24</height>
+                 </size>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">QFrame#masterScribbleFrame { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #423713, stop:1 #231d0a); border: none; border-top: 2px solid #eab308; border-bottom-left-radius: 3px; border-bottom-right-radius: 3px; }</string>
+                </property>
+                <layout class="QHBoxLayout" name="masterScribbleLayout">
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>3</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>3</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <item>
+                  <widget class="QLabel" name="lblMasterScribble">
+                   <property name="styleSheet">
+                    <string notr="true">color: #fef08a; font-size: 10px; font-weight: bold; background: transparent; border: none;</string>
+                   </property>
+                   <property name="text">
+                    <string>MASTER</string>
+                   </property>
+                   <property name="alignment">
+                    <set>Qt::AlignmentFlag::AlignCenter</set>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </item>
+        </layout>
+       </widget>
+      </widget>
+     </widget>
+    </item>
+    <item>
+     <widget class="QFrame" name="atemBottomBar">
+      <property name="minimumSize">
+       <size>
+        <width>0</width>
+        <height>48</height>
+       </size>
+      </property>
+      <property name="maximumSize">
+       <size>
+        <width>16777215</width>
+        <height>48</height>
+       </size>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">QFrame#atemBottomBar { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #202227, stop:1 #131418); border-top: 1px solid #2f323c; }</string>
+      </property>
+      <layout class="QHBoxLayout" name="atemBottomBarLayout">
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <property name="leftMargin">
+        <number>12</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>12</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QWidget" name="atemBarLeftBox" native="true">
+         <layout class="QHBoxLayout" name="atemLeftLayout">
+          <property name="spacing">
+           <number>6</number>
+          </property>
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <item>
+           <widget class="QComboBox" name="comboQuickAddInput">
+            <property name="minimumSize">
+             <size>
+              <width>144</width>
+              <height>28</height>
+             </size>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>144</width>
+              <height>28</height>
+             </size>
+            </property>
+            <property name="toolTip">
+             <string>Select Input Type to Add</string>
+            </property>
+            <property name="styleSheet">
+             <string notr="true">QComboBox { background-color: #16181e; border: 1px solid #353946; border-radius: 4px; color: #e4e4e7; font-size: 11px; font-weight: bold; padding: 0px 8px; }
+QComboBox:hover { background-color: #1f222b; border-color: #f97316; }
+QComboBox QAbstractItemView { background-color: #181a20; border: 1px solid #3f4454; selection-background-color: #c2410c; selection-color: #ffffff; color: #e4e4e7; padding: 4px; }</string>
+            </property>
+            <item>
+             <property name="text">
+              <string>+  Add Input...</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/add.svg</normaloff>:/icons/add.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Video File</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/video.svg</normaloff>:/icons/video.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Video Playlist</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/play.svg</normaloff>:/icons/play.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Camera / Capture Card</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/camera.svg</normaloff>:/icons/camera.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>NDI / VTP / Desktop</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/live.svg</normaloff>:/icons/live.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Stream / SRT</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/stream.svg</normaloff>:/icons/stream.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Image / Logo</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/image.svg</normaloff>:/icons/image.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Audio Input (Mic / MP3)</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/audio.svg</normaloff>:/icons/audio.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>GFX Sequence</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/gfx.svg</normaloff>:/icons/gfx.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Mixer / Overlay Scene</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/layers.svg</normaloff>:/icons/layers.svg</iconset>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Matte / Color Bars</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources.qrc">
+               <normaloff>:/icons/settings.svg</normaloff>:/icons/settings.svg</iconset>
+             </property>
+            </item>
+           </widget>
+          </item>
+           <item>
+            <widget class="QFrame" name="streamHealthFrame">
+             <property name="minimumSize">
+              <size>
+               <width>148</width>
+               <height>34</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>185</width>
+               <height>34</height>
+              </size>
+             </property>
+             <property name="cursor">
+              <cursorShape>PointingHandCursor</cursorShape>
+             </property>
+             <property name="toolTip">
+              <string>Stream Health — Click to inspect all streams</string>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QFrame#streamHealthFrame { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1a1d26, stop:1 #12141b); border: 1px solid #2e3342; border-radius: 5px; }</string>
+             </property>
+             <layout class="QVBoxLayout" name="streamHealthLayout">
+              <property name="spacing">
+               <number>3</number>
+              </property>
+              <property name="leftMargin">
+               <number>8</number>
+              </property>
+              <property name="topMargin">
+               <number>3</number>
+              </property>
+              <property name="rightMargin">
+               <number>8</number>
+              </property>
+              <property name="bottomMargin">
+               <number>4</number>
+              </property>
+              <item>
+               <widget class="QPushButton" name="btnStreamHealth">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>16</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>16</height>
+                 </size>
+                </property>
+                <property name="cursor">
+                 <cursorShape>PointingHandCursor</cursorShape>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">QPushButton { background: transparent; border: none; color: #9ca3af; font-size: 10px; font-weight: bold; text-align: left; padding: 0px; }
+QPushButton:hover { color: #ffffff; }</string>
+                </property>
+                <property name="text">
+                 <string>Stream: Offline  ▴</string>
+                </property>
+                <property name="flat">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QProgressBar" name="streamHealthBar">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>8</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>8</height>
+                 </size>
+                </property>
+                <property name="maximum">
+                 <number>100</number>
+                </property>
+                <property name="value">
+                 <number>0</number>
+                </property>
+                <property name="textVisible">
+                 <bool>false</bool>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">QProgressBar { background-color: #090b10; border: 1px solid #252936; border-radius: 3px; }
+QProgressBar::chunk { background-color: #3f4454; border-radius: 2px; }</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="recStatusFrame">
+             <property name="minimumSize">
+              <size>
+               <width>132</width>
+               <height>34</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>168</width>
+               <height>34</height>
+              </size>
+             </property>
+             <property name="cursor">
+              <cursorShape>PointingHandCursor</cursorShape>
+             </property>
+             <property name="toolTip">
+              <string>Recording Status — Click to inspect active recorders</string>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QFrame#recStatusFrame { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1a1d26, stop:1 #12141b); border: 1px solid #2e3342; border-radius: 5px; }</string>
+             </property>
+             <layout class="QHBoxLayout" name="recStatusLayout">
+              <property name="spacing">
+               <number>0</number>
+              </property>
+              <property name="leftMargin">
+               <number>8</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>8</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QPushButton" name="btnRecStatus">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>26</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>26</height>
+                 </size>
+                </property>
+                <property name="cursor">
+                 <cursorShape>PointingHandCursor</cursorShape>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">QPushButton { background: transparent; border: none; color: #9ca3af; font-size: 10px; font-weight: bold; text-align: left; padding: 0px; }
+QPushButton:hover { color: #ffffff; }</string>
+                </property>
+                <property name="text">
+                 <string>REC: Offline  ▴</string>
+                </property>
+                <property name="flat">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="extOutStatusFrame">
+             <property name="minimumSize">
+              <size>
+               <width>136</width>
+               <height>34</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>180</width>
+               <height>34</height>
+              </size>
+             </property>
+             <property name="cursor">
+              <cursorShape>PointingHandCursor</cursorShape>
+             </property>
+             <property name="toolTip">
+              <string>External Outputs Status — Click to inspect active outputs</string>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QFrame#extOutStatusFrame { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1a1d26, stop:1 #12141b); border: 1px solid #2e3342; border-radius: 5px; }</string>
+             </property>
+             <layout class="QHBoxLayout" name="extOutStatusLayout">
+              <property name="spacing">
+               <number>0</number>
+              </property>
+              <property name="leftMargin">
+               <number>8</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>8</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QPushButton" name="btnExtOutStatus">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>26</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>26</height>
+                 </size>
+                </property>
+                <property name="cursor">
+                 <cursorShape>PointingHandCursor</cursorShape>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">QPushButton { background: transparent; border: none; color: #9ca3af; font-size: 10px; font-weight: bold; text-align: left; padding: 0px; }
+QPushButton:hover { color: #ffffff; }</string>
+                </property>
+                <property name="text">
+                 <string>Out: Offline  ▴</string>
+                </property>
+                <property name="flat">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       <item>
+        <spacer name="atemCenterLeftSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QToolButton" name="btnAtemTabInputs">
+         <property name="minimumSize">
+          <size>
+           <width>118</width>
+           <height>47</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>118</width>
+           <height>47</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>Inputs</string>
+         </property>
+         <property name="iconSize">
+          <size>
+           <width>18</width>
+           <height>18</height>
+          </size>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
+         </property>
+         <property name="toolButtonStyle">
+          <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="btnAtemTabAudio">
+         <property name="minimumSize">
+          <size>
+           <width>118</width>
+           <height>47</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>118</width>
+           <height>47</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>Audio</string>
+         </property>
+         <property name="iconSize">
+          <size>
+           <width>18</width>
+           <height>18</height>
+          </size>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="toolButtonStyle">
+          <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="btnAtemSettings">
+         <property name="minimumSize">
+          <size>
+           <width>118</width>
+           <height>47</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>118</width>
+           <height>47</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>Settings</string>
+         </property>
+         <property name="iconSize">
+          <size>
+           <width>18</width>
+           <height>18</height>
+          </size>
+         </property>
+         <property name="toolButtonStyle">
+          <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="atemCenterRightSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QWidget" name="atemBarRightBox" native="true">
+         <layout class="QHBoxLayout" name="atemRightLayout">
+          <property name="spacing">
+           <number>0</number>
+          </property>
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <item>
+           <spacer name="atemRightInnerSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>10</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QLabel" name="lblChannelCount">
+            <property name="styleSheet">
+             <string notr="true">color: #8b8f9c; font-size: 11px; font-weight: bold; background: transparent; border: none;</string>
+            </property>
+            <property name="text">
+             <string>0 Inputs</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1920</width>
+     <height>24</height>
+    </rect>
+   </property>
+   <widget class="QMenu" name="menuFile">
+    <property name="title">
+     <string>&amp;File</string>
+    </property>
+    <addaction name="actionNewProject"/>
+    <addaction name="actionOpenProject"/>
+    <addaction name="actionSaveProject"/>
+    <addaction name="actionSaveProjectAs"/>
+    <addaction name="separator"/>
+    <addaction name="actionQuit"/>
+   </widget>
+   <widget class="QMenu" name="menuSources">
+    <property name="title">
+     <string>&amp;Inputs</string>
+    </property>
+    <addaction name="actionAddInputVideo"/>
+    <addaction name="actionAddInputList"/>
+    <addaction name="actionAddInputCamera"/>
+    <addaction name="actionAddInputNetwork"/>
+    <addaction name="actionAddInputStream"/>
+    <addaction name="actionAddInputImage"/>
+    <addaction name="actionAddInputAudio"/>
+    <addaction name="actionAddInputGfx"/>
+    <addaction name="actionAddInputScene"/>
+    <addaction name="actionAddInputMatte"/>
+   </widget>
+   <widget class="QMenu" name="menuHelp">
+    <property name="title">
+     <string>&amp;Help</string>
+    </property>
+    <addaction name="actionAbout"/>
+   </widget>
+   <addaction name="menuFile"/>
+   <addaction name="menuSources"/>
+   <addaction name="actionSettings"/>
+   <addaction name="menuHelp"/>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+  <action name="actionNewProject">
+   <property name="text">
+    <string>&amp;New Project</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+N</string>
+   </property>
+  </action>
+  <action name="actionOpenProject">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/open.svg</normaloff>:/icons/open.svg</iconset>
+   </property>
+   <property name="text">
+    <string>&amp;Open Project...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+O</string>
+   </property>
+  </action>
+  <action name="actionSaveProject">
+   <property name="text">
+    <string>&amp;Save Project</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+S</string>
+   </property>
+  </action>
+  <action name="actionSaveProjectAs">
+   <property name="text">
+    <string>Save Project &amp;As...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+S</string>
+   </property>
+  </action>
+  <action name="actionQuit">
+   <property name="text">
+    <string>&amp;Quit</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Q</string>
+   </property>
+  </action>
+  <action name="actionAddSource">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/add.svg</normaloff>:/icons/add.svg</iconset>
+   </property>
+   <property name="text">
+    <string>&amp;Add Input...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+N</string>
+   </property>
+  </action>
+  <action name="actionSettings">
+   <property name="text">
+    <string>&amp;Settings</string>
+   </property>
+  </action>
+  <action name="actionAddInputVideo">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/video.svg</normaloff>:/icons/video.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Video File...</string>
+   </property>
+  </action>
+  <action name="actionAddInputList">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/play.svg</normaloff>:/icons/play.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Video Playlist...</string>
+   </property>
+  </action>
+  <action name="actionAddInputCamera">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/camera.svg</normaloff>:/icons/camera.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Camera / Capture Card...</string>
+   </property>
+  </action>
+  <action name="actionAddInputNetwork">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/live.svg</normaloff>:/icons/live.svg</iconset>
+   </property>
+   <property name="text">
+    <string>NDI / VTP / Desktop...</string>
+   </property>
+  </action>
+  <action name="actionAddInputStream">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/stream.svg</normaloff>:/icons/stream.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Stream / SRT...</string>
+   </property>
+  </action>
+  <action name="actionAddInputImage">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/image.svg</normaloff>:/icons/image.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Image / Logo...</string>
+   </property>
+  </action>
+  <action name="actionAddInputAudio">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/audio.svg</normaloff>:/icons/audio.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Audio Input (Mic / MP3)...</string>
+   </property>
+  </action>
+  <action name="actionAddInputGfx">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/gfx.svg</normaloff>:/icons/gfx.svg</iconset>
+   </property>
+   <property name="text">
+    <string>GFX Sequence...</string>
+   </property>
+  </action>
+  <action name="actionAddInputScene">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/layers.svg</normaloff>:/icons/layers.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Mixer / Overlay Scene...</string>
+   </property>
+  </action>
+  <action name="actionAddInputMatte">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/settings.svg</normaloff>:/icons/settings.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Matte / Color Bars...</string>
+   </property>
+  </action>
+  <action name="actionMultiviewScopes">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/show.svg</normaloff>:/icons/show.svg</iconset>
+   </property>
+   <property name="text">
+    <string>&amp;Multiview / Scopes</string>
+   </property>
+   <property name="shortcut">
+    <string>F11</string>
+   </property>
+  </action>
+  <action name="actionAbout">
+   <property name="icon">
+    <iconset resource="../../resources.qrc">
+     <normaloff>:/icons/lic_info.svg</normaloff>:/icons/lic_info.svg</iconset>
+   </property>
+   <property name="text">
+    <string>&amp;About Now2Mix</string>
+   </property>
+  </action>
+ </widget>
+ <resources>
+  <include location="../../resources.qrc"/>
+ </resources>
+ <connections/>
+</ui>

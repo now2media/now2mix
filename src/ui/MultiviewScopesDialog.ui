@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MultiviewScopesDialog</class>
+ <widget class="QDialog" name="MultiviewScopesDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1280</width>
+    <height>720</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Multiview &amp; Video Scopes</string>
+  </property>
+  <property name="windowIcon">
+   <iconset resource="../../resources.qrc">
+    <normaloff>:/icon-mix.png</normaloff>:/icon-mix.png</iconset>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout">
+   <property name="spacing">
+    <number>6</number>
+   </property>
+   <item>
+    <layout class="QHBoxLayout" name="toolbarLayout">
+     <item>
+      <widget class="QLabel" name="lblMvLayout">
+       <property name="text">
+        <string>Multiview Layout:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboMvLayout">
+       <item><property name="text"><string>Preview/Program Top</string></property></item>
+       <item><property name="text"><string>Preview/Program Bottom</string></property></item>
+       <item><property name="text"><string>Preview/Program Left</string></property></item>
+       <item><property name="text"><string>Preview/Program Right</string></property></item>
+      </widget>
+     </item>
+     <item>
+      <spacer name="tbMidSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>24</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QLabel" name="lblScopeSrc">
+       <property name="text">
+        <string>Scope Signal:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboScopeSource"/>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboScopeType">
+       <item><property name="text"><string>4-Up Quad View</string></property></item>
+       <item><property name="text"><string>Waveform (Luma)</string></property></item>
+       <item><property name="text"><string>Waveform (RGB)</string></property></item>
+       <item><property name="text"><string>RGB Parade</string></property></item>
+       <item><property name="text"><string>Vectorscope</string></property></item>
+       <item><property name="text"><string>Histogram</string></property></item>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="lblScopeGain">
+       <property name="text">
+        <string>Brightness:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QSlider" name="sliderScopeIntensity">
+       <property name="maximumSize">
+        <size>
+         <width>100</width>
+         <height>16777215</height>
+        </size>
+       </property>
+       <property name="minimum">
+        <number>20</number>
+       </property>
+       <property name="maximum">
+        <number>400</number>
+       </property>
+       <property name="value">
+        <number>120</number>
+       </property>
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QCheckBox" name="chkGraticule">
+       <property name="text">
+        <string>Guides</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="lblTargetScreen">
+       <property name="text">
+        <string>Monitor:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboTargetScreen"/>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnFullscreen">
+       <property name="text">
+        <string>Fullscreen</string>
+       </property>
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QSplitter" name="viewSplitter">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+       <horstretch>1</horstretch>
+       <verstretch>1</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="orientation">
+      <enum>Qt::Orientation::Horizontal</enum>
+     </property>
+     <widget class="QGroupBox" name="groupMultiview">
+      <property name="title">
+       <string>MULTIVIEW</string>
+      </property>
+      <layout class="QVBoxLayout" name="mvBoxLayout">
+       <item>
+        <widget class="QWidget" name="multiviewWidget" native="true">
+         <property name="minimumSize">
+          <size>
+           <width>480</width>
+           <height>270</height>
+          </size>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">background-color: #000000;</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QGroupBox" name="groupScopes">
+      <property name="title">
+       <string>VIDEO SCOPES</string>
+      </property>
+      <layout class="QVBoxLayout" name="scopeBoxLayout">
+       <item>
+        <widget class="QWidget" name="scopeWidget" native="true">
+         <property name="minimumSize">
+          <size>
+           <width>360</width>
+           <height>270</height>
+          </size>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">background-color: #000000;</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources>
+  <include location="../../resources.qrc"/>
+ </resources>
+ <connections/>
+</ui>

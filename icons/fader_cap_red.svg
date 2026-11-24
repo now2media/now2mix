@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="64" viewBox="0 0 36 64">
+  <defs>
+    <linearGradient id="redBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fecaca"/>
+      <stop offset="10%" stop-color="#ef4444"/>
+      <stop offset="38%" stop-color="#991b1b"/>
+      <stop offset="46%" stop-color="#3b080a"/>
+      <stop offset="54%" stop-color="#310608"/>
+      <stop offset="62%" stop-color="#b91c1c"/>
+      <stop offset="86%" stop-color="#f87171"/>
+      <stop offset="94%" stop-color="#991b1b"/>
+      <stop offset="100%" stop-color="#450a0a"/>
+    </linearGradient>
+    <linearGradient id="redSide" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.35"/>
+      <stop offset="16%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="84%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.40"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="4" width="30" height="58" rx="5" fill="#000000" fill-opacity="0.58"/>
+  <rect x="3" y="2" width="30" height="57" rx="4.5" fill="url(#redBody)" stroke="#1a0506" stroke-width="1.4"/>
+  <rect x="3.7" y="2.7" width="28.6" height="55.6" rx="4" fill="url(#redSide)"/>
+  <line x1="6.5" y1="4.2" x2="29.5" y2="4.2" stroke="#ffffff" stroke-opacity="0.80" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="#450a0a" stroke-opacity="0.65" stroke-width="1">
+    <line x1="6" y1="9" x2="30" y2="9"/>
+    <line x1="6" y1="12" x2="30" y2="12"/>
+    <line x1="6" y1="15" x2="30" y2="15"/>
+    <line x1="6" y1="18" x2="30" y2="18"/>
+    <line x1="6" y1="21" x2="30" y2="21"/>
+  </g>
+  <rect x="4" y="26.5" width="28" height="8" fill="#240507"/>
+  <line x1="4.5" y1="30.5" x2="31.5" y2="30.5" stroke="#ffffff" stroke-width="2.5"/>
+  <g stroke="#450a0a" stroke-opacity="0.60" stroke-width="1">
+    <line x1="6" y1="39" x2="30" y2="39"/>
+    <line x1="6" y1="42" x2="30" y2="42"/>
+    <line x1="6" y1="45" x2="30" y2="45"/>
+    <line x1="6" y1="48" x2="30" y2="48"/>
+    <line x1="6" y1="51" x2="30" y2="51"/>
+  </g>
+  <line x1="6.5" y1="54.5" x2="29.5" y2="54.5" stroke="#fecaca" stroke-opacity="0.65" stroke-width="1.1" stroke-linecap="round"/>
+</svg>

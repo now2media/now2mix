@@ -1,0 +1,1278 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>AddInputDialog</class>
+ <widget class="QDialog" name="AddInputDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>760</width>
+    <height>480</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Input Select</string>
+  </property>
+  <property name="windowIcon">
+   <iconset resource="../../resources.qrc">
+    <normaloff>:/icon-mix.png</normaloff>:/icon-mix.png</iconset>
+  </property>
+  <layout class="QVBoxLayout" name="rootVerticalLayout">
+   <property name="spacing">
+    <number>8</number>
+   </property>
+   <item>
+    <layout class="QHBoxLayout" name="bodyHorizontalLayout">
+     <property name="spacing">
+      <number>10</number>
+     </property>
+     <item>
+      <widget class="QListWidget" name="listCategories">
+       <property name="minimumSize">
+        <size>
+         <width>190</width>
+         <height>0</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>190</width>
+         <height>16777215</height>
+        </size>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">QListWidget { background-color: #18181b; border: 1px solid #3f3f46; border-radius: 4px; font-weight: bold; }
+QListWidget::item { padding: 8px 10px; }
+QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</string>
+       </property>
+       <property name="iconSize">
+        <size>
+         <width>20</width>
+         <height>20</height>
+        </size>
+       </property>
+       <item>
+        <property name="text">
+         <string>Video</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/video.svg</normaloff>:/icons/video.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>List</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/play.svg</normaloff>:/icons/play.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Camera</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/camera.svg</normaloff>:/icons/camera.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>NDI / VTP / Desktop</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/live.svg</normaloff>:/icons/live.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Stream / SRT</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/stream.svg</normaloff>:/icons/stream.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Image</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/image.svg</normaloff>:/icons/image.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Audio Input</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/audio.svg</normaloff>:/icons/audio.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>GFX</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/gfx.svg</normaloff>:/icons/gfx.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Mixer / Scene</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/layers.svg</normaloff>:/icons/layers.svg</iconset>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Matte / Bars</string>
+        </property>
+        <property name="icon">
+         <iconset resource="../../resources.qrc">
+          <normaloff>:/icons/settings.svg</normaloff>:/icons/settings.svg</iconset>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item>
+      <layout class="QVBoxLayout" name="rightColumnLayout">
+       <property name="spacing">
+        <number>8</number>
+       </property>
+       <item>
+        <layout class="QHBoxLayout" name="nameRowLayout">
+         <item>
+          <widget class="QLabel" name="lblInputName">
+           <property name="text">
+            <string>Input Name:</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLineEdit" name="editInputName">
+           <property name="placeholderText">
+            <string>Automatic name if left empty</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QStackedWidget" name="stackedPages">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="pageVideo">
+          <layout class="QVBoxLayout" name="pageVideoLayout">
+           <item>
+            <widget class="QGroupBox" name="groupVideo">
+             <property name="title">
+              <string>Video File</string>
+             </property>
+             <layout class="QFormLayout" name="videoForm">
+              <item row="0" column="0">
+               <widget class="QLabel" name="lblVidPath">
+                <property name="text">
+                 <string>File:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <layout class="QHBoxLayout" name="vidBrowseRow">
+                <item>
+                 <widget class="QLineEdit" name="editVideoFile">
+                  <property name="placeholderText">
+                   <string>Select MP4, MOV, MKV, MXF, WebM, AVI...</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnBrowseVideo">
+                  <property name="text">
+                   <string>Browse...</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="lblVidTrack">
+                <property name="text">
+                 <string>Audio Track:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QSpinBox" name="spinVideoAudioTrack">
+                <property name="specialValueText">
+                 <string>Default Track (0)</string>
+                </property>
+                <property name="maximum">
+                 <number>15</number>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="lblVidChans">
+                <property name="text">
+                 <string>Audio Channels:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QComboBox" name="comboVideoAudioChannels">
+                <item><property name="text"><string>2 Channels (Stereo)</string></property></item>
+                <item><property name="text"><string>4 Channels</string></property></item>
+                <item><property name="text"><string>6 Channels</string></property></item>
+                <item><property name="text"><string>8 Channels</string></property></item>
+                <item><property name="text"><string>16 Channels</string></property></item>
+                <item><property name="text"><string>Audio Disabled</string></property></item>
+               </widget>
+              </item>
+              <item row="3" column="1">
+               <widget class="QCheckBox" name="chkVideoLoop">
+                <property name="text">
+                 <string>Loop Playback</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item row="4" column="1">
+               <widget class="QCheckBox" name="chkVideoDeinterlace">
+                <property name="text">
+                 <string>Deinterlace Video</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="vidSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageList">
+          <layout class="QVBoxLayout" name="pageListLayout">
+           <item>
+            <widget class="QGroupBox" name="groupList">
+             <property name="title">
+              <string>Video Playlist</string>
+             </property>
+             <layout class="QVBoxLayout" name="listInnerLayout">
+              <item>
+               <widget class="QListWidget" name="listPlaylistFiles"/>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="listBtnsRow">
+                <item>
+                 <widget class="QPushButton" name="btnAddListFiles">
+                  <property name="text">
+                   <string>Add...</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnRemoveListFile">
+                  <property name="text">
+                   <string>Remove</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnMoveUpList">
+                  <property name="text">
+                   <string>Up</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnMoveDownList">
+                  <property name="text">
+                   <string>Down</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnShuffleList">
+                  <property name="text">
+                   <string>Shuffle</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnClearList">
+                  <property name="text">
+                   <string>Clear</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="listFooterRow">
+                <item>
+                 <widget class="QCheckBox" name="chkListLoop">
+                  <property name="text">
+                   <string>Loop Playlist</string>
+                  </property>
+                  <property name="checked">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="listFootSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>40</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblListCh">
+                  <property name="text">
+                   <string>Audio Channels:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QComboBox" name="comboListAudioChannels">
+                  <item><property name="text"><string>2 Channels (Stereo)</string></property></item>
+                  <item><property name="text"><string>4 Channels</string></property></item>
+                  <item><property name="text"><string>6 Channels</string></property></item>
+                  <item><property name="text"><string>8 Channels</string></property></item>
+                  <item><property name="text"><string>16 Channels</string></property></item>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageCamera">
+          <layout class="QVBoxLayout" name="pageCameraLayout">
+           <item>
+            <widget class="QGroupBox" name="groupCamera">
+             <property name="title">
+              <string>Camera / Capture Card (SDI / HDMI / USB)</string>
+             </property>
+             <layout class="QFormLayout" name="camForm">
+              <item row="0" column="0">
+               <widget class="QLabel" name="lblCamDev">
+                <property name="text">
+                 <string>Capture Device:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <layout class="QHBoxLayout" name="camDevRow">
+                <item>
+                 <widget class="QComboBox" name="comboCamDevice">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnRefreshCam">
+                  <property name="text">
+                   <string>Refresh</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="lblCamPort">
+                <property name="text">
+                 <string>Input Port:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QComboBox" name="comboCamChannel"/>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="lblCamFmt">
+                <property name="text">
+                 <string>Video Format:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QComboBox" name="comboCamFormat"/>
+              </item>
+              <item row="3" column="0">
+               <widget class="QLabel" name="lblCamAudCh">
+                <property name="text">
+                 <string>Audio Channels:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="3" column="1">
+               <widget class="QComboBox" name="comboCamAudioChannels">
+                <item><property name="text"><string>2 Channels (Stereo)</string></property></item>
+                <item><property name="text"><string>4 Channels</string></property></item>
+                <item><property name="text"><string>6 Channels</string></property></item>
+                <item><property name="text"><string>8 Channels</string></property></item>
+                <item><property name="text"><string>16 Channels</string></property></item>
+                <item><property name="text"><string>Audio Disabled</string></property></item>
+               </widget>
+              </item>
+              <item row="4" column="1">
+               <widget class="QCheckBox" name="chkCamDeinterlace">
+                <property name="text">
+                 <string>Deinterlace Interlaced Input</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="camSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageNetwork">
+          <layout class="QVBoxLayout" name="pageNetworkLayout">
+           <item>
+            <widget class="QGroupBox" name="groupNetSource">
+             <property name="title">
+              <string>Network / Screen Capture</string>
+             </property>
+             <layout class="QFormLayout" name="netForm">
+              <item row="0" column="0">
+               <widget class="QLabel" name="lblNetMode">
+                <property name="text">
+                 <string>Source Type:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QComboBox" name="comboNetMode">
+                <item><property name="text"><string>VTP 2.0 Network Receiver</string></property></item>
+                <item><property name="text"><string>NDI Network Source</string></property></item>
+                <item><property name="text"><string>Desktop / Screen Capture</string></property></item>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="lblNetSrc">
+                <property name="text">
+                 <string>Discovered Source:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <layout class="QHBoxLayout" name="netSrcRow">
+                <item>
+                 <widget class="QComboBox" name="comboNetSource">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnRefreshNet">
+                  <property name="text">
+                   <string>Refresh</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="lblNetAudCh">
+                <property name="text">
+                 <string>Audio Channels:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QComboBox" name="comboNetAudioChannels">
+                <item><property name="text"><string>2 Channels (Stereo)</string></property></item>
+                <item><property name="text"><string>4 Channels</string></property></item>
+                <item><property name="text"><string>6 Channels</string></property></item>
+                <item><property name="text"><string>8 Channels</string></property></item>
+                <item><property name="text"><string>16 Channels</string></property></item>
+                <item><property name="text"><string>Audio Disabled</string></property></item>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QStackedWidget" name="stackedNetOptions">
+             <property name="currentIndex">
+              <number>0</number>
+             </property>
+             <widget class="QWidget" name="subPageVtp">
+              <layout class="QFormLayout" name="vtpSubForm">
+               <item row="0" column="0">
+                <widget class="QLabel" name="lblVtpTier">
+                 <property name="text">
+                  <string>Stream Quality Tier:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="comboVtpTier">
+                 <item><property name="text"><string>Full Quality</string></property></item>
+                 <item><property name="text"><string>Proxy (Bandwidth Saver)</string></property></item>
+                </widget>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="lblVtpTrans">
+                 <property name="text">
+                  <string>Transport:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QComboBox" name="comboVtpTransport">
+                 <item><property name="text"><string>TCP (Reliable)</string></property></item>
+                 <item><property name="text"><string>UDP (Ultra Low Latency)</string></property></item>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QCheckBox" name="chkVtpReconnect">
+                 <property name="text">
+                  <string>Auto Reconnect on Signal Loss</string>
+                 </property>
+                 <property name="checked">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="subPageNdi">
+              <layout class="QVBoxLayout" name="ndiSubLayout">
+               <item>
+                <widget class="QCheckBox" name="chkNdiLowBw">
+                 <property name="text">
+                  <string>Low Bandwidth Mode (Proxy NDI)</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="subPageDesktop">
+              <layout class="QFormLayout" name="deskSubForm">
+               <item row="0" column="0">
+                <widget class="QLabel" name="lblDeskFmt">
+                 <property name="text">
+                  <string>Capture Rate:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="comboDesktopFormat"/>
+               </item>
+              </layout>
+             </widget>
+            </widget>
+           </item>
+           <item>
+            <spacer name="netSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageStream">
+          <layout class="QVBoxLayout" name="pageStreamLayout">
+           <item>
+            <widget class="QGroupBox" name="groupStream">
+             <property name="title">
+              <string>IP Stream / SRT / RTMP / HLS</string>
+             </property>
+             <layout class="QFormLayout" name="streamForm">
+              <item row="0" column="0">
+               <widget class="QLabel" name="lblStrProto">
+                <property name="text">
+                 <string>Stream Type:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QComboBox" name="comboStreamProto">
+                <item><property name="text"><string>SRT (Caller / Listener)</string></property></item>
+                <item><property name="text"><string>RTMP / RTMPS</string></property></item>
+                <item><property name="text"><string>RTSP</string></property></item>
+                <item><property name="text"><string>UDP / MPEG-TS</string></property></item>
+                <item><property name="text"><string>HLS / HTTP / HTTPS (m3u8)</string></property></item>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="lblStrUrl">
+                <property name="text">
+                 <string>URL:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QLineEdit" name="editStreamUrl">
+                <property name="placeholderText">
+                 <string>srt://192.168.1.50:9000</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="lblStrBuf">
+                <property name="text">
+                 <string>Buffer &amp; Audio:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <layout class="QHBoxLayout" name="strBufRow">
+                <item>
+                 <widget class="QSpinBox" name="spinStreamBufferMb">
+                  <property name="suffix">
+                   <string> MB</string>
+                  </property>
+                  <property name="minimum">
+                   <number>1</number>
+                  </property>
+                  <property name="maximum">
+                   <number>64</number>
+                  </property>
+                  <property name="value">
+                   <number>3</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QCheckBox" name="chkStreamLowLatency">
+                  <property name="text">
+                   <string>Low Latency</string>
+                  </property>
+                  <property name="checked">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QComboBox" name="comboStreamAudioChannels">
+                  <item><property name="text"><string>2 Channels</string></property></item>
+                  <item><property name="text"><string>4 Channels</string></property></item>
+                  <item><property name="text"><string>6 Channels</string></property></item>
+                  <item><property name="text"><string>8 Channels</string></property></item>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QStackedWidget" name="stackedStreamProtoOptions">
+             <property name="currentIndex">
+              <number>0</number>
+             </property>
+             <widget class="QWidget" name="subPageSrt">
+              <layout class="QFormLayout" name="srtForm">
+               <item row="0" column="0">
+                <widget class="QLabel" name="lblSrtLat">
+                 <property name="text">
+                  <string>SRT Latency:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QSpinBox" name="spinSrtLatency">
+                 <property name="suffix">
+                  <string> ms</string>
+                 </property>
+                 <property name="minimum">
+                  <number>20</number>
+                 </property>
+                 <property name="maximum">
+                  <number>5000</number>
+                 </property>
+                 <property name="singleStep">
+                  <number>20</number>
+                 </property>
+                 <property name="value">
+                  <number>200</number>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="lblSrtPass">
+                 <property name="text">
+                  <string>Passphrase:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QLineEdit" name="editSrtPassphrase">
+                 <property name="echoMode">
+                  <enum>QLineEdit::EchoMode::PasswordEchoOnEdit</enum>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Optional encryption passphrase</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QLabel" name="lblSrtSid">
+                 <property name="text">
+                  <string>Stream ID:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QLineEdit" name="editSrtStreamId">
+                 <property name="placeholderText">
+                  <string>Optional SRT Stream ID</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="subPageRtsp">
+              <layout class="QFormLayout" name="rtspForm">
+               <item row="0" column="0">
+                <widget class="QLabel" name="lblRtspTr">
+                 <property name="text">
+                  <string>RTSP Transport:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="comboRtspTransport">
+                 <item><property name="text"><string>TCP</string></property></item>
+                 <item><property name="text"><string>UDP</string></property></item>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="subPageStreamPlain">
+              <layout class="QVBoxLayout" name="plainStreamLayout"/>
+             </widget>
+            </widget>
+           </item>
+           <item>
+            <spacer name="strVertSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageImage">
+          <layout class="QVBoxLayout" name="pageImageLayout">
+           <item>
+            <widget class="QGroupBox" name="groupImage">
+             <property name="title">
+              <string>Image / Transparent Logo (Overlay / Layer Ready)</string>
+             </property>
+             <layout class="QVBoxLayout" name="imageInnerLayout">
+              <item>
+               <layout class="QFormLayout" name="imageForm">
+                <item row="0" column="0">
+                 <widget class="QLabel" name="lblImgPath">
+                  <property name="text">
+                   <string>Image File:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="0" column="1">
+                 <layout class="QHBoxLayout" name="imgBrowseRow">
+                  <item>
+                   <widget class="QLineEdit" name="editImageFile">
+                    <property name="placeholderText">
+                     <string>Select PNG, WebP, SVG, JPG, BMP...</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="btnBrowseImage">
+                    <property name="text">
+                     <string>Browse...</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item row="1" column="0">
+                 <widget class="QLabel" name="lblImgScale">
+                  <property name="text">
+                   <string>Scaling Mode:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="1" column="1">
+                 <widget class="QComboBox" name="comboImageScale">
+                  <property name="currentIndex">
+                   <number>1</number>
+                  </property>
+                  <item><property name="text"><string>Stretch to Canvas</string></property></item>
+                  <item><property name="text"><string>Fit (Keep Aspect Ratio)</string></property></item>
+                  <item><property name="text"><string>Fill (Crop to Canvas)</string></property></item>
+                  <item><property name="text"><string>Original Pixel Size</string></property></item>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QLabel" name="lblImagePreview">
+                <property name="minimumSize">
+                 <size>
+                  <width>320</width>
+                  <height>180</height>
+                 </size>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true">background-color: #18181b; border: 1px solid #3f3f46; border-radius: 4px; color: #71717a;</string>
+                </property>
+                <property name="text">
+                 <string>Image Preview (Alpha Preserved)</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignCenter</set>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageAudioInput">
+          <layout class="QVBoxLayout" name="pageAudioInputLayout">
+           <item>
+            <widget class="QGroupBox" name="groupAudioInput">
+             <property name="title">
+              <string>Audio Input / Audio File</string>
+             </property>
+             <layout class="QVBoxLayout" name="audInInnerLayout">
+              <item>
+               <layout class="QFormLayout" name="audTopForm">
+                <item row="0" column="0">
+                 <widget class="QLabel" name="lblAudMode">
+                  <property name="text">
+                   <string>Source Type:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="0" column="1">
+                 <widget class="QComboBox" name="comboAudioInputMode">
+                  <item><property name="text"><string>Audio Capture Device / Line-In</string></property></item>
+                  <item><property name="text"><string>Audio File (WAV / MP3 / FLAC / AAC)</string></property></item>
+                 </widget>
+                </item>
+                <item row="1" column="0">
+                 <widget class="QLabel" name="lblAudChanCount">
+                  <property name="text">
+                   <string>Audio Channels:</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="1" column="1">
+                 <widget class="QComboBox" name="comboAudioInputChannels">
+                  <item><property name="text"><string>2 Channels (Stereo)</string></property></item>
+                  <item><property name="text"><string>4 Channels</string></property></item>
+                  <item><property name="text"><string>6 Channels</string></property></item>
+                  <item><property name="text"><string>8 Channels</string></property></item>
+                  <item><property name="text"><string>16 Channels</string></property></item>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QStackedWidget" name="stackedAudioSource">
+                <property name="currentIndex">
+                 <number>0</number>
+                </property>
+                <widget class="QWidget" name="subPageAudDevice">
+                 <layout class="QFormLayout" name="audDevForm">
+                  <item row="0" column="0">
+                   <widget class="QLabel" name="lblAudDev">
+                    <property name="text">
+                     <string>Device:</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item row="0" column="1">
+                   <widget class="QComboBox" name="comboAudioDevice"/>
+                  </item>
+                  <item row="1" column="0">
+                   <widget class="QLabel" name="lblAudLine">
+                    <property name="text">
+                     <string>Input Line:</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item row="1" column="1">
+                   <widget class="QComboBox" name="comboAudioDeviceChannel"/>
+                  </item>
+                 </layout>
+                </widget>
+                <widget class="QWidget" name="subPageAudFile">
+                 <layout class="QFormLayout" name="audFileForm">
+                  <item row="0" column="0">
+                   <widget class="QLabel" name="lblAudFile">
+                    <property name="text">
+                     <string>Audio File:</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item row="0" column="1">
+                   <layout class="QHBoxLayout" name="audBrowseRow">
+                    <item>
+                     <widget class="QLineEdit" name="editAudioFile"/>
+                    </item>
+                    <item>
+                     <widget class="QPushButton" name="btnBrowseAudioFile">
+                      <property name="text">
+                       <string>Browse...</string>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item row="1" column="1">
+                   <widget class="QCheckBox" name="chkAudioFileLoop">
+                    <property name="text">
+                     <string>Loop Audio File</string>
+                    </property>
+                    <property name="checked">
+                     <bool>true</bool>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </widget>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="audInSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageGfx">
+          <layout class="QVBoxLayout" name="pageGfxLayout">
+           <item>
+            <widget class="QCheckBox" name="chkEmptyGfx">
+             <property name="text">
+              <string>Create Empty GFX (Load .gfxs file later)</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QGroupBox" name="groupGfxTemplates">
+             <property name="title">
+              <string>GFX Templates (templates/gfx)</string>
+             </property>
+             <layout class="QVBoxLayout" name="gfxCardsMainLayout">
+              <property name="spacing">
+               <number>6</number>
+              </property>
+              <item>
+               <widget class="QListWidget" name="listGfxTemplates">
+                <property name="styleSheet">
+                 <string notr="true">QListWidget {
+    background-color: #121215;
+    border: 1px solid #3f3f46;
+    border-radius: 5px;
+    padding: 6px;
+}
+QListWidget::item {
+    background-color: #1c1c21;
+    border: 1px solid #3f3f46;
+    border-radius: 5px;
+    padding: 5px;
+    color: #e4e4e7;
+    font-weight: bold;
+}
+QListWidget::item:hover {
+    border: 1px solid #60a5fa;
+    background-color: #24242b;
+}
+QListWidget::item:selected {
+    background-color: #1e3a8a;
+    border: 2px solid #3b82f6;
+    color: #ffffff;
+}</string>
+                </property>
+                <property name="iconSize">
+                 <size>
+                  <width>168</width>
+                  <height>95</height>
+                 </size>
+                </property>
+                <property name="movement">
+                 <enum>QListView::Movement::Static</enum>
+                </property>
+                <property name="resizeMode">
+                 <enum>QListView::ResizeMode::Adjust</enum>
+                </property>
+                <property name="spacing">
+                 <number>8</number>
+                </property>
+                <property name="gridSize">
+                 <size>
+                  <width>184</width>
+                  <height>128</height>
+                 </size>
+                </property>
+                <property name="viewMode">
+                 <enum>QListView::ViewMode::IconMode</enum>
+                </property>
+                <property name="uniformItemSizes">
+                 <bool>true</bool>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="gfxBtnsRow">
+                <item>
+                 <widget class="QPushButton" name="btnRefreshGfx">
+                  <property name="text">
+                   <string>Refresh</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="btnBrowseGfxFile">
+                  <property name="icon">
+                   <iconset resource="../../resources.qrc">
+                    <normaloff>:/icons/open.svg</normaloff>:/icons/open.svg</iconset>
+                  </property>
+                  <property name="text">
+                   <string>Load .gfxs File...</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QLabel" name="lblGfxInfo">
+                  <property name="sizePolicy">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+                    <horstretch>1</horstretch>
+                    <verstretch>0</verstretch>
+                   </sizepolicy>
+                  </property>
+                  <property name="styleSheet">
+                   <string notr="true">color: #a1a1aa; font-size: 11px; padding-left: 6px;</string>
+                  </property>
+                  <property name="text">
+                   <string>Select a GFX card or check Empty GFX.</string>
+                  </property>
+                  <property name="alignment">
+                   <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageMixerScene">
+          <layout class="QVBoxLayout" name="pageMixerSceneLayout">
+           <item>
+            <widget class="QGroupBox" name="groupMixerScene">
+             <property name="title">
+              <string>Mixer / Overlay Scene (M/E + DSK Layer Compositor)</string>
+             </property>
+             <layout class="QVBoxLayout" name="mixerSceneInnerLayout">
+              <item>
+               <widget class="QLabel" name="lblMixerSceneDesc">
+                <property name="styleSheet">
+                 <string notr="true">color: #d4d4d8; line-height: 140%; padding: 4px;</string>
+                </property>
+                <property name="text">
+                 <string>Creates a dedicated multi-layer hardware GPU compositor (up to 10 layers) with transparent alpha background:
+
+• M/E Scene Mode: Place a full-screen background in Layer 1 and add PiP, Split-Screen, Borders, or Logos above it — switch live via PVW / CUT / AUTO.
+• Overlay Scene Mode (DSK): Leave the background empty and position Logos, Bugs, PiPs, or Chroma-Keyed Cameras anywhere on canvas — punch live over Program via OV 1–8.</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="mixerSceneSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="pageMatteBars">
+          <layout class="QVBoxLayout" name="pageMatteBarsLayout">
+           <item>
+            <widget class="QGroupBox" name="groupMatteBars">
+             <property name="title">
+              <string>Color Matte / SMPTE Color Bars</string>
+             </property>
+             <layout class="QFormLayout" name="matteBarsForm">
+              <item row="0" column="0">
+               <widget class="QLabel" name="lblScMode">
+                <property name="text">
+                 <string>Signal Type:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QComboBox" name="comboMatteBarsMode">
+                <item><property name="text"><string>Color Matte (Solid Color)</string></property></item>
+                <item><property name="text"><string>Color Bars (SMPTE Test Signal)</string></property></item>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="lblSolidCol">
+                <property name="text">
+                 <string>Matte Color:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QPushButton" name="btnPickSolidColor">
+                <property name="enabled">
+                 <bool>true</bool>
+                </property>
+                <property name="text">
+                 <string>Select Color...</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="scVertSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+      </layout>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Orientation::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources>
+  <include location="../../resources.qrc"/>
+ </resources>
+ <connections/>
+</ui>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Now2Mix
+Comment=Now2Mix Broadcast Live Production & Vision Mixer
+Exec=@CMAKE_BINARY_DIR@/now2mix %F
+Icon=@CMAKE_BINARY_DIR@/icon-mix.png
+Terminal=false
+Type=Application
+Categories=AudioVideo;Video;AudioVideoEditing;Qt;
+MimeType=application/x-now2mix-project;
