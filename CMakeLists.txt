@@ -58,12 +58,14 @@ find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS
     Widgets
     OpenGLWidgets
     OpenGL
+    Network
     Svg
 )
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS
     Widgets
     OpenGLWidgets
     OpenGL
+    Network
     Svg
 )
 
@@ -110,6 +112,11 @@ set(PROJECT_SOURCES
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
     src/ui/MainWindow.ui
+    src/core/AppUpdater.h
+    src/core/AppUpdater.cpp
+    src/ui/UpdateDialog.h
+    src/ui/UpdateDialog.cpp
+    src/ui/UpdateDialog.ui
     resources.qrc
 )
 
@@ -142,6 +149,7 @@ target_link_libraries(now2mix PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::OpenGLWidgets
     Qt${QT_VERSION_MAJOR}::OpenGL
+    Qt${QT_VERSION_MAJOR}::Network
     Qt${QT_VERSION_MAJOR}::Svg
     ${LML_LIB}
     ${LML_QT_LIB}
@@ -179,7 +187,7 @@ if(WIN32 OR MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
     endif()
 else()
     # Use RPATH so nested plugin dependencies resolve from the bundle directory
-    target_link_options(now2mix PRIVATE "-Wl,--disable-new-dtags" "LINKER:-rpath-link,${SDK_DIR}")
+    target_link_options(now2mix PRIVATE "-Wl,--disable-new-dtags" "-Wl,-rpath-link,$<TARGET_FILE_DIR:Qt${QT_VERSION_MAJOR}::Core>:${SDK_DIR}")
 
     # RPATH settings
     set_target_properties(now2mix PROPERTIES

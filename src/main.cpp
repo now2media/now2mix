@@ -1,3 +1,4 @@
+#include "AppUpdater.h"
 #include "LLicenseManager.h"
 #include "MainWindow.h"
 #include "SplashWidget.h"
@@ -388,6 +389,12 @@ int main(int argc, char *argv[]) {
     splash->setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     splash->show();
     QApplication::processEvents();
+
+    // Otomatik güncelleme denetimi (Aynı Major Sürüm İzolasyonlu)
+    if (AppUpdater::checkAtStartup("NOW2MIX", "now2mix", splash)) {
+        splash->deleteLater();
+        return 0;
+    }
 
     QElapsedTimer timer;
     timer.start();

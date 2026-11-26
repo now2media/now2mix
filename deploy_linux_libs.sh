@@ -37,9 +37,9 @@ if [ -f "$BUILD_DIR/now2mix.desktop" ]; then
     cp -Lf "$BUILD_DIR/now2mix.desktop" "$DEST_DIR/now2mix.desktop"
 fi
 
-# SDK libraries (GTK plugin unused)
+# SDK libraries (GTK plugin & stale SDK Qt libs unused; matching Qt6 is collected below)
 cp -Lf "$SDK_DIR"/*.so* "$DEST_DIR/" 2>/dev/null || true
-rm -f "$DEST_DIR"/libnow2sdk_gtk.so* 2>/dev/null || true
+rm -f "$DEST_DIR"/libnow2sdk_gtk.so* "$DEST_DIR"/libQt6*.so* 2>/dev/null || true
 
 # Qt plugins
 mkdir -p "$DEST_DIR/platforms" "$DEST_DIR/tls" "$DEST_DIR/imageformats" "$DEST_DIR/iconengines" "$DEST_DIR/xcbglintegrations" "$DEST_DIR/wayland-graphics-integration-client"
