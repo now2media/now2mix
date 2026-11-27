@@ -20,6 +20,7 @@ MultiviewScopesDialog::MultiviewScopesDialog(BroadcastEngine *engine, QWidget *p
       m_mvPreview(std::make_unique<LPreview>()),
       m_scope(std::make_unique<LScope>()) {
     ui->setupUi(this);
+    setAttribute(Qt::WA_QuitOnClose, false);
 
     ui->viewSplitter->setStretchFactor(0, 6);
     ui->viewSplitter->setStretchFactor(1, 4);
@@ -68,10 +69,13 @@ MultiviewScopesDialog::MultiviewScopesDialog(BroadcastEngine *engine, QWidget *p
 
 MultiviewScopesDialog::~MultiviewScopesDialog() {
     if (m_scope) {
+        m_scope->setEnabled(false);
+        m_scope->setSource(nullptr);
         m_scope->clear();
         m_scope.reset();
     }
     if (m_mvPreview) {
+        m_mvPreview->previewObject(nullptr);
         m_mvPreview->clear();
         m_mvPreview.reset();
     }
@@ -94,6 +98,7 @@ void MultiviewScopesDialog::showEvent(QShowEvent *event) {
         m_mvPreview->previewObject(m_engine->ensureMultiview());
     }
     if (m_scope && m_initialized) {
+        onScopeSourceChanged(ui->comboScopeSource->currentIndex());
         m_scope->setEnabled(true);
     }
 }
@@ -101,9 +106,11 @@ void MultiviewScopesDialog::showEvent(QShowEvent *event) {
 void MultiviewScopesDialog::hideEvent(QHideEvent *event) {
     if (m_mvPreview) {
         m_mvPreview->previewObject(nullptr);
+        m_mvPreview->clear();
     }
     if (m_scope) {
         m_scope->setEnabled(false);
+        m_scope->setSource(nullptr);
     }
     if (m_engine) {
         m_engine->setMultiviewWindowOpen(false);
@@ -112,7 +119,7 @@ void MultiviewScopesDialog::hideEvent(QHideEvent *event) {
 }
 
 void MultiviewScopesDialog::ensureViewsInitialized() {
-    if (m_initialized || !m_engine)
+    if (m_initialized || !m_engine || !isVisible())
         return;
     m_initialized = true;
 

@@ -490,6 +490,9 @@ ChannelStrip *BroadcastEngine::addChannel(const InputCreationSpec &spec, const Q
 
     if (ptr->hasAudio() && ptr->rawSource() && m_mainAudioMixer) {
         m_mainAudioMixer->addTrack(id.toStdString(), ptr->rawSource());
+        if (ptr->isMediaPaused()) {
+            ptr->rawSource()->setSinksPaused(true);
+        }
         syncChannelAudioState(ptr);
     }
 
@@ -661,6 +664,9 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
 
     if (strip->hasAudio() && strip->rawSource() && m_mainAudioMixer) {
         m_mainAudioMixer->addTrack(channelId.toStdString(), strip->rawSource());
+        if (strip->isMediaPaused()) {
+            strip->rawSource()->setSinksPaused(true);
+        }
         syncChannelAudioState(strip);
     }
     if (wasSolo && !strip->hasAudio()) {
@@ -1575,6 +1581,9 @@ void BroadcastEngine::setSourceAudioChannelCount(const QString &channelId, int c
     if (m_mainAudioMixer) {
         if (!hadAudio && strip->hasAudio() && strip->rawSource()) {
             m_mainAudioMixer->addTrack(channelId.toStdString(), strip->rawSource());
+            if (strip->isMediaPaused()) {
+                strip->rawSource()->setSinksPaused(true);
+            }
         } else if (hadAudio && !strip->hasAudio()) {
             m_mainAudioMixer->removeTrack(channelId.toStdString());
         }
@@ -1977,6 +1986,21 @@ static void resolveStreamUrlAndKey(const QString &rawUrl, const QString &rawKey,
         key.remove(0, 1);
     }
 
+    if (url.startsWith(QLatin1String("srt://"), Qt::CaseInsensitive)) {
+        if (key.startsWith(QLatin1String("streamid="), Qt::CaseInsensitive)) {
+            key = key.mid(9).trimmed();
+        }
+        if (!key.isEmpty() &&
+            url.contains(QLatin1String("livepush.io"), Qt::CaseInsensitive) &&
+            !key.startsWith(QLatin1String("#!::")) &&
+            !url.contains(QLatin1String("streamid="), Qt::CaseInsensitive)) {
+            key = QStringLiteral("#!::r=live/%1,m=publish").arg(key);
+        }
+        outUrl = url;
+        outKey = key;
+        return;
+    }
+
     const int qPos = url.indexOf(QLatin1Char('?'));
     if (qPos > 0 && !key.isEmpty() && !url.startsWith(QLatin1String("srt://"), Qt::CaseInsensitive)) {
         QString basePart = url.left(qPos);
@@ -2089,9 +2113,12 @@ bool BroadcastEngine::isStreamSlotReady(int streamIndex) const {
     if (streamIndex < 0 || streamIndex >= NUM_STREAMERS)
         return false;
     const StreamConfig &sc = m_streamers[streamIndex].config;
-    if (sc.url.trimmed().isEmpty())
+    const QString urlTrim = sc.url.trimmed();
+    if (urlTrim.isEmpty())
         return false;
-    if (sc.platformId != QLatin1String("custom") && sc.streamKey.trimmed().isEmpty())
+    const bool keyEmbeddedInSrt = urlTrim.startsWith(QLatin1String("srt://"), Qt::CaseInsensitive) &&
+                                  urlTrim.contains(QLatin1String("streamid="), Qt::CaseInsensitive);
+    if (sc.platformId != QLatin1String("custom") && !keyEmbeddedInSrt && sc.streamKey.trimmed().isEmpty())
         return false;
     return true;
 }
@@ -2114,11 +2141,14 @@ bool BroadcastEngine::startStreamSlot(int streamIndex, QString &outError) {
         return true;
 
     const StreamConfig &cfg = slot.config;
-    if (cfg.url.trimmed().isEmpty()) {
+    const QString urlTrim = cfg.url.trimmed();
+    if (urlTrim.isEmpty()) {
         outError = tr("Stream %1: Server URL is empty.").arg(streamIndex + 1);
         return false;
     }
-    if (cfg.platformId != QLatin1String("custom") && cfg.streamKey.trimmed().isEmpty()) {
+    const bool keyEmbeddedInSrt = urlTrim.startsWith(QLatin1String("srt://"), Qt::CaseInsensitive) &&
+                                  urlTrim.contains(QLatin1String("streamid="), Qt::CaseInsensitive);
+    if (cfg.platformId != QLatin1String("custom") && !keyEmbeddedInSrt && cfg.streamKey.trimmed().isEmpty()) {
         outError = tr("Stream %1: Stream Key is empty.").arg(streamIndex + 1);
         return false;
     }
@@ -2172,6 +2202,16 @@ bool BroadcastEngine::startStreamSlot(int streamIndex, QString &outError) {
         slot.streamer->setVideoFormat(m_videoFormat);
         slot.streamer->setAudioFormat(strAf);
         applyStreamCodecOptions(slot.streamer.get(), codecToUse, allowAdv, &cfg);
+        slot.streamer->setProps("srt_latency", std::to_string(std::clamp(cfg.srtLatencyMs, 80, 2000)));
+        if (!cfg.srtPassphrase.trimmed().isEmpty()) {
+            slot.streamer->setProps("srt_passphrase", cfg.srtPassphrase.trimmed().toStdString());
+        }
+        if (!cfg.srtMode.trimmed().isEmpty()) {
+            slot.streamer->setProps("mode", cfg.srtMode.trimmed().toStdString());
+        }
+        if (!cfg.rtspTransport.trimmed().isEmpty()) {
+            slot.streamer->setProps("rtsp_transport", cfg.rtspTransport.trimmed().toStdString());
+        }
         slot.streamer->setStreamClone(wantClone);
         if (wantClone) {
             slot.streamer->setStreamClonePath(clonePath.toStdString());
@@ -2749,10 +2789,21 @@ bool BroadcastEngine::startExternalOutputSlot(int index, QString &outError) {
             primaryCodec = defCodec;
         }
 
+        QString cleanSrtId = cfg.srtStreamId.trimmed();
+        if (cleanSrtId.startsWith(QLatin1String("streamid="), Qt::CaseInsensitive)) {
+            cleanSrtId = cleanSrtId.mid(9).trimmed();
+        }
+        if (!cleanSrtId.isEmpty() &&
+            url.contains(QLatin1String("livepush.io"), Qt::CaseInsensitive) &&
+            !cleanSrtId.startsWith(QLatin1String("#!::")) &&
+            !url.contains(QLatin1String("streamid="), Qt::CaseInsensitive)) {
+            cleanSrtId = QStringLiteral("#!::r=live/%1,m=publish").arg(cleanSrtId);
+        }
+
         auto tryStartSrt = [&](const QString &codecToUse) -> bool {
             slot.srtStream = std::make_unique<LStream>();
             slot.srtStream->setStreamUrl(url.toStdString());
-            slot.srtStream->setStreamKey(cfg.srtStreamId.trimmed().toStdString());
+            slot.srtStream->setStreamKey(cleanSrtId.toStdString());
             slot.srtStream->setVideoCodec(codecToUse.toStdString());
             slot.srtStream->setAudioCodec("aac");
             slot.srtStream->setVideoBitrate(std::max(500, cfg.srtVideoBitrateKbps));
@@ -2761,7 +2812,7 @@ bool BroadcastEngine::startExternalOutputSlot(int index, QString &outError) {
             slot.srtStream->setAudioFormat(srtAf);
             applyStreamCodecOptions(slot.srtStream.get(), codecToUse, false, nullptr);
             slot.srtStream->setProps("mode", cfg.srtMode.trimmed().isEmpty() ? "listener" : cfg.srtMode.trimmed().toStdString());
-            slot.srtStream->setProps("srt_latency", std::to_string(std::clamp(cfg.srtLatencyMs, 20, 5000)));
+            slot.srtStream->setProps("srt_latency", std::to_string(std::clamp(cfg.srtLatencyMs, 80, 2000)));
             if (!cfg.srtPassphrase.trimmed().isEmpty()) {
                 slot.srtStream->setProps("srt_passphrase", cfg.srtPassphrase.trimmed().toStdString());
             }
@@ -3485,7 +3536,7 @@ bool BroadcastEngine::loadProjectInternal(const QString &filePath, bool updateCu
             sc.encoderProfile = strmObj.value("profile").toString("high");
             sc.encoderTune = strmObj.value("tune").toString("zerolatency");
             sc.keyframeIntervalSec = strmObj.value("gop_sec").toInt(2);
-            sc.srtLatencyMs = strmObj.value("srt_latency_ms").toInt(200);
+            sc.srtLatencyMs = std::clamp(strmObj.value("srt_latency_ms").toInt(200), 80, 2000);
             sc.srtPassphrase = strmObj.value("srt_passphrase").toString();
             sc.srtMode = strmObj.value("srt_mode").toString("caller");
             sc.rtspTransport = strmObj.value("rtsp_transport").toString("tcp");

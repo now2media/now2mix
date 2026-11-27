@@ -2019,25 +2019,39 @@ void MainWindow::onStreamHealthDropdownClicked() {
         "QMenu::item:disabled { color: #71717a; }"
         "QMenu::separator { height: 1px; background: #2f3340; margin: 4px 6px; }"));
 
-    bool anyActive = false;
-    for (int s = 0; s < BroadcastEngine::NUM_STREAMERS; ++s) {
-        if (m_engine->isStreamActive(s)) {
-            anyActive = true;
-            break;
-        }
-    }
-
     std::vector<std::pair<int, QAction *>> slotActions;
     for (int s = 0; s < BroadcastEngine::NUM_STREAMERS; ++s) {
         const StreamConfig &sc = m_engine->streamConfig(s);
         const bool active = m_engine->isStreamActive(s);
-        if (anyActive ? !active : !sc.enabled)
+        if (!sc.enabled && !active)
             continue;
 
         QAction *act = menu.addAction(QString());
         slotActions.emplace_back(s, act);
         connect(act, &QAction::triggered, this, [this, s]() {
-            onOpenOutputSettingsTab(2, s);
+            if (!m_engine)
+                return;
+            if (m_engine->isStreamActive(s)) {
+                const StreamConfig &scNow = m_engine->streamConfig(s);
+                const QString dispName = m_engine->streamDisplayName(s);
+                const QString platName = OutputSettingsDialog::streamPlatformShortName(scNow.platformId);
+                const auto ans = QMessageBox::question(
+                    this,
+                    tr("Stop Live Stream"),
+                    tr("Are you sure you want to stop %1 (%2)?").arg(dispName, platName),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No);
+                if (ans == QMessageBox::Yes) {
+                    m_engine->stopStreamSlot(s);
+                }
+            } else {
+                QString err;
+                if (!m_engine->startStreamSlot(s, err)) {
+                    QMessageBox::warning(this, tr("Live Stream"), err);
+                }
+            }
+            updateStreamHealthIndicator();
+            refreshOutputToggleButtons();
         });
     }
 
@@ -2198,25 +2212,36 @@ void MainWindow::onRecStatusDropdownClicked() {
         "QMenu::item:disabled { color: #71717a; }"
         "QMenu::separator { height: 1px; background: #2f3340; margin: 4px 6px; }"));
 
-    bool anyActive = false;
-    for (int r = 0; r < BroadcastEngine::NUM_RECORDERS; ++r) {
-        if (m_engine->isRecorderActive(r)) {
-            anyActive = true;
-            break;
-        }
-    }
-
     std::vector<std::pair<int, QAction *>> slotActions;
     for (int r = 0; r < BroadcastEngine::NUM_RECORDERS; ++r) {
         const RecordingConfig &rc = m_engine->recordingConfig(r);
         const bool active = m_engine->isRecorderActive(r);
-        if (anyActive ? !active : !rc.enabled)
+        if (!rc.enabled && !active)
             continue;
 
         QAction *act = menu.addAction(QString());
         slotActions.emplace_back(r, act);
-        connect(act, &QAction::triggered, this, [this]() {
-            onOpenOutputSettingsTab(1);
+        connect(act, &QAction::triggered, this, [this, r]() {
+            if (!m_engine)
+                return;
+            if (m_engine->isRecorderActive(r)) {
+                const auto ans = QMessageBox::question(
+                    this,
+                    tr("Stop Recording"),
+                    tr("Are you sure you want to stop REC %1?").arg(r + 1),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No);
+                if (ans == QMessageBox::Yes) {
+                    m_engine->stopRecorder(r);
+                }
+            } else {
+                QString err;
+                if (!m_engine->startRecorder(r, err)) {
+                    QMessageBox::warning(this, tr("Recording"), err);
+                }
+            }
+            updateRecordStatusIndicator();
+            refreshOutputToggleButtons();
         });
     }
 
@@ -2396,37 +2421,38 @@ void MainWindow::onExtOutStatusDropdownClicked() {
         "QMenu::separator { height: 1px; background: #2f3340; margin: 4px 6px; }"));
 
     const int total = m_engine->externalOutputCount();
-    bool anyActive = false;
-    for (int i = 0; i < total; ++i) {
-        if (m_engine->isExternalOutputSlotActive(i)) {
-            anyActive = true;
-            break;
-        }
-    }
-
     std::vector<std::pair<int, QAction *>> slotActions;
     for (int i = 0; i < total; ++i) {
         const bool active = m_engine->isExternalOutputSlotActive(i);
         const ExternalOutputConfig &ec = m_engine->externalOutputConfig(i);
-        if (anyActive && !active)
-            continue;
-        if (!anyActive && !ec.enabled && total > 0)
+        if (!ec.enabled && !active)
             continue;
 
         QAction *act = menu.addAction(QString());
         slotActions.emplace_back(i, act);
-        connect(act, &QAction::triggered, this, [this]() {
-            onOpenOutputSettingsTab(3);
+        connect(act, &QAction::triggered, this, [this, i]() {
+            if (!m_engine || i < 0 || i >= m_engine->externalOutputCount())
+                return;
+            if (m_engine->isExternalOutputSlotActive(i)) {
+                const QString dispName = m_engine->externalOutputDisplayName(i);
+                const auto ans = QMessageBox::question(
+                    this,
+                    tr("Stop Output"),
+                    tr("Are you sure you want to stop %1?").arg(dispName),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No);
+                if (ans == QMessageBox::Yes) {
+                    m_engine->stopExternalOutputSlot(i);
+                }
+            } else {
+                QString err;
+                if (!m_engine->startExternalOutputSlot(i, err)) {
+                    QMessageBox::warning(this, tr("Output Error"), err);
+                }
+            }
+            updateExtOutStatusIndicator();
+            refreshOutputToggleButtons();
         });
-    }
-    if (!anyActive && slotActions.empty()) {
-        for (int i = 0; i < total; ++i) {
-            QAction *act = menu.addAction(QString());
-            slotActions.emplace_back(i, act);
-            connect(act, &QAction::triggered, this, [this]() {
-                onOpenOutputSettingsTab(3);
-            });
-        }
     }
 
     if (slotActions.empty()) {

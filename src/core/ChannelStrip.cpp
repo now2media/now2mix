@@ -357,6 +357,15 @@ void ChannelStrip::changeSource(const InputCreationSpec &newSpec) {
 }
 
 void ChannelStrip::onFirstCueFrameDelivered() {
+  if (m_file && !m_file->isRunning())
+    return;
+  if (m_playlist) {
+    int st = 0;
+    double rem = 0.0;
+    m_playlist->fileStateGet(st, rem);
+    if (st != 1)
+      return;
+  }
   int prev = m_cueFramesRemaining.load();
   while (prev > 0) {
     if (m_cueFramesRemaining.compare_exchange_weak(prev, prev - 1)) {
@@ -379,23 +388,16 @@ void ChannelStrip::refreshPausedPreviewFrame() {
   if (m_file) {
     if (!m_file->isRunning())
       return;
-    if (m_cueFramesRemaining.load() > 0) {
-      m_cueFramesRemaining.store(2);
-      return;
-    }
     if (m_file->isPaused()) {
-      m_file->setProps("audio_gain", "0");
-      m_cueFramesRemaining.store(1);
-      m_file->resume();
+      m_file->setSinksPaused(true);
+      if (m_color && m_color->isEnabled())
+        m_color->setSinksPaused(true);
     }
   } else if (m_playlist) {
-    if (m_cueFramesRemaining.load() > 0) {
-      m_cueFramesRemaining.store(2);
-      return;
-    }
     if (isMediaPaused()) {
-      m_cueFramesRemaining.store(1);
-      m_playlist->resume();
+      m_playlist->setSinksPaused(true);
+      if (m_color && m_color->isEnabled())
+        m_color->setSinksPaused(true);
     }
   }
 }
@@ -433,14 +435,10 @@ void ChannelStrip::initializeSource() {
         m_file->setVideoFormat(compatVf);
       }
       m_file->fileNameSet(m_spec.filePath.toStdString());
-      m_file->setProps("audio_gain", "0");
-      m_cueFramesRemaining.store(1);
-      if (!m_file->play()) {
-        m_cueFramesRemaining.store(0);
-        m_file->setProps("audio_gain", "100");
-      }
       if (m_audioChannels > 0) {
-        const int realCh = detectLFileTotalChannels(m_file);
+        int realCh = detectLFileTotalChannels(m_file);
+        if (realCh <= 0)
+          realCh = probeFileAudioChannels(m_spec.filePath);
         if (realCh > m_audioChannels) {
           m_audioChannels = realCh;
           m_spec.audioChannels = realCh;
@@ -472,15 +470,6 @@ void ChannelStrip::initializeSource() {
             : makeAudioFormatProps(audioFormatForChannels(m_audioChannels));
     m_playlist->setAudioFormat(listAudio);
     m_playlist->setProps("loop", m_spec.loop ? "true" : "false");
-    if (m_cueSink) {
-      m_playlist->addSink(m_cueSink.get());
-    }
-    if (!m_spec.playlistFiles.isEmpty()) {
-      m_cueFramesRemaining.store(1);
-      if (!m_playlist->play()) {
-        m_cueFramesRemaining.store(0);
-      }
-    }
     m_rawSource = m_playlist;
     break;
   }
@@ -640,9 +629,10 @@ void ChannelStrip::initializeSource() {
       m_file->setAudioFilter(activeAudFilter);
       if (!m_spec.filePath.isEmpty()) {
         m_file->fileNameSet(m_spec.filePath.toStdString());
-        m_file->play();
         if (m_audioChannels > 0) {
-          const int realCh = detectLFileTotalChannels(m_file);
+          int realCh = detectLFileTotalChannels(m_file);
+          if (realCh <= 0)
+            realCh = probeFileAudioChannels(m_spec.filePath);
           if (realCh > m_audioChannels) {
             m_audioChannels = realCh;
             m_spec.audioChannels = realCh;
@@ -1231,19 +1221,12 @@ int ChannelStrip::currentPlaylistIndex() const {
 void ChannelStrip::addPlaylistFiles(const QStringList &paths) {
   if (!m_playlist || paths.isEmpty())
     return;
-  const bool wasEmpty = m_spec.playlistFiles.isEmpty();
   for (const QString &p : paths) {
     if (p.isEmpty())
       continue;
     LItem *item = nullptr;
     m_playlist->playlistAdd(nullptr, p.toStdString(), "", -1, &item);
     m_spec.playlistFiles.append(p);
-  }
-  if (wasEmpty && !m_spec.playlistFiles.isEmpty()) {
-    m_cueFramesRemaining.store(1);
-    if (!m_playlist->play()) {
-      m_cueFramesRemaining.store(0);
-    }
   }
 }
 

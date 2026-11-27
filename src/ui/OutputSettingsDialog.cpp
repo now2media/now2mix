@@ -579,29 +579,31 @@ static const StreamServerRegion kYoutubeRegions[] = {
 };
 
 static const StreamServerRegion kLivepushRegions[] = {
-    {"global",    "Global (Auto)",             "rtmp://stream.livepush.io/live/"},
-    {"tr_ist",    "Türkiye - Istanbul",        "rtmp://tr-north-ist.livepush.io/live/"},
-    {"dc_global", "Global DC",                 "rtmp://dc-global.livepush.io/live/"},
-    {"eu_ldn",    "Europe - London, UK",       "rtmp://uk-central-ldn.livepush.io/live/"},
-    {"eu_par",    "Europe - Paris, FR",        "rtmp://fr-central-par.livepush.io/live/"},
-    {"eu_mln",    "Europe - Milan, IT",        "rtmp://it-north-mln.livepush.io/live/"},
-    {"eu_fra",    "Europe - Frankfurt, DE",    "rtmp://de-central-fra.livepush.io/live/"},
-    {"eu_ams",    "Europe - Amsterdam, NL",    "rtmp://nl-central-ams.livepush.io/live/"},
-    {"us_ny",     "US East - New York",        "rtmp://us-east-ny.livepush.io/live/"},
-    {"us_ch",     "US Central - Chicago",      "rtmp://us-central-ch.livepush.io/live/"},
-    {"us_dal",    "US Central - Dallas",       "rtmp://us-central-dal.livepush.io/live/"},
-    {"us_mia",    "US South - Miami",          "rtmp://us-south-mia.livepush.io/live/"},
-    {"us_la",     "US West - Los Angeles",     "rtmp://us-west-la.livepush.io/live/"},
-    {"ca_tor",    "Canada - Toronto",          "rtmp://ca-south-tor.livepush.io/live/"},
-    {"ca_mon",    "Canada - Montreal",         "rtmp://ca-central-mon.livepush.io/live/"},
-    {"as_sg",     "Asia - Singapore",          "rtmp://as-southeast-sg.livepush.io/live/"},
-    {"as_blr",    "Asia - Bangalore, IN",      "rtmp://in-south-blr.livepush.io/live/"},
-    {"au_syd",    "Oceania - Sydney, AU",      "rtmp://au-east-syd.livepush.io/live/"},
+    {"global",     "Global - RTMP (Auto)",       "rtmp://stream.livepush.io/live/"},
+    {"srt_global", "Global - SRT (Port 2000)",   "srt://srt-ingest.livepush.io:2000"},
+    {"tr_ist",     "Türkiye - Istanbul",         "rtmp://tr-north-ist.livepush.io/live/"},
+    {"dc_global",  "Global DC",                  "rtmp://dc-global.livepush.io/live/"},
+    {"eu_ldn",     "Europe - London, UK",        "rtmp://uk-central-ldn.livepush.io/live/"},
+    {"eu_par",     "Europe - Paris, FR",         "rtmp://fr-central-par.livepush.io/live/"},
+    {"eu_mln",     "Europe - Milan, IT",         "rtmp://it-north-mln.livepush.io/live/"},
+    {"eu_fra",     "Europe - Frankfurt, DE",     "rtmp://de-central-fra.livepush.io/live/"},
+    {"eu_ams",     "Europe - Amsterdam, NL",     "rtmp://nl-central-ams.livepush.io/live/"},
+    {"us_ny",      "US East - New York",         "rtmp://us-east-ny.livepush.io/live/"},
+    {"us_ch",      "US Central - Chicago",       "rtmp://us-central-ch.livepush.io/live/"},
+    {"us_dal",     "US Central - Dallas",        "rtmp://us-central-dal.livepush.io/live/"},
+    {"us_mia",     "US South - Miami",           "rtmp://us-south-mia.livepush.io/live/"},
+    {"us_la",      "US West - Los Angeles",      "rtmp://us-west-la.livepush.io/live/"},
+    {"ca_tor",     "Canada - Toronto",           "rtmp://ca-south-tor.livepush.io/live/"},
+    {"ca_mon",     "Canada - Montreal",          "rtmp://ca-central-mon.livepush.io/live/"},
+    {"as_sg",      "Asia - Singapore",           "rtmp://as-southeast-sg.livepush.io/live/"},
+    {"as_blr",     "Asia - Bangalore, IN",       "rtmp://in-south-blr.livepush.io/live/"},
+    {"au_syd",     "Oceania - Sydney, AU",       "rtmp://au-east-syd.livepush.io/live/"},
 };
 
 static const StreamServerRegion kRestreamRegions[] = {
-    {"auto",   "Global (Autodetect)",         "rtmp://live.restream.io/live"},
-    {"tr_ist", "Türkiye - Istanbul",          "rtmp://istanbul.restream.io/live"},
+    {"auto",       "Global - RTMP (Autodetect)", "rtmp://live.restream.io/live"},
+    {"srt_global", "Global - SRT (Port 2010)",   "srt://live.restream.io:2010"},
+    {"tr_ist",     "Türkiye - Istanbul",         "rtmp://istanbul.restream.io/live"},
     {"eu_fra", "Europe - Frankfurt, DE",      "rtmp://frankfurt.restream.io/live"},
     {"eu_ams", "Europe - Amsterdam, NL",      "rtmp://amsterdam.restream.io/live"},
     {"eu_ldn", "Europe - London, UK",         "rtmp://london.restream.io/live"},
@@ -656,30 +658,58 @@ static const StreamServerRegion kBigoRegions[] = {{"default", "Default Server", 
 static const StreamServerRegion kNimoRegions[] = {{"default", "Default Server", "rtmp://txpush.rtmp.nimo.tv/live/"}};
 static const StreamServerRegion kVkRegions[] = {{"default", "Default Server", "rtmp://ovsu.mycdn.me/input/"}};
 static const StreamServerRegion kSteamRegions[] = {{"default", "Default Server", "rtmp://ingest-ams.broadcast.steampowered.com/app"}};
+static const StreamServerRegion kLivepushSrtRegions[] = {
+    {"srt_global", "Global - SRT (Port 2000)", "srt://srt-ingest.livepush.io:2000"},
+};
+static const StreamServerRegion kRestreamSrtRegions[] = {
+    {"srt_global", "Global - SRT (Port 2010)", "srt://live.restream.io:2010"},
+};
+static const StreamServerRegion kCloudflareRegions[] = {
+    {"srt_global",   "Global - SRT (Port 778)",   "srt://live.cloudflare.com:778"},
+    {"rtmps_global", "Global - RTMPS (Port 443)", "rtmps://live.cloudflare.com:443/live/"},
+};
+
+struct ExtSrtPresetEntry {
+    const char *id;
+    const char *label;
+    const char *mode; // "caller" or "listener"
+    const char *host;
+    int port;
+};
+
+static const ExtSrtPresetEntry kExtSrtPresets[] = {
+    {"custom",         "Custom / Manual SRT",                                      "",       "",                       0},
+    {"livepush_srt",   "Livepush.io — SRT Ingest (srt-ingest.livepush.io:2000)",   "caller", "srt-ingest.livepush.io", 2000},
+    {"restream_srt",   "Restream.io — SRT Ingest (live.restream.io:2010)",         "caller", "live.restream.io",       2010},
+    {"cloudflare_srt", "Cloudflare Stream — SRT Ingest (live.cloudflare.com:778)", "caller", "live.cloudflare.com",    778},
+};
 
 #define REGION_LIST(arr) arr, static_cast<int>(sizeof(arr) / sizeof((arr)[0]))
 static const StreamPlatformPreset kStreamPlatforms[] = {
-    {"youtube",     "YouTube Live",                "YouTube",     REGION_LIST(kYoutubeRegions)},
-    {"twitch",      "Twitch",                      "Twitch",      REGION_LIST(kTwitchRegions)},
-    {"facebook",    "Facebook Live (RTMPS)",       "Facebook",    REGION_LIST(kFacebookRegions)},
-    {"instagram",   "Instagram Live (RTMPS)",      "Instagram",   REGION_LIST(kInstagramRegions)},
-    {"kick",        "Kick",                        "Kick",        REGION_LIST(kKickRegions)},
-    {"tiktok",      "TikTok Live",                 "TikTok",      REGION_LIST(kTiktokRegions)},
-    {"twitter_x",   "X (Twitter / Periscope)",     "X",           REGION_LIST(kTwitterXRegions)},
-    {"linkedin",    "LinkedIn Live (RTMPS)",       "LinkedIn",    REGION_LIST(kLinkedinRegions)},
-    {"telegram",    "Telegram Live (RTMPS)",       "Telegram",    REGION_LIST(kTelegramRegions)},
-    {"trovo",       "Trovo",                       "Trovo",       REGION_LIST(kTrovoRegions)},
-    {"vimeo",       "Vimeo Live (RTMPS)",          "Vimeo",       REGION_LIST(kVimeoRegions)},
-    {"dailymotion", "Dailymotion",                 "Dailymotion", REGION_LIST(kDailymotionRegions)},
-    {"rumble",      "Rumble",                      "Rumble",      REGION_LIST(kRumbleRegions)},
-    {"dlive",       "DLive",                       "DLive",       REGION_LIST(kDliveRegions)},
-    {"bigo",        "Bigo Live",                   "Bigo",        REGION_LIST(kBigoRegions)},
-    {"nimo",        "Nimo TV",                     "Nimo",        REGION_LIST(kNimoRegions)},
-    {"vk",          "VK Live",                     "VK",          REGION_LIST(kVkRegions)},
-    {"steam",       "Steam Broadcast",             "Steam",       REGION_LIST(kSteamRegions)},
-    {"restream",    "Restream.io",                 "Restream",    REGION_LIST(kRestreamRegions)},
-    {"livepush",    "Livepush.io",                 "Livepush",    REGION_LIST(kLivepushRegions)},
-    {"custom",      "Custom RTMP / RTMPS",         "Custom",      nullptr, 0},
+    {"youtube",      "YouTube Live",                        "YouTube",     REGION_LIST(kYoutubeRegions)},
+    {"twitch",       "Twitch",                              "Twitch",      REGION_LIST(kTwitchRegions)},
+    {"facebook",     "Facebook Live (RTMPS)",               "Facebook",    REGION_LIST(kFacebookRegions)},
+    {"instagram",    "Instagram Live (RTMPS)",              "Instagram",   REGION_LIST(kInstagramRegions)},
+    {"kick",         "Kick",                                "Kick",        REGION_LIST(kKickRegions)},
+    {"tiktok",       "TikTok Live",                         "TikTok",      REGION_LIST(kTiktokRegions)},
+    {"twitter_x",    "X (Twitter / Periscope)",             "X",           REGION_LIST(kTwitterXRegions)},
+    {"linkedin",     "LinkedIn Live (RTMPS)",               "LinkedIn",    REGION_LIST(kLinkedinRegions)},
+    {"telegram",     "Telegram Live (RTMPS)",               "Telegram",    REGION_LIST(kTelegramRegions)},
+    {"trovo",        "Trovo",                               "Trovo",       REGION_LIST(kTrovoRegions)},
+    {"vimeo",        "Vimeo Live (RTMPS)",                  "Vimeo",       REGION_LIST(kVimeoRegions)},
+    {"dailymotion",  "Dailymotion",                         "Dailymotion", REGION_LIST(kDailymotionRegions)},
+    {"rumble",       "Rumble",                              "Rumble",      REGION_LIST(kRumbleRegions)},
+    {"dlive",        "DLive",                               "DLive",       REGION_LIST(kDliveRegions)},
+    {"bigo",         "Bigo Live",                           "Bigo",        REGION_LIST(kBigoRegions)},
+    {"nimo",         "Nimo TV",                             "Nimo",        REGION_LIST(kNimoRegions)},
+    {"vk",           "VK Live",                             "VK",          REGION_LIST(kVkRegions)},
+    {"steam",        "Steam Broadcast",                     "Steam",       REGION_LIST(kSteamRegions)},
+    {"restream",     "Restream.io (RTMP)",                  "Restream",    REGION_LIST(kRestreamRegions)},
+    {"restream_srt", "Restream.io (SRT)",                   "Restream SRT", REGION_LIST(kRestreamSrtRegions)},
+    {"livepush",     "Livepush.io (RTMP)",                  "Livepush",    REGION_LIST(kLivepushRegions)},
+    {"livepush_srt", "Livepush.io (SRT)",                   "Livepush SRT", REGION_LIST(kLivepushSrtRegions)},
+    {"cloudflare",   "Cloudflare Stream (SRT / RTMPS)",     "Cloudflare",  REGION_LIST(kCloudflareRegions)},
+    {"custom",       "Custom (RTMP / RTMPS / SRT / RTSP)",  "Custom",      nullptr, 0},
 };
 #undef REGION_LIST
 
@@ -763,7 +793,7 @@ void OutputSettingsDialog::initStreamingTab() {
         ui->chkStreamEnabled_1, ui->editStreamName_1, ui->comboStreamOutputBus_1, ui->comboStreamPlatform_1, ui->comboStreamRegion_1,
         ui->editStreamOutUrl_1, ui->editStreamOutKey_1, ui->chkShowStreamKey_1,
         ui->comboStreamVideoCodec_1, ui->comboStreamAudioChannels_1,
-        ui->spinStreamVideoBitrate_1, ui->spinStreamAudioBitrate_1,
+        ui->spinStreamVideoBitrate_1, ui->spinStreamAudioBitrate_1, ui->spinStreamSrtLatency_1,
         ui->chkStreamLocalCopy_1, ui->editStreamCopyPath_1, ui->btnBrowseStreamCopy_1,
         ui->groupStreamAdvanced_1, ui->comboStreamRateControl_1, ui->comboStreamPreset_1,
         ui->comboStreamProfile_1, ui->comboStreamTune_1, ui->spinStreamKeyframeSec_1,
@@ -773,7 +803,7 @@ void OutputSettingsDialog::initStreamingTab() {
         ui->chkStreamEnabled_2, ui->editStreamName_2, ui->comboStreamOutputBus_2, ui->comboStreamPlatform_2, ui->comboStreamRegion_2,
         ui->editStreamOutUrl_2, ui->editStreamOutKey_2, ui->chkShowStreamKey_2,
         ui->comboStreamVideoCodec_2, ui->comboStreamAudioChannels_2,
-        ui->spinStreamVideoBitrate_2, ui->spinStreamAudioBitrate_2,
+        ui->spinStreamVideoBitrate_2, ui->spinStreamAudioBitrate_2, ui->spinStreamSrtLatency_2,
         ui->chkStreamLocalCopy_2, ui->editStreamCopyPath_2, ui->btnBrowseStreamCopy_2,
         ui->groupStreamAdvanced_2, ui->comboStreamRateControl_2, ui->comboStreamPreset_2,
         ui->comboStreamProfile_2, ui->comboStreamTune_2, ui->spinStreamKeyframeSec_2,
@@ -783,7 +813,7 @@ void OutputSettingsDialog::initStreamingTab() {
         ui->chkStreamEnabled_3, ui->editStreamName_3, ui->comboStreamOutputBus_3, ui->comboStreamPlatform_3, ui->comboStreamRegion_3,
         ui->editStreamOutUrl_3, ui->editStreamOutKey_3, ui->chkShowStreamKey_3,
         ui->comboStreamVideoCodec_3, ui->comboStreamAudioChannels_3,
-        ui->spinStreamVideoBitrate_3, ui->spinStreamAudioBitrate_3,
+        ui->spinStreamVideoBitrate_3, ui->spinStreamAudioBitrate_3, ui->spinStreamSrtLatency_3,
         ui->chkStreamLocalCopy_3, ui->editStreamCopyPath_3, ui->btnBrowseStreamCopy_3,
         ui->groupStreamAdvanced_3, ui->comboStreamRateControl_3, ui->comboStreamPreset_3,
         ui->comboStreamProfile_3, ui->comboStreamTune_3, ui->spinStreamKeyframeSec_3,
@@ -793,7 +823,7 @@ void OutputSettingsDialog::initStreamingTab() {
         ui->chkStreamEnabled_4, ui->editStreamName_4, ui->comboStreamOutputBus_4, ui->comboStreamPlatform_4, ui->comboStreamRegion_4,
         ui->editStreamOutUrl_4, ui->editStreamOutKey_4, ui->chkShowStreamKey_4,
         ui->comboStreamVideoCodec_4, ui->comboStreamAudioChannels_4,
-        ui->spinStreamVideoBitrate_4, ui->spinStreamAudioBitrate_4,
+        ui->spinStreamVideoBitrate_4, ui->spinStreamAudioBitrate_4, ui->spinStreamSrtLatency_4,
         ui->chkStreamLocalCopy_4, ui->editStreamCopyPath_4, ui->btnBrowseStreamCopy_4,
         ui->groupStreamAdvanced_4, ui->comboStreamRateControl_4, ui->comboStreamPreset_4,
         ui->comboStreamProfile_4, ui->comboStreamTune_4, ui->spinStreamKeyframeSec_4,
@@ -803,7 +833,7 @@ void OutputSettingsDialog::initStreamingTab() {
         ui->chkStreamEnabled_5, ui->editStreamName_5, ui->comboStreamOutputBus_5, ui->comboStreamPlatform_5, ui->comboStreamRegion_5,
         ui->editStreamOutUrl_5, ui->editStreamOutKey_5, ui->chkShowStreamKey_5,
         ui->comboStreamVideoCodec_5, ui->comboStreamAudioChannels_5,
-        ui->spinStreamVideoBitrate_5, ui->spinStreamAudioBitrate_5,
+        ui->spinStreamVideoBitrate_5, ui->spinStreamAudioBitrate_5, ui->spinStreamSrtLatency_5,
         ui->chkStreamLocalCopy_5, ui->editStreamCopyPath_5, ui->btnBrowseStreamCopy_5,
         ui->groupStreamAdvanced_5, ui->comboStreamRateControl_5, ui->comboStreamPreset_5,
         ui->comboStreamProfile_5, ui->comboStreamTune_5, ui->spinStreamKeyframeSec_5,
@@ -885,6 +915,8 @@ void OutputSettingsDialog::initStreamingTab() {
             }
             ctl.spinVideoBitrate->setValue(sc.videoBitrateKbps);
             ctl.spinAudioBitrate->setValue(sc.audioBitrateKbps);
+            if (ctl.spinSrtLatency)
+                ctl.spinSrtLatency->setValue(std::clamp(sc.srtLatencyMs, 80, 2000));
             ctl.chkLocalCopy->setChecked(sc.cloneToFile);
             ctl.editCopyPath->setText(sc.cloneFilePath);
 
@@ -940,6 +972,9 @@ void OutputSettingsDialog::initStreamingTab() {
         connect(ctl.comboAudioChannels, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) { onSaveStreamSettings(); });
         connect(ctl.spinVideoBitrate, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { onSaveStreamSettings(); });
         connect(ctl.spinAudioBitrate, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { onSaveStreamSettings(); });
+        if (ctl.spinSrtLatency) {
+            connect(ctl.spinSrtLatency, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { onSaveStreamSettings(); });
+        }
         connect(ctl.chkLocalCopy, &QCheckBox::toggled, this, [this](bool) { onSaveStreamSettings(); });
         connect(ctl.editCopyPath, &QLineEdit::editingFinished, this, [this]() { onSaveStreamSettings(); });
         connect(ctl.groupAdvanced, &QGroupBox::toggled, this, [this](bool) { onSaveStreamSettings(); });
@@ -1086,6 +1121,8 @@ void OutputSettingsDialog::onSaveStreamSettings() {
         cfg.videoCodec = ctl.comboVideoCodec->currentText();
         cfg.videoBitrateKbps = ctl.spinVideoBitrate->value();
         cfg.audioBitrateKbps = ctl.spinAudioBitrate->value();
+        if (ctl.spinSrtLatency)
+            cfg.srtLatencyMs = std::clamp(ctl.spinSrtLatency->value(), 80, 2000);
         cfg.cloneToFile = ctl.chkLocalCopy->isChecked();
         cfg.cloneFilePath = ctl.editCopyPath->text().trimmed();
         cfg.advancedEnabled = ctl.groupAdvanced->isChecked();
@@ -1123,6 +1160,10 @@ void OutputSettingsDialog::onStartStopStreamClicked() {
 }
 
 void OutputSettingsDialog::initExternalTab() {
+    ui->comboExtSrtPreset->clear();
+    for (const auto &sp : kExtSrtPresets) {
+        ui->comboExtSrtPreset->addItem(QString::fromUtf8(sp.label), QString::fromLatin1(sp.id));
+    }
     ui->comboExtSrtCodec->clear();
     ui->comboExtSrtCodec->addItems(BroadcastEngine::availableStreamVideoCodecs());
     ui->comboExtNdiFormat->addItem(tr("Follow System Format"), -1);
@@ -1235,6 +1276,17 @@ void OutputSettingsDialog::initExternalTab() {
     connect(ui->chkExtVtpAlpha, &QCheckBox::toggled, this, &OutputSettingsDialog::onExtSlotUiEdited);
     connect(ui->chkExtVtpFec, &QCheckBox::toggled, this, &OutputSettingsDialog::onExtSlotUiEdited);
 
+    connect(ui->comboExtSrtPreset, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int pIdx) {
+        if (m_loadingExtUi || pIdx <= 0 || pIdx >= static_cast<int>(sizeof(kExtSrtPresets) / sizeof(kExtSrtPresets[0])))
+            return;
+        const auto &sp = kExtSrtPresets[pIdx];
+        m_loadingExtUi = true;
+        ui->comboExtSrtMode->setCurrentIndex(QLatin1String(sp.mode) == QLatin1String("listener") ? 0 : 1);
+        ui->editExtSrtHost->setText(QString::fromLatin1(sp.host));
+        ui->spinExtSrtPort->setValue(sp.port);
+        m_loadingExtUi = false;
+        onExtSlotUiEdited();
+    });
     connect(ui->comboExtSrtMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int modeIdx) {
         if (!m_loadingExtUi && modeIdx == 0 && ui->editExtSrtHost->text().trimmed().isEmpty()) {
             ui->editExtSrtHost->setText(QStringLiteral("0.0.0.0"));
@@ -1665,7 +1717,17 @@ void OutputSettingsDialog::loadExtSlotIntoUi(int index) {
             ui->comboExtSrtMode->setCurrentIndex(mIdx);
             ui->editExtSrtHost->setText(ec.srtHost);
             ui->spinExtSrtPort->setValue(std::clamp(ec.srtPort, 1, 65535));
-            ui->spinExtSrtLatency->setValue(std::clamp(ec.srtLatencyMs, 20, 5000));
+            int presetIdx = 0;
+            for (int p = 1; p < static_cast<int>(sizeof(kExtSrtPresets) / sizeof(kExtSrtPresets[0])); ++p) {
+                if (ec.srtMode.compare(QLatin1String(kExtSrtPresets[p].mode), Qt::CaseInsensitive) == 0 &&
+                    ec.srtHost.trimmed().compare(QLatin1String(kExtSrtPresets[p].host), Qt::CaseInsensitive) == 0 &&
+                    ec.srtPort == kExtSrtPresets[p].port) {
+                    presetIdx = p;
+                    break;
+                }
+            }
+            ui->comboExtSrtPreset->setCurrentIndex(presetIdx);
+            ui->spinExtSrtLatency->setValue(std::clamp(ec.srtLatencyMs, 80, 2000));
             const int cIdx = ui->comboExtSrtCodec->findText(ec.srtVideoCodec, Qt::MatchFixedString);
             if (cIdx >= 0) {
                 ui->comboExtSrtCodec->setCurrentIndex(cIdx);

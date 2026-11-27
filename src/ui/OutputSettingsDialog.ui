@@ -845,6 +845,15 @@
                <property name="value"><number>160</number></property>
               </widget>
              </item>
+             <item><widget class="QLabel" name="lblStrSrtLat1"><property name="text"><string>SRT Latency (ms):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamSrtLatency_1">
+               <property name="minimum"><number>80</number></property>
+               <property name="maximum"><number>2000</number></property>
+               <property name="singleStep"><number>20</number></property>
+               <property name="value"><number>200</number></property>
+              </widget>
+             </item>
             </layout>
            </item>
            <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_1"><property name="text"><string>Save Local Copy:</string></property></widget></item>
@@ -951,6 +960,15 @@
                <property name="maximum"><number>320</number></property>
                <property name="singleStep"><number>32</number></property>
                <property name="value"><number>160</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblStrSrtLat2"><property name="text"><string>SRT Latency (ms):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamSrtLatency_2">
+               <property name="minimum"><number>80</number></property>
+               <property name="maximum"><number>2000</number></property>
+               <property name="singleStep"><number>20</number></property>
+               <property name="value"><number>200</number></property>
               </widget>
              </item>
             </layout>
@@ -1061,6 +1079,15 @@
                <property name="value"><number>160</number></property>
               </widget>
              </item>
+             <item><widget class="QLabel" name="lblStrSrtLat3"><property name="text"><string>SRT Latency (ms):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamSrtLatency_3">
+               <property name="minimum"><number>80</number></property>
+               <property name="maximum"><number>2000</number></property>
+               <property name="singleStep"><number>20</number></property>
+               <property name="value"><number>200</number></property>
+              </widget>
+             </item>
             </layout>
            </item>
            <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_3"><property name="text"><string>Save Local Copy:</string></property></widget></item>
@@ -1169,6 +1196,15 @@
                <property name="value"><number>160</number></property>
               </widget>
              </item>
+             <item><widget class="QLabel" name="lblStrSrtLat4"><property name="text"><string>SRT Latency (ms):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamSrtLatency_4">
+               <property name="minimum"><number>80</number></property>
+               <property name="maximum"><number>2000</number></property>
+               <property name="singleStep"><number>20</number></property>
+               <property name="value"><number>200</number></property>
+              </widget>
+             </item>
             </layout>
            </item>
            <item row="10" column="0"><widget class="QCheckBox" name="chkStreamLocalCopy_4"><property name="text"><string>Save Local Copy:</string></property></widget></item>
@@ -1275,6 +1311,15 @@
                <property name="maximum"><number>320</number></property>
                <property name="singleStep"><number>32</number></property>
                <property name="value"><number>160</number></property>
+              </widget>
+             </item>
+             <item><widget class="QLabel" name="lblStrSrtLat5"><property name="text"><string>SRT Latency (ms):</string></property></widget></item>
+             <item>
+              <widget class="QSpinBox" name="spinStreamSrtLatency_5">
+               <property name="minimum"><number>80</number></property>
+               <property name="maximum"><number>2000</number></property>
+               <property name="singleStep"><number>20</number></property>
+               <property name="value"><number>200</number></property>
               </widget>
              </item>
             </layout>
@@ -1817,23 +1862,31 @@
                    </property>
                    <layout class="QFormLayout" name="extSrtForm">
                     <item row="0" column="0">
+                     <widget class="QLabel" name="lblExtSrtPreset">
+                      <property name="text"><string>Preset / Server:</string></property>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QComboBox" name="comboExtSrtPreset"/>
+                    </item>
+                    <item row="1" column="0">
                      <widget class="QLabel" name="lblExtSrtMode">
                       <property name="text"><string>SRT Mode:</string></property>
                      </widget>
                     </item>
-                    <item row="0" column="1">
+                    <item row="1" column="1">
                      <widget class="QComboBox" name="comboExtSrtMode">
                       <item><property name="text"><string>Listener (Accept incoming connections)</string></property></item>
                       <item><property name="text"><string>Caller (Push to destination IP)</string></property></item>
                       <item><property name="text"><string>Rendezvous</string></property></item>
                      </widget>
                     </item>
-                    <item row="1" column="0">
+                    <item row="2" column="0">
                      <widget class="QLabel" name="lblExtSrtAddr">
                       <property name="text"><string>Host / Port:</string></property>
                      </widget>
                     </item>
-                    <item row="1" column="1">
+                    <item row="2" column="1">
                      <layout class="QHBoxLayout" name="extSrtAddrRow">
                       <item>
                        <widget class="QLineEdit" name="editExtSrtHost">
@@ -1855,12 +1908,12 @@
                       </item>
                      </layout>
                     </item>
-                    <item row="2" column="0">
+                    <item row="3" column="0">
                      <widget class="QLabel" name="lblExtSrtEnc">
                       <property name="text"><string>Latency / Codec:</string></property>
                      </widget>
                     </item>
-                    <item row="2" column="1">
+                    <item row="3" column="1">
                      <layout class="QHBoxLayout" name="extSrtEncRow">
                       <item>
                        <widget class="QLabel" name="lblExtSrtLatMs">
@@ -1869,8 +1922,8 @@
                       </item>
                       <item>
                        <widget class="QSpinBox" name="spinExtSrtLatency">
-                        <property name="minimum"><number>20</number></property>
-                        <property name="maximum"><number>5000</number></property>
+                        <property name="minimum"><number>80</number></property>
+                        <property name="maximum"><number>2000</number></property>
                         <property name="singleStep"><number>20</number></property>
                         <property name="value"><number>200</number></property>
                        </widget>
@@ -1885,12 +1938,12 @@
                       </item>
                      </layout>
                     </item>
-                    <item row="3" column="0">
+                    <item row="4" column="0">
                      <widget class="QLabel" name="lblExtSrtRates">
                       <property name="text"><string>Bitrates (kbps):</string></property>
                      </widget>
                     </item>
-                    <item row="3" column="1">
+                    <item row="4" column="1">
                      <layout class="QHBoxLayout" name="extSrtRateRow">
                       <item>
                        <widget class="QLabel" name="lblExtSrtVBit">
@@ -1920,12 +1973,12 @@
                       </item>
                      </layout>
                     </item>
-                    <item row="4" column="0">
+                    <item row="5" column="0">
                      <widget class="QLabel" name="lblExtSrtAuth">
                       <property name="text"><string>Security / ID:</string></property>
                      </widget>
                     </item>
-                    <item row="4" column="1">
+                    <item row="5" column="1">
                      <layout class="QHBoxLayout" name="extSrtAuthRow">
                       <item>
                        <widget class="QLineEdit" name="editExtSrtPassphrase">

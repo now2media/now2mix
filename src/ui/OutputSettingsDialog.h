@@ -87,6 +87,7 @@ private:
         QComboBox *comboAudioChannels = nullptr;
         QSpinBox *spinVideoBitrate = nullptr;
         QSpinBox *spinAudioBitrate = nullptr;
+        QSpinBox *spinSrtLatency = nullptr;
         QCheckBox *chkLocalCopy = nullptr;
         QLineEdit *editCopyPath = nullptr;
         QPushButton *btnBrowseCopy = nullptr;
