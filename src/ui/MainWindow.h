@@ -89,6 +89,11 @@ private:
     void switchWorkspaceTab(int index);
     void rebuildChannelViews();
     void relayoutChannelGrid();
+    void rebuildSequenceBar();
+    void rebuildMinimizedTray();
+    void onSequenceTabContextMenu(const QString &seqId, const QPoint &globalPos);
+    void promptRenameSequence(const QString &seqId);
+    bool isChannelVisibleInActiveSequence(const QString &channelId) const;
     void refreshTallyAndLabels();
     void refreshOutputToggleButtons();
     void updateStreamHealthIndicator();
@@ -118,10 +123,15 @@ private:
 
     std::array<QPushButton *, 8> m_dskButtons{};
     std::vector<ChannelCardWidget *> m_channelCards;
+    std::vector<QWidget *> m_gridRowWidgets;
+    QSpacerItem *m_channelsTrailingSpacer = nullptr;
+    std::vector<QPushButton *> m_sequenceButtons;
+    std::vector<QPushButton *> m_minimizedButtons;
     std::vector<AudioStripWidget *> m_audioStrips;
     QSpacerItem *m_audioTrailingSpacer = nullptr;
     SoundcraftFaderWell *m_masterFaderWell = nullptr;
     int m_lastGridCols = 0;
+    QString m_lastGridSignature;
 
     QTimer *m_telemetryTimer = nullptr;
     QString m_lastStatusMessage;

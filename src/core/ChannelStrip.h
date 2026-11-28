@@ -223,6 +223,12 @@ public:
     bool autoPauseOffProgram() const { return m_autoPauseOffPgm; }
     void setAutoPauseOffProgram(bool on) { m_autoPauseOffPgm = on; }
 
+    // UI Card Layout State (Collapse / Minimize)
+    bool isCardCollapsed() const { return m_cardCollapsed; }
+    void setCardCollapsed(bool collapsed) { m_cardCollapsed = collapsed; }
+    bool isCardMinimized() const { return m_cardMinimized; }
+    void setCardMinimized(bool minimized) { m_cardMinimized = minimized; }
+
     // GFX (.gfxs) Controls & Live Editing
     bool loadGfxFile(const QString &gfxsPath);
     void playGfxIn();
@@ -332,6 +338,8 @@ private:
     bool m_autoPlayOnPgm = true;
     bool m_autoRestartOnPgm = false;
     bool m_autoPauseOffPgm = true;
+    bool m_cardCollapsed = false;
+    bool m_cardMinimized = false;
 
     int m_audioChannels = 2;
     AudioActiveMode m_audioMode = AudioActiveMode::Apv;

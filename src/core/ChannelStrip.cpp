@@ -1725,6 +1725,8 @@ QJsonObject ChannelStrip::toJson() const {
   o["auto_restart_pgm"] = m_autoRestartOnPgm;
   o["auto_pause_off"] = m_autoPauseOffPgm;
   o["mirror"] = m_mirrorHoriz;
+  o["card_collapsed"] = m_cardCollapsed;
+  o["card_minimized"] = m_cardMinimized;
 
   if (m_spec.type == InputType::Gfx && m_gfxData.isLoaded()) {
     o["gfx_state"] = m_gfxData.rawJson();
@@ -1889,6 +1891,8 @@ void ChannelStrip::restoreSettingsFromJson(const QJsonObject &o) {
   m_autoRestartOnPgm = o.value("auto_restart_pgm").toBool(false);
   m_autoPauseOffPgm = o.value("auto_pause_off").toBool(true);
   m_mirrorHoriz = o.value("mirror").toBool(false);
+  m_cardCollapsed = o.value("card_collapsed").toBool(false);
+  m_cardMinimized = o.value("card_minimized").toBool(false);
   rebuildVideoFilter();
 
   if (m_spec.type == InputType::Gfx && o.contains("gfx_state") && m_character) {

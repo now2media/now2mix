@@ -43,6 +43,13 @@ struct OverlaySlot {
     int alpha = 255;
 };
 
+struct InputSequence {
+    QString id;
+    QString name;
+    bool locked = false;
+    QStringList channelIds;
+};
+
 struct RecordingConfig {
     bool enabled = true;
     int outputBusIndex = 0; // 0..3 -> Output 1..4
@@ -202,6 +209,25 @@ public:
     void notifyChannelOutputChanged(ChannelStrip *strip);
     void pollLiveDiscovery();
 
+    // Input Sequences (Tab Groups with Lock Protection)
+    const std::vector<InputSequence> &sequences() const { return m_sequences; }
+    const InputSequence *findSequence(const QString &seqId) const;
+    QString activeSequenceId() const { return m_activeSequenceId; }
+    void setActiveSequenceId(const QString &seqId);
+    QString addSequence(const QString &name = QString());
+    bool renameSequence(const QString &seqId, const QString &newName);
+    bool setSequenceLocked(const QString &seqId, bool locked);
+    bool isSequenceLocked(const QString &seqId) const;
+    bool removeSequence(const QString &seqId);
+    bool isChannelInSequence(const QString &seqId, const QString &channelId) const;
+    bool isChannelLockedByAnySequence(const QString &channelId) const;
+    bool addChannelToSequence(const QString &seqId, const QString &channelId);
+    bool removeChannelFromSequence(const QString &seqId, const QString &channelId);
+    QStringList uiChannelOrder() const;
+    bool reorderChannelInActiveView(const QString &draggedChannelId,
+                                    const QString &targetChannelId,
+                                    bool insertAfter);
+
     // Preview / Program & Transitions
     QString previewChannelId() const { return m_previewChannelId; }
     QString programChannelId() const { return m_programChannelId; }
@@ -344,6 +370,7 @@ signals:
     void audioPreviewStateChanged();
     void channelAboutToBeRemoved(const QString &channelId);
     void channelsChanged();
+    void sequencesChanged();
     void tallyChanged();
     void dskStateChanged(int dskIndex, bool onAir);
     void recordingStateChanged(bool active);
@@ -428,6 +455,10 @@ private:
     QString m_previewChannelId;
     QString m_programChannelId;
     int m_nextChannelNumber = 1;
+    std::vector<InputSequence> m_sequences;
+    QString m_activeSequenceId;
+    int m_nextSequenceNumber = 1;
+    QStringList m_uiChannelOrder;
 
     struct RecorderSlotEntry {
         RecordingConfig config;

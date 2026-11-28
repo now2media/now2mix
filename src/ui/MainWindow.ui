@@ -98,7 +98,7 @@
               </sizepolicy>
              </property>
              <property name="styleSheet">
-              <string notr="true">QGroupBox#pstGroupBox { background-color: #151821; border: 2px solid #16a34a; border-radius: 6px; margin-top: 10px; }
+              <string notr="true">QGroupBox#pstGroupBox { background-color: #151821; border: 2px solid #16a34a; border-radius: 6px; margin-top: 8px; }
 QGroupBox#pstGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #22c55e; font-size: 10px; font-weight: bold; }</string>
              </property>
              <property name="title">
@@ -106,19 +106,19 @@ QGroupBox#pstGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0
              </property>
              <layout class="QVBoxLayout" name="pstLayout">
               <property name="spacing">
-               <number>4</number>
+               <number>3</number>
               </property>
               <property name="leftMargin">
                <number>6</number>
               </property>
               <property name="topMargin">
-               <number>8</number>
+               <number>6</number>
               </property>
               <property name="rightMargin">
                <number>6</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <item>
                <widget class="QWidget" name="pstVideoWidget" native="true">
@@ -197,12 +197,12 @@ QGroupBox#pstGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0
            </size>
           </property>
           <property name="styleSheet">
-           <string notr="true">QWidget#centerTransitionWidget QGroupBox { background-color: #15171e; border: 1px solid #2b2f3d; border-radius: 6px; margin-top: 10px; }
+           <string notr="true">QWidget#centerTransitionWidget QGroupBox { background-color: #15171e; border: 1px solid #2b2f3d; border-radius: 6px; margin-top: 8px; }
 QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0px 6px; color: #b4b8c5; font-size: 10px; font-weight: bold; }</string>
           </property>
           <layout class="QVBoxLayout" name="centerTransitionLayout">
            <property name="spacing">
-            <number>10</number>
+            <number>6</number>
            </property>
            <property name="leftMargin">
             <number>2</number>
@@ -223,24 +223,24 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
              </property>
              <layout class="QHBoxLayout" name="transitionInnerLayout">
               <property name="spacing">
-               <number>12</number>
+               <number>10</number>
               </property>
               <property name="leftMargin">
-               <number>12</number>
+               <number>10</number>
               </property>
               <property name="topMargin">
-               <number>12</number>
+               <number>8</number>
               </property>
               <property name="rightMargin">
-               <number>12</number>
+               <number>10</number>
               </property>
               <property name="bottomMargin">
-               <number>10</number>
+               <number>8</number>
               </property>
               <item>
                <layout class="QVBoxLayout" name="transitionLeftCol">
                 <property name="spacing">
-                 <number>8</number>
+                 <number>5</number>
                 </property>
                 <item>
                  <widget class="QComboBox" name="comboTransitionType">
@@ -253,7 +253,7 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
                   <property name="minimumSize">
                    <size>
                     <width>0</width>
-                    <height>26</height>
+                    <height>24</height>
                    </size>
                   </property>
                   <item><property name="text"><string>Fade (Mix)</string></property></item>
@@ -283,7 +283,7 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
                     <property name="minimumSize">
                      <size>
                       <width>0</width>
-                      <height>26</height>
+                      <height>24</height>
                      </size>
                     </property>
                     <property name="toolTip">
@@ -350,14 +350,14 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
                    <widget class="QPushButton" name="btnCut">
                     <property name="minimumSize">
                      <size>
-                      <width>48</width>
-                      <height>48</height>
+                      <width>46</width>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="maximumSize">
                      <size>
-                      <width>48</width>
-                      <height>48</height>
+                      <width>46</width>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="styleSheet">
@@ -374,14 +374,14 @@ QPushButton:pressed { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0
                    <widget class="QPushButton" name="btnAuto">
                     <property name="minimumSize">
                      <size>
-                      <width>48</width>
-                      <height>48</height>
+                      <width>46</width>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="maximumSize">
                      <size>
-                      <width>48</width>
-                      <height>48</height>
+                      <width>46</width>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="styleSheet">
@@ -415,14 +415,14 @@ QPushButton:pressed { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0
                <widget class="QFrame" name="tbarHousingFrame">
                 <property name="minimumSize">
                  <size>
-                  <width>68</width>
-                  <height>124</height>
+                  <width>64</width>
+                  <height>104</height>
                  </size>
                 </property>
                 <property name="maximumSize">
                  <size>
-                  <width>68</width>
-                  <height>124</height>
+                  <width>64</width>
+                  <height>104</height>
                  </size>
                 </property>
                 <property name="styleSheet">
@@ -503,19 +503,19 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
              </property>
              <layout class="QVBoxLayout" name="overlayBoxLayout">
               <property name="spacing">
-               <number>10</number>
+               <number>6</number>
               </property>
               <property name="leftMargin">
-               <number>12</number>
+               <number>10</number>
               </property>
               <property name="topMargin">
-               <number>12</number>
+               <number>8</number>
               </property>
               <property name="rightMargin">
-               <number>12</number>
+               <number>10</number>
               </property>
               <property name="bottomMargin">
-               <number>10</number>
+               <number>6</number>
               </property>
               <item>
                <layout class="QHBoxLayout" name="dskGridOuterRow">
@@ -541,68 +541,68 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                    <number>14</number>
                   </property>
                   <property name="verticalSpacing">
-                   <number>10</number>
+                   <number>6</number>
                   </property>
                   <item row="0" column="0">
                    <widget class="QPushButton" name="btnDsk1">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 1</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
                   </item>
                   <item row="0" column="1">
                    <widget class="QPushButton" name="btnDsk2">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 2</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
                   </item>
                   <item row="0" column="2">
                    <widget class="QPushButton" name="btnDsk3">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 3</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
                   </item>
                   <item row="0" column="3">
                    <widget class="QPushButton" name="btnDsk4">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 4</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
                   </item>
                   <item row="1" column="0">
                    <widget class="QPushButton" name="btnDsk5">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 5</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
                   </item>
                   <item row="1" column="1">
                    <widget class="QPushButton" name="btnDsk6">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 6</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
                   </item>
                   <item row="1" column="2">
                    <widget class="QPushButton" name="btnDsk7">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 7</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
                   </item>
                   <item row="1" column="3">
                    <widget class="QPushButton" name="btnDsk8">
-                    <property name="minimumSize"><size><width>44</width><height>44</height></size></property>
-                    <property name="maximumSize"><size><width>44</width><height>44</height></size></property>
+                    <property name="minimumSize"><size><width>44</width><height>36</height></size></property>
+                    <property name="maximumSize"><size><width>44</width><height>36</height></size></property>
                     <property name="text"><string>OV 8</string></property>
                     <property name="checkable"><bool>true</bool></property>
                    </widget>
@@ -670,18 +670,18 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                <number>8</number>
               </property>
               <property name="topMargin">
-               <number>12</number>
+               <number>8</number>
               </property>
               <property name="rightMargin">
                <number>8</number>
               </property>
               <property name="bottomMargin">
-               <number>10</number>
+               <number>6</number>
               </property>
               <item>
                <layout class="QVBoxLayout" name="recQuickCol">
                 <property name="spacing">
-                 <number>7</number>
+                 <number>5</number>
                 </property>
                 <item>
                  <layout class="QHBoxLayout" name="recCapCenterRow">
@@ -706,13 +706,13 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                     <property name="minimumSize">
                      <size>
                       <width>54</width>
-                      <height>48</height>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="maximumSize">
                      <size>
                       <width>54</width>
-                      <height>48</height>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="toolTip">
@@ -779,7 +779,7 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
               <item>
                <layout class="QVBoxLayout" name="streamQuickCol">
                 <property name="spacing">
-                 <number>7</number>
+                 <number>5</number>
                 </property>
                 <item>
                  <layout class="QHBoxLayout" name="streamCapCenterRow">
@@ -804,13 +804,13 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
                     <property name="minimumSize">
                      <size>
                       <width>54</width>
-                      <height>48</height>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="maximumSize">
                      <size>
                       <width>54</width>
-                      <height>48</height>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="toolTip">
@@ -877,7 +877,7 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
               <item>
                <layout class="QVBoxLayout" name="extOutQuickCol">
                 <property name="spacing">
-                 <number>7</number>
+                 <number>5</number>
                 </property>
                 <item>
                  <layout class="QHBoxLayout" name="extOutCapCenterRow">
@@ -902,13 +902,13 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
                     <property name="minimumSize">
                      <size>
                       <width>54</width>
-                      <height>48</height>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="maximumSize">
                      <size>
                       <width>54</width>
-                      <height>48</height>
+                      <height>40</height>
                      </size>
                     </property>
                     <property name="toolTip">
@@ -1024,7 +1024,7 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
               </sizepolicy>
              </property>
              <property name="styleSheet">
-              <string notr="true">QGroupBox#pgmGroupBox { background-color: #151821; border: 2px solid #dc2626; border-radius: 6px; margin-top: 10px; }
+              <string notr="true">QGroupBox#pgmGroupBox { background-color: #151821; border: 2px solid #dc2626; border-radius: 6px; margin-top: 8px; }
 QGroupBox#pgmGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #ef4444; font-size: 10px; font-weight: bold; }</string>
              </property>
              <property name="title">
@@ -1032,19 +1032,19 @@ QGroupBox#pgmGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0
              </property>
              <layout class="QVBoxLayout" name="pgmLayout">
               <property name="spacing">
-               <number>4</number>
+               <number>3</number>
               </property>
               <property name="leftMargin">
                <number>6</number>
               </property>
               <property name="topMargin">
-               <number>8</number>
+               <number>6</number>
               </property>
               <property name="rightMargin">
                <number>6</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <item>
                <widget class="QWidget" name="pgmVideoWidget" native="true">
@@ -1152,20 +1152,224 @@ QComboBox QAbstractItemView { background-color: #181a20; border: 1px solid #ef44
        <widget class="QWidget" name="tabInputsPage">
         <layout class="QVBoxLayout" name="tabChannelsLayout">
          <property name="spacing">
-          <number>6</number>
+          <number>5</number>
          </property>
          <property name="leftMargin">
           <number>8</number>
          </property>
          <property name="topMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="rightMargin">
           <number>8</number>
          </property>
          <property name="bottomMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
+         <item>
+          <widget class="QFrame" name="sequenceBarFrame">
+           <property name="minimumSize">
+            <size>
+             <width>0</width>
+             <height>28</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>16777215</width>
+             <height>28</height>
+            </size>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">QFrame#sequenceBarFrame { background-color: #13161f; border: 1px solid #242938; border-radius: 5px; }</string>
+           </property>
+           <property name="frameShape">
+            <enum>QFrame::Shape::StyledPanel</enum>
+           </property>
+           <layout class="QHBoxLayout" name="sequenceBarLayout">
+            <property name="spacing">
+             <number>4</number>
+            </property>
+            <property name="leftMargin">
+             <number>6</number>
+            </property>
+            <property name="topMargin">
+             <number>2</number>
+            </property>
+            <property name="rightMargin">
+             <number>6</number>
+            </property>
+            <property name="bottomMargin">
+             <number>2</number>
+            </property>
+            <item>
+             <widget class="QPushButton" name="btnSeqAllInputs">
+              <property name="minimumSize">
+               <size>
+                <width>80</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>16777215</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Show All Inputs</string>
+              </property>
+              <property name="text">
+               <string>All Inputs</string>
+              </property>
+              <property name="checkable">
+               <bool>true</bool>
+              </property>
+              <property name="checked">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QWidget" name="sequenceTabsHost" native="true">
+              <layout class="QHBoxLayout" name="sequenceTabsLayout">
+               <property name="spacing">
+                <number>4</number>
+               </property>
+               <property name="leftMargin">
+                <number>0</number>
+               </property>
+               <property name="topMargin">
+                <number>0</number>
+               </property>
+               <property name="rightMargin">
+                <number>0</number>
+               </property>
+               <property name="bottomMargin">
+                <number>0</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="btnAddSequence">
+              <property name="minimumSize">
+               <size>
+                <width>24</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>24</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Add New Sequence (+)</string>
+              </property>
+              <property name="styleSheet">
+               <string notr="true">QPushButton { background-color: #1e2330; color: #e2e8f0; border: 1px solid #353d52; border-radius: 4px; font-size: 13px; font-weight: bold; padding: 0px; }
+QPushButton:hover { background-color: #2563eb; border-color: #60a5fa; color: #ffffff; }</string>
+              </property>
+              <property name="text">
+               <string>+</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="btnActiveSeqLock">
+              <property name="minimumSize">
+               <size>
+                <width>26</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>26</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Lock / Unlock Active Sequence</string>
+              </property>
+              <property name="text">
+               <string>🔓</string>
+              </property>
+              <property name="checkable">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="sequenceBarSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>40</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+            <item>
+             <widget class="QPushButton" name="btnCollapseAllCards">
+              <property name="minimumSize">
+               <size>
+                <width>78</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>92</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Collapse All Visible Cards</string>
+              </property>
+              <property name="styleSheet">
+               <string notr="true">QPushButton { background-color: #1b1f2b; color: #cbd5e1; border: 1px solid #30364a; border-radius: 4px; font-size: 10px; font-weight: 600; padding: 0px 6px; }
+QPushButton:hover { background-color: #293042; color: #ffffff; border-color: #4f5b7a; }</string>
+              </property>
+              <property name="text">
+               <string>Collapse All</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="btnExpandAllCards">
+              <property name="minimumSize">
+               <size>
+                <width>74</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>88</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Expand All Visible Cards</string>
+              </property>
+              <property name="styleSheet">
+               <string notr="true">QPushButton { background-color: #1b1f2b; color: #cbd5e1; border: 1px solid #30364a; border-radius: 4px; font-size: 10px; font-weight: 600; padding: 0px 6px; }
+QPushButton:hover { background-color: #293042; color: #ffffff; border-color: #4f5b7a; }</string>
+              </property>
+              <property name="text">
+               <string>Expand All</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
          <item>
           <widget class="QScrollArea" name="channelsScrollArea">
            <property name="frameShape">
@@ -1186,12 +1390,133 @@ QComboBox QAbstractItemView { background-color: #181a20; border: 1px solid #ef44
               <height>380</height>
              </rect>
             </property>
-            <layout class="QGridLayout" name="channelsGridLayout">
+            <layout class="QVBoxLayout" name="channelsRowsLayout">
              <property name="spacing">
-              <number>8</number>
+              <number>6</number>
+             </property>
+             <property name="leftMargin">
+              <number>2</number>
+             </property>
+             <property name="topMargin">
+              <number>2</number>
+             </property>
+             <property name="rightMargin">
+              <number>2</number>
+             </property>
+             <property name="bottomMargin">
+              <number>2</number>
              </property>
             </layout>
            </widget>
+          </widget>
+         </item>
+         <item>
+          <widget class="QFrame" name="minimizedTrayFrame">
+           <property name="minimumSize">
+            <size>
+             <width>0</width>
+             <height>28</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>16777215</width>
+             <height>28</height>
+            </size>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">QFrame#minimizedTrayFrame { background-color: #12151e; border: 1px solid #262b3b; border-radius: 5px; }</string>
+           </property>
+           <property name="frameShape">
+            <enum>QFrame::Shape::StyledPanel</enum>
+           </property>
+           <layout class="QHBoxLayout" name="minimizedTrayLayout">
+            <property name="spacing">
+             <number>5</number>
+            </property>
+            <property name="leftMargin">
+             <number>8</number>
+            </property>
+            <property name="topMargin">
+             <number>2</number>
+            </property>
+            <property name="rightMargin">
+             <number>6</number>
+            </property>
+            <property name="bottomMargin">
+             <number>2</number>
+            </property>
+            <item>
+             <widget class="QLabel" name="lblMinimizedTitle">
+              <property name="styleSheet">
+               <string notr="true">color: #9ca3af; font-size: 10px; font-weight: bold;</string>
+              </property>
+              <property name="text">
+               <string>Minimized:</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QWidget" name="minimizedItemsHost" native="true">
+              <layout class="QHBoxLayout" name="minimizedItemsLayout">
+               <property name="spacing">
+                <number>4</number>
+               </property>
+               <property name="leftMargin">
+                <number>0</number>
+               </property>
+               <property name="topMargin">
+                <number>0</number>
+               </property>
+               <property name="rightMargin">
+                <number>0</number>
+               </property>
+               <property name="bottomMargin">
+                <number>0</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <spacer name="minimizedTraySpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>40</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+            <item>
+             <widget class="QPushButton" name="btnRestoreAllMinimized">
+              <property name="minimumSize">
+               <size>
+                <width>76</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>96</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Restore All Minimized Cards</string>
+              </property>
+              <property name="styleSheet">
+               <string notr="true">QPushButton { background-color: #1e2330; color: #e2e8f0; border: 1px solid #353d52; border-radius: 4px; font-size: 10px; font-weight: 600; padding: 0px 6px; }
+QPushButton:hover { background-color: #293042; color: #ffffff; border-color: #60a5fa; }</string>
+              </property>
+              <property name="text">
+               <string>Restore All</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
           </widget>
          </item>
         </layout>

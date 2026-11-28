@@ -487,6 +487,9 @@ ChannelStrip *BroadcastEngine::addChannel(const InputCreationSpec &spec, const Q
     auto strip = std::make_unique<ChannelStrip>(id, resolvedSpec, m_videoFormat, m_audioFormat);
     ChannelStrip *ptr = strip.get();
     m_channels.push_back(std::move(strip));
+    if (!m_uiChannelOrder.contains(id)) {
+        m_uiChannelOrder.append(id);
+    }
 
     if (ptr->hasAudio() && ptr->rawSource() && m_mainAudioMixer) {
         m_mainAudioMixer->addTrack(id.toStdString(), ptr->rawSource());
@@ -504,12 +507,29 @@ ChannelStrip *BroadcastEngine::addChannel(const InputCreationSpec &spec, const Q
         }
     }
 
+    // Auto-add newly created interactive inputs into the currently active unlocked sequence
+    if (trimmedForced.isEmpty() && !m_activeSequenceId.isEmpty()) {
+        for (auto &seq : m_sequences) {
+            if (seq.id == m_activeSequenceId && !seq.locked) {
+                if (!seq.channelIds.contains(id)) {
+                    seq.channelIds.append(id);
+                }
+                break;
+            }
+        }
+    }
+
     rebuildMultiviewLayout();
     emit channelsChanged();
     return ptr;
 }
 
 bool BroadcastEngine::removeChannel(const QString &channelId) {
+    if (isChannelLockedByAnySequence(channelId))
+        return false;
+    if (!m_activeSequenceId.isEmpty() && isSequenceLocked(m_activeSequenceId))
+        return false;
+
     auto it = std::find_if(m_channels.begin(), m_channels.end(),
                            [&](const std::unique_ptr<ChannelStrip> &c) { return c->id() == channelId; });
     if (it == m_channels.end())
@@ -609,6 +629,11 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
     refreshOutputRouting();
 
     m_channels.erase(it);
+    m_uiChannelOrder.removeAll(channelId);
+
+    for (auto &seq : m_sequences) {
+        seq.channelIds.removeAll(channelId);
+    }
 
     if (m_programChannelId.isEmpty()) {
         for (const auto &ch : m_channels) {
@@ -641,6 +666,208 @@ ChannelStrip *BroadcastEngine::findChannel(const QString &channelId) const {
             return ch.get();
     }
     return nullptr;
+}
+
+const InputSequence *BroadcastEngine::findSequence(const QString &seqId) const {
+    for (const auto &seq : m_sequences) {
+        if (seq.id == seqId)
+            return &seq;
+    }
+    return nullptr;
+}
+
+void BroadcastEngine::setActiveSequenceId(const QString &seqId) {
+    const QString clean = seqId.trimmed();
+    if (!clean.isEmpty() && !findSequence(clean))
+        return;
+    if (m_activeSequenceId == clean)
+        return;
+    m_activeSequenceId = clean;
+    emit sequencesChanged();
+}
+
+QString BroadcastEngine::addSequence(const QString &name) {
+    auto existsId = [this](const QString &id) {
+        return findSequence(id) != nullptr;
+    };
+    while (existsId(QStringLiteral("seq_%1").arg(m_nextSequenceNumber))) {
+        ++m_nextSequenceNumber;
+    }
+    const int num = m_nextSequenceNumber++;
+    InputSequence seq;
+    seq.id = QStringLiteral("seq_%1").arg(num);
+    seq.name = name.trimmed().isEmpty() ? tr("Sequence %1").arg(num) : name.trimmed();
+    seq.locked = false;
+    m_sequences.push_back(seq);
+    emit sequencesChanged();
+    return seq.id;
+}
+
+bool BroadcastEngine::renameSequence(const QString &seqId, const QString &newName) {
+    const QString trimmed = newName.trimmed();
+    if (trimmed.isEmpty())
+        return false;
+    for (auto &seq : m_sequences) {
+        if (seq.id == seqId) {
+            if (seq.locked)
+                return false;
+            if (seq.name != trimmed) {
+                seq.name = trimmed;
+                emit sequencesChanged();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool BroadcastEngine::setSequenceLocked(const QString &seqId, bool locked) {
+    for (auto &seq : m_sequences) {
+        if (seq.id == seqId) {
+            if (seq.locked != locked) {
+                seq.locked = locked;
+                emit sequencesChanged();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool BroadcastEngine::isSequenceLocked(const QString &seqId) const {
+    if (const InputSequence *seq = findSequence(seqId))
+        return seq->locked;
+    return false;
+}
+
+bool BroadcastEngine::removeSequence(const QString &seqId) {
+    auto it = std::find_if(m_sequences.begin(), m_sequences.end(),
+                           [&](const InputSequence &s) { return s.id == seqId; });
+    if (it == m_sequences.end() || it->locked)
+        return false;
+    m_sequences.erase(it);
+    if (m_activeSequenceId == seqId) {
+        m_activeSequenceId.clear();
+    }
+    emit sequencesChanged();
+    return true;
+}
+
+bool BroadcastEngine::isChannelInSequence(const QString &seqId, const QString &channelId) const {
+    if (const InputSequence *seq = findSequence(seqId))
+        return seq->channelIds.contains(channelId);
+    return false;
+}
+
+bool BroadcastEngine::isChannelLockedByAnySequence(const QString &channelId) const {
+    if (channelId.isEmpty())
+        return false;
+    for (const auto &seq : m_sequences) {
+        if (seq.locked && seq.channelIds.contains(channelId))
+            return true;
+    }
+    return false;
+}
+
+bool BroadcastEngine::addChannelToSequence(const QString &seqId, const QString &channelId) {
+    if (!findChannel(channelId))
+        return false;
+    for (auto &seq : m_sequences) {
+        if (seq.id == seqId) {
+            if (seq.locked)
+                return false;
+            if (!seq.channelIds.contains(channelId)) {
+                seq.channelIds.append(channelId);
+                emit sequencesChanged();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool BroadcastEngine::removeChannelFromSequence(const QString &seqId, const QString &channelId) {
+    for (auto &seq : m_sequences) {
+        if (seq.id == seqId) {
+            if (seq.locked)
+                return false;
+            if (seq.channelIds.removeAll(channelId) > 0) {
+                emit sequencesChanged();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+QStringList BroadcastEngine::uiChannelOrder() const {
+    QStringList ordered;
+    ordered.reserve(static_cast<int>(m_channels.size()));
+    for (const QString &cid : m_uiChannelOrder) {
+        if (findChannel(cid) && !ordered.contains(cid)) {
+            ordered.append(cid);
+        }
+    }
+    for (const auto &ch : m_channels) {
+        if (ch && !ordered.contains(ch->id())) {
+            ordered.append(ch->id());
+        }
+    }
+    return ordered;
+}
+
+static bool reorderIdListInPlace(QStringList &list,
+                                 const QString &draggedId,
+                                 const QString &targetId,
+                                 bool insertAfter) {
+    const int fromIdx = list.indexOf(draggedId);
+    if (fromIdx < 0 || draggedId == targetId)
+        return false;
+
+    QStringList next = list;
+    next.removeAt(fromIdx);
+    if (targetId.isEmpty()) {
+        next.append(draggedId);
+    } else {
+        const int targetIdx = next.indexOf(targetId);
+        if (targetIdx < 0)
+            return false;
+        next.insert(insertAfter ? (targetIdx + 1) : targetIdx, draggedId);
+    }
+
+    if (next == list)
+        return false;
+    list = next;
+    return true;
+}
+
+bool BroadcastEngine::reorderChannelInActiveView(const QString &draggedChannelId,
+                                                 const QString &targetChannelId,
+                                                 bool insertAfter) {
+    if (draggedChannelId.isEmpty() || !findChannel(draggedChannelId))
+        return false;
+
+    if (!m_activeSequenceId.isEmpty()) {
+        for (auto &seq : m_sequences) {
+            if (seq.id == m_activeSequenceId) {
+                if (seq.locked)
+                    return false;
+                if (reorderIdListInPlace(seq.channelIds, draggedChannelId, targetChannelId, insertAfter)) {
+                    emit sequencesChanged();
+                    return true;
+                }
+                return false;
+            }
+        }
+        return false;
+    }
+
+    m_uiChannelOrder = uiChannelOrder();
+    if (reorderIdListInPlace(m_uiChannelOrder, draggedChannelId, targetChannelId, insertAfter)) {
+        emit sequencesChanged();
+        return true;
+    }
+    return false;
 }
 
 bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputCreationSpec &newSpec) {
@@ -3170,6 +3397,10 @@ void BroadcastEngine::newProject() {
     }
     m_channels.clear();
     m_nextChannelNumber = 1;
+    m_sequences.clear();
+    m_activeSequenceId.clear();
+    m_nextSequenceNumber = 1;
+    m_uiChannelOrder.clear();
     if (m_mainAudioMixer) {
         m_mainAudioMixer->setMasterGain(100);
         m_mainAudioMixer->setMasterMute(false);
@@ -3181,6 +3412,7 @@ void BroadcastEngine::newProject() {
     syncAllOutputs(false);
     rebuildMultiviewLayout();
     emit audioPreviewStateChanged();
+    emit sequencesChanged();
     emit channelsChanged();
     if (m_multiview) {
         m_multiview->setPVWSource(presetPreviewSource());
@@ -3215,6 +3447,27 @@ QByteArray BroadcastEngine::serializeProjectJson() const {
         chArr.append(ch->toJson());
     }
     root["channels"] = chArr;
+
+    QJsonArray seqArr;
+    for (const auto &seq : m_sequences) {
+        QJsonObject so;
+        so["id"] = seq.id;
+        so["name"] = seq.name;
+        so["locked"] = seq.locked;
+        QJsonArray idsArr;
+        for (const QString &cid : seq.channelIds) {
+            idsArr.append(cid);
+        }
+        so["channels"] = idsArr;
+        seqArr.append(so);
+    }
+    root["sequences"] = seqArr;
+    root["active_sequence"] = m_activeSequenceId;
+    QJsonArray uiOrderArr;
+    for (const QString &cid : uiChannelOrder()) {
+        uiOrderArr.append(cid);
+    }
+    root["ui_channel_order"] = uiOrderArr;
 
     QJsonArray ovArr;
     for (int i = 0; i < MAX_OVERLAYS; ++i) {
@@ -3416,6 +3669,56 @@ bool BroadcastEngine::loadProjectInternal(const QString &filePath, bool updateCu
     for (const auto &ch : m_channels) {
         refreshChannelSceneLayers(ch.get(), 0);
     }
+
+    m_sequences.clear();
+    m_nextSequenceNumber = 1;
+    const QJsonArray seqArr = root.value("sequences").toArray();
+    for (const QJsonValue &sv : seqArr) {
+        const QJsonObject so = sv.toObject();
+        InputSequence seq;
+        seq.id = so.value("id").toString().trimmed();
+        if (seq.id.isEmpty()) {
+            seq.id = QStringLiteral("seq_%1").arg(m_nextSequenceNumber++);
+        } else if (seq.id.startsWith(QLatin1String("seq_"))) {
+            bool ok = false;
+            const int parsed = seq.id.mid(4).toInt(&ok);
+            if (ok && parsed >= 1) {
+                m_nextSequenceNumber = std::max(m_nextSequenceNumber, parsed + 1);
+            }
+        }
+        seq.name = so.value("name").toString(tr("Sequence")).trimmed();
+        if (seq.name.isEmpty())
+            seq.name = tr("Sequence");
+        seq.locked = so.value("locked").toBool(false);
+        for (const QJsonValue &idVal : so.value("channels").toArray()) {
+            const QString cid = idVal.toString();
+            if (findChannel(cid) && !seq.channelIds.contains(cid)) {
+                seq.channelIds.append(cid);
+            }
+        }
+        m_sequences.push_back(seq);
+    }
+    const QString savedActiveSeq = root.value("active_sequence").toString().trimmed();
+    m_activeSequenceId = (!savedActiveSeq.isEmpty() && findSequence(savedActiveSeq)) ? savedActiveSeq : QString();
+
+    if (root.contains("ui_channel_order") && root.value("ui_channel_order").isArray()) {
+        QStringList loadedOrder;
+        for (const QJsonValue &ov : root.value("ui_channel_order").toArray()) {
+            const QString cid = ov.toString();
+            if (findChannel(cid) && !loadedOrder.contains(cid)) {
+                loadedOrder.append(cid);
+            }
+        }
+        for (const auto &ch : m_channels) {
+            if (ch && !loadedOrder.contains(ch->id())) {
+                loadedOrder.append(ch->id());
+            }
+        }
+        m_uiChannelOrder = loadedOrder;
+    } else {
+        m_uiChannelOrder = uiChannelOrder();
+    }
+    emit sequencesChanged();
 
     const QString savedPgm = root.value("program_channel").toString();
     const QString savedPvw = root.value("preview_channel").toString();

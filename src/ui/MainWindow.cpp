@@ -18,14 +18,21 @@
 #include <QAbstractItemView>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
 #include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMimeData>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
 #include <QPointer>
@@ -66,7 +73,7 @@ MainWindow::MainWindow(QWidget *parent)
     ui->mainVerticalSplitter->setStretchFactor(0, 5);
     ui->mainVerticalSplitter->setStretchFactor(1, 5);
 
-    ui->channelsGridLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    ui->channelsRowsLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
 
     m_masterFaderWell = new SoundcraftFaderWell(true, true, ui->masterFaderWellHost);
     m_masterFaderWell->setOnValueChanged([this](int val) {
@@ -85,6 +92,9 @@ MainWindow::MainWindow(QWidget *parent)
 
     if (ui->statusbar) {
         ui->statusbar->setVisible(false);
+    }
+    if (ui->minimizedTrayFrame) {
+        ui->minimizedTrayFrame->setVisible(false);
     }
 
     updateWindowTitle();
@@ -110,6 +120,10 @@ MainWindow::MainWindow(QWidget *parent)
     if (ui->extOutStatusFrame) {
         ui->extOutStatusFrame->installEventFilter(this);
     }
+    if (ui->channelsScrollContents) {
+        ui->channelsScrollContents->setAcceptDrops(true);
+        ui->channelsScrollContents->installEventFilter(this);
+    }
 
     bool hasCliProjectArg = false;
     const QStringList args = QCoreApplication::arguments();
@@ -130,6 +144,8 @@ MainWindow::MainWindow(QWidget *parent)
     ui->lblPstFormatInfo->setText(m_engine->masterFormatLabel());
 
     switchWorkspaceTab(0);
+    rebuildSequenceBar();
+    rebuildMinimizedTray();
     for (int i = 0; i < 8; ++i) {
         updateOverlayButtonStyle(i);
     }
@@ -364,6 +380,71 @@ void MainWindow::bindSignals() {
         });
     });
 
+    // Sequence bar & card collapse/minimize controls
+    connect(ui->btnSeqAllInputs, &QPushButton::clicked, this, [this]() {
+        if (m_engine) {
+            m_engine->setActiveSequenceId(QString());
+            rebuildSequenceBar();
+        }
+    });
+    connect(ui->btnAddSequence, &QPushButton::clicked, this, [this]() {
+        if (!m_engine)
+            return;
+        bool ok = false;
+        const QString defName = tr("Sequence %1").arg(m_engine->sequences().size() + 1);
+        const QString entered = QInputDialog::getText(
+            this, tr("New Sequence"), tr("Sequence Name:"), QLineEdit::Normal, defName, &ok);
+        if (!ok)
+            return;
+        const QString sid = m_engine->addSequence(entered);
+        if (!sid.isEmpty()) {
+            m_engine->setActiveSequenceId(sid);
+            scheduleAutoSave();
+        }
+    });
+    connect(ui->btnActiveSeqLock, &QPushButton::clicked, this, [this](bool checked) {
+        if (!m_engine || m_engine->activeSequenceId().isEmpty())
+            return;
+        m_engine->setSequenceLocked(m_engine->activeSequenceId(), checked);
+        scheduleAutoSave();
+    });
+    connect(ui->btnCollapseAllCards, &QPushButton::clicked, this, [this]() {
+        if (!m_engine)
+            return;
+        for (const auto &ch : m_engine->channels()) {
+            if (ch && isChannelVisibleInActiveSequence(ch->id()) && !ch->isCardMinimized()) {
+                ch->setCardCollapsed(true);
+            }
+        }
+        m_lastGridSignature.clear();
+        relayoutChannelGrid();
+        scheduleAutoSave();
+    });
+    connect(ui->btnExpandAllCards, &QPushButton::clicked, this, [this]() {
+        if (!m_engine)
+            return;
+        for (const auto &ch : m_engine->channels()) {
+            if (ch && isChannelVisibleInActiveSequence(ch->id()) && !ch->isCardMinimized()) {
+                ch->setCardCollapsed(false);
+            }
+        }
+        m_lastGridSignature.clear();
+        relayoutChannelGrid();
+        scheduleAutoSave();
+    });
+    connect(ui->btnRestoreAllMinimized, &QPushButton::clicked, this, [this]() {
+        if (!m_engine)
+            return;
+        for (const auto &ch : m_engine->channels()) {
+            if (ch && isChannelVisibleInActiveSequence(ch->id())) {
+                ch->setCardMinimized(false);
+            }
+        }
+        m_lastGridSignature.clear();
+        relayoutChannelGrid();
+        scheduleAutoSave();
+    });
+
     // Engine notifications
     connect(m_engine.get(), &BroadcastEngine::masterFormatChanged, this, [this](const QString &label) {
         ui->lblPstFormatInfo->setText(label);
@@ -416,7 +497,15 @@ void MainWindow::bindSignals() {
         }
     });
     connect(m_engine.get(), &BroadcastEngine::channelsChanged, this, [this]() {
+        rebuildSequenceBar();
         rebuildChannelViews();
+        scheduleAutoSave();
+    });
+    connect(m_engine.get(), &BroadcastEngine::sequencesChanged, this, [this]() {
+        rebuildSequenceBar();
+        m_lastGridSignature.clear();
+        relayoutChannelGrid();
+        refreshTallyAndLabels();
         scheduleAutoSave();
     });
     connect(m_engine.get(), &BroadcastEngine::tallyChanged, this, [this]() {
@@ -558,6 +647,56 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         } else if (watched == ui->extOutStatusFrame && event->type() == QEvent::MouseButtonRelease) {
             onExtOutStatusDropdownClicked();
             return true;
+        } else if (event->type() == QEvent::MouseButtonDblClick) {
+            if (auto *seqBtn = qobject_cast<QPushButton *>(watched)) {
+                const QString seqId = seqBtn->property("seqId").toString();
+                if (!seqId.isEmpty()) {
+                    auto *me = static_cast<QMouseEvent *>(event);
+                    if (me->button() == Qt::LeftButton) {
+                        promptRenameSequence(seqId);
+                        return true;
+                    }
+                }
+            }
+        } else if (event->type() == QEvent::DragEnter || event->type() == QEvent::DragMove) {
+            auto *de = static_cast<QDragMoveEvent *>(event);
+            if (de->mimeData() && de->mimeData()->hasFormat("application/x-now2mix-channel")) {
+                if (auto *seqBtn = qobject_cast<QPushButton *>(watched)) {
+                    const QString seqId = seqBtn->property("seqId").toString();
+                    if (!seqId.isEmpty() && m_engine && !m_engine->isSequenceLocked(seqId)) {
+                        de->acceptProposedAction();
+                        return true;
+                    }
+                } else if (watched == ui->channelsScrollContents && m_engine) {
+                    if (m_engine->activeSequenceId().isEmpty() ||
+                        !m_engine->isSequenceLocked(m_engine->activeSequenceId())) {
+                        de->acceptProposedAction();
+                        return true;
+                    }
+                }
+            }
+        } else if (event->type() == QEvent::Drop) {
+            auto *de = static_cast<QDropEvent *>(event);
+            if (de->mimeData() && de->mimeData()->hasFormat("application/x-now2mix-channel") && m_engine) {
+                const QString draggedId = QString::fromUtf8(de->mimeData()->data("application/x-now2mix-channel"));
+                if (auto *seqBtn = qobject_cast<QPushButton *>(watched)) {
+                    const QString seqId = seqBtn->property("seqId").toString();
+                    if (!seqId.isEmpty() && !m_engine->isSequenceLocked(seqId)) {
+                        de->acceptProposedAction();
+                        m_engine->addChannelToSequence(seqId, draggedId);
+                        scheduleAutoSave();
+                        return true;
+                    }
+                } else if (watched == ui->channelsScrollContents) {
+                    if (m_engine->activeSequenceId().isEmpty() ||
+                        !m_engine->isSequenceLocked(m_engine->activeSequenceId())) {
+                        de->acceptProposedAction();
+                        m_engine->reorderChannelInActiveView(draggedId, QString(), true);
+                        scheduleAutoSave();
+                        return true;
+                    }
+                }
+            }
         }
     }
     return QMainWindow::eventFilter(watched, event);
@@ -629,7 +768,7 @@ void MainWindow::updateMonitorAspectRatio(bool updateSplitterBounds) {
 
     constexpr double kAspect16x9 = 16.0 / 9.0;
     constexpr int kGroupHorizChrome = 16;      // 2px border*2 + 6px margin*2
-    constexpr int kMinBottomPanelH = 220;
+    constexpr int kMinBottomPanelH = 230;
 
     const int bottomBarH = ui->atemBottomBar ? ui->atemBottomBar->height() : 48;
     const int totalW = ui->centralwidget->width() - 16;
@@ -642,38 +781,51 @@ void MainWindow::updateMonitorAspectRatio(bool updateSplitterBounds) {
 
     // Measure QGroupBox vertical chrome
     const int measuredChrome = ui->pstGroupBox->sizeHint().height() - ui->pstVideoWidget->height();
-    const int groupVertChrome = std::clamp(measuredChrome, 42, 80);
+    const int groupVertChrome = std::clamp(measuredChrome, 36, 72);
+    const int centerMinH = std::max(180 + groupVertChrome, ui->centerTransitionWidget->minimumSizeHint().height());
 
-    // Width-driven 16:9 size
+    // Full width-driven 16:9 size
     const int maxSlotW = std::max(336, (totalW - centerW - columnsSpacing) / 2);
-    int vidW = std::max(320, maxSlotW - kGroupHorizChrome);
-    int vidH = qRound(static_cast<double>(vidW) / kAspect16x9);
+    const int fullVidW = std::max(320, maxSlotW - kGroupHorizChrome);
+    const int fullVidH = qRound(static_cast<double>(fullVidW) / kAspect16x9);
+    const int fullWidthTopH = std::max(centerMinH, fullVidH + groupVertChrome);
 
-    // Clamp to keep bottom panel visible
-    const int maxAllowedTopH = std::max(180 + groupVertChrome, totalH - kMinBottomPanelH);
-    const int maxAllowedVidH = std::max(180, maxAllowedTopH - groupVertChrome);
-    if (vidH > maxAllowedVidH) {
-        vidH = maxAllowedVidH;
-        vidW = qRound(static_cast<double>(vidH) * kAspect16x9);
-        vidH = qRound(static_cast<double>(vidW) / kAspect16x9);
-    }
+    // Exact 2-row boundary for Inputs panel (Sequence Bar + 2 full rows + optional Minimized Tray).
+    // Dragging the splitter UPWARD stops here so PVW/PGM never shrinks smaller than the 2-row boundary.
+    const int trayExtraH = (ui->minimizedTrayFrame && !ui->minimizedTrayFrame->isHidden()) ? 33 : 0;
+    const int twoRowsBottomH = 524 + trayExtraH;
+    const int twoRowsTopH = (totalH >= 860)
+                                ? std::clamp(totalH - twoRowsBottomH, centerMinH, fullWidthTopH)
+                                : ((totalH >= 760)
+                                       ? std::clamp(totalH - 480, centerMinH, fullWidthTopH)
+                                       : centerMinH);
+    const int maxDownwardTopH = std::max(twoRowsTopH, std::min(fullWidthTopH, totalH - kMinBottomPanelH));
 
-    const int minTopH = std::max(180 + groupVertChrome, ui->centerTransitionWidget->minimumSizeHint().height());
-    const int idealTopH = std::max(minTopH, vidH + groupVertChrome);
+    int vidW = fullVidW;
+    int vidH = fullVidH;
 
     if (updateSplitterBounds) {
-        ui->topControlWidget->setMinimumHeight(minTopH);
-        ui->topControlWidget->setMaximumHeight(idealTopH);
-        const int splitterH = std::max(idealTopH + kMinBottomPanelH, ui->mainVerticalSplitter->height());
-        ui->mainVerticalSplitter->setSizes({idealTopH, std::max(kMinBottomPanelH, splitterH - idealTopH)});
-    } else {
-        // Scale 16:9 to manual splitter height
-        const int curTopH = std::clamp(ui->topControlWidget->height(), minTopH, idealTopH);
-        const int splitterVidH = std::max(180, curTopH - groupVertChrome);
-        if (splitterVidH < vidH) {
-            vidH = splitterVidH;
+        ui->topControlWidget->setMinimumHeight(twoRowsTopH);
+        ui->topControlWidget->setMaximumHeight(maxDownwardTopH);
+
+        const int targetVidH = std::max(180, twoRowsTopH - groupVertChrome);
+        if (vidH > targetVidH) {
+            vidH = targetVidH;
             vidW = qRound(static_cast<double>(vidH) * kAspect16x9);
             vidH = qRound(static_cast<double>(vidW) / kAspect16x9);
+        }
+
+        const int splitterH = std::max(twoRowsTopH + kMinBottomPanelH, ui->mainVerticalSplitter->height());
+        ui->mainVerticalSplitter->setSizes({twoRowsTopH, std::max(kMinBottomPanelH, splitterH - twoRowsTopH)});
+    } else {
+        // Scale 16:9 between the 2-row upward stop (twoRowsTopH) and full-width downward stop
+        const int curTopH = std::clamp(ui->topControlWidget->height(), twoRowsTopH, maxDownwardTopH);
+        const int splitterVidH = std::max(180, curTopH - groupVertChrome);
+        vidH = splitterVidH;
+        vidW = qRound(static_cast<double>(vidH) * kAspect16x9);
+        if (vidW > fullVidW) {
+            vidW = fullVidW;
+            vidH = fullVidH;
         }
     }
 
@@ -726,11 +878,22 @@ void MainWindow::rebuildChannelViews() {
     for (ChannelCardWidget *card : m_channelCards) {
         if (card) {
             card->detachPreview();
+            card->setParent(ui->channelsScrollContents);
         }
-        ui->channelsGridLayout->removeWidget(card);
         delete card;
     }
     m_channelCards.clear();
+
+    if (m_channelsTrailingSpacer) {
+        ui->channelsRowsLayout->removeItem(m_channelsTrailingSpacer);
+        delete m_channelsTrailingSpacer;
+        m_channelsTrailingSpacer = nullptr;
+    }
+    for (QWidget *rowW : m_gridRowWidgets) {
+        ui->channelsRowsLayout->removeWidget(rowW);
+        delete rowW;
+    }
+    m_gridRowWidgets.clear();
 
     for (AudioStripWidget *strip : m_audioStrips) {
         ui->audioStripsHorizontalLayout->removeWidget(strip);
@@ -757,6 +920,17 @@ void MainWindow::rebuildChannelViews() {
         connect(card, &ChannelCardWidget::audioSettingsRequested, this, &MainWindow::onOpenAudioSettings);
         connect(card, &ChannelCardWidget::removeRequested, this, &MainWindow::onRemoveChannel);
         connect(card, &ChannelCardWidget::autoTransitionRequested, this, &MainWindow::onCardAutoTransition);
+        connect(card, &ChannelCardWidget::cardLayoutStateChanged, this, [this]() {
+            m_lastGridSignature.clear();
+            relayoutChannelGrid();
+            scheduleAutoSave();
+        });
+        connect(card, &ChannelCardWidget::reorderRequested, this,
+                [this](const QString &draggedId, const QString &targetId, bool insertAfter) {
+                    if (m_engine && m_engine->reorderChannelInActiveView(draggedId, targetId, insertAfter)) {
+                        scheduleAutoSave();
+                    }
+                });
         m_channelCards.push_back(card);
 
         if (ch->hasAudio()) {
@@ -772,6 +946,7 @@ void MainWindow::rebuildChannelViews() {
     ui->audioStripsHorizontalLayout->addItem(m_audioTrailingSpacer);
 
     m_lastGridCols = 0;
+    m_lastGridSignature.clear();
     relayoutChannelGrid();
     refreshTallyAndLabels();
     syncMasterBusControls();
@@ -779,29 +954,368 @@ void MainWindow::rebuildChannelViews() {
         updateOverlayButtonStyle(i);
 }
 
+bool MainWindow::isChannelVisibleInActiveSequence(const QString &channelId) const {
+    if (!m_engine)
+        return true;
+    const QString activeSeqId = m_engine->activeSequenceId();
+    if (activeSeqId.isEmpty())
+        return true;
+    return m_engine->isChannelInSequence(activeSeqId, channelId);
+}
+
+void MainWindow::rebuildSequenceBar() {
+    if (!ui || !ui->sequenceTabsLayout || !m_engine)
+        return;
+
+    for (QPushButton *btn : m_sequenceButtons) {
+        ui->sequenceTabsLayout->removeWidget(btn);
+        delete btn;
+    }
+    m_sequenceButtons.clear();
+
+    const QString activeId = m_engine->activeSequenceId();
+    const bool allSelected = activeId.isEmpty();
+
+    static const char *kSeqTabActive =
+        "QPushButton { background-color: #ea580c; color: #ffffff; border: 1px solid #fb923c; "
+        "border-radius: 4px; font-size: 11px; font-weight: bold; padding: 0px 10px; }";
+    static const char *kSeqTabLockedActive =
+        "QPushButton { background-color: #b45309; color: #fef3c7; border: 1px solid #fbbf24; "
+        "border-radius: 4px; font-size: 11px; font-weight: bold; padding: 0px 10px; }";
+    static const char *kSeqTabIdle =
+        "QPushButton { background-color: #1c202c; color: #a1a1aa; border: 1px solid #2e3446; "
+        "border-radius: 4px; font-size: 11px; font-weight: 600; padding: 0px 10px; } "
+        "QPushButton:hover { background-color: #272d3d; color: #f4f4f5; border-color: #4b5563; }";
+
+    ui->btnSeqAllInputs->blockSignals(true);
+    ui->btnSeqAllInputs->setChecked(allSelected);
+    ui->btnSeqAllInputs->blockSignals(false);
+    ui->btnSeqAllInputs->setStyleSheet(QString::fromLatin1(allSelected ? kSeqTabActive : kSeqTabIdle));
+
+    for (const InputSequence &seq : m_engine->sequences()) {
+        const QString sid = seq.id;
+        const bool isSel = (sid == activeId);
+        const QString label = seq.locked
+                                  ? QStringLiteral("🔒 %1 (%2)").arg(seq.name).arg(seq.channelIds.size())
+                                  : QStringLiteral("%1 (%2)").arg(seq.name).arg(seq.channelIds.size());
+        auto *btn = new QPushButton(label, ui->sequenceTabsHost);
+        btn->setMinimumHeight(22);
+        btn->setMaximumHeight(22);
+        btn->setCheckable(true);
+        btn->setChecked(isSel);
+        btn->setProperty("seqId", sid);
+        btn->setToolTip(seq.locked
+                            ? tr("%1 — Locked Sequence (Right-click to unlock)").arg(seq.name)
+                            : tr("%1 — Double-click: Rename | Right-click: Lock / Delete").arg(seq.name));
+        btn->setStyleSheet(QString::fromLatin1(
+            isSel ? (seq.locked ? kSeqTabLockedActive : kSeqTabActive) : kSeqTabIdle));
+        btn->setAcceptDrops(true);
+        btn->installEventFilter(this);
+        btn->setContextMenuPolicy(Qt::CustomContextMenu);
+
+        connect(btn, &QPushButton::clicked, this, [this, sid]() {
+            if (m_engine) {
+                m_engine->setActiveSequenceId(sid);
+                rebuildSequenceBar();
+            }
+        });
+        connect(btn, &QWidget::customContextMenuRequested, this, [this, btn, sid](const QPoint &pos) {
+            onSequenceTabContextMenu(sid, btn->mapToGlobal(pos));
+        });
+
+        ui->sequenceTabsLayout->addWidget(btn);
+        m_sequenceButtons.push_back(btn);
+    }
+
+    if (ui->btnActiveSeqLock) {
+        const bool hasActiveSeq = !allSelected && (m_engine->findSequence(activeId) != nullptr);
+        ui->btnActiveSeqLock->setVisible(hasActiveSeq);
+        if (hasActiveSeq) {
+            const bool locked = m_engine->isSequenceLocked(activeId);
+            ui->btnActiveSeqLock->blockSignals(true);
+            ui->btnActiveSeqLock->setChecked(locked);
+            ui->btnActiveSeqLock->blockSignals(false);
+            ui->btnActiveSeqLock->setText(locked ? QStringLiteral("🔒") : QStringLiteral("🔓"));
+            ui->btnActiveSeqLock->setStyleSheet(locked
+                ? QStringLiteral("QPushButton { background-color: #78350f; color: #fde68a; border: 1px solid #f59e0b; border-radius: 4px; font-size: 11px; padding: 0px; }")
+                : QStringLiteral("QPushButton { background-color: #1e2330; color: #cbd5e1; border: 1px solid #353d52; border-radius: 4px; font-size: 11px; padding: 0px; } QPushButton:hover { background-color: #293042; }"));
+        }
+    }
+}
+
+void MainWindow::promptRenameSequence(const QString &seqId) {
+    if (!m_engine || seqId.isEmpty())
+        return;
+    const InputSequence *seq = m_engine->findSequence(seqId);
+    if (!seq)
+        return;
+    if (seq->locked) {
+        QMessageBox::information(this, tr("Sequence Locked"),
+                                 tr("'%1' is locked. Unlock the sequence first to rename it.").arg(seq->name));
+        return;
+    }
+    bool ok = false;
+    const QString nextName = QInputDialog::getText(
+        this, tr("Rename Sequence"), tr("Sequence Name:"), QLineEdit::Normal, seq->name, &ok);
+    if (ok && !nextName.trimmed().isEmpty()) {
+        m_engine->renameSequence(seqId, nextName);
+        scheduleAutoSave();
+    }
+}
+
+void MainWindow::onSequenceTabContextMenu(const QString &seqId, const QPoint &globalPos) {
+    if (!m_engine || seqId.isEmpty())
+        return;
+    const InputSequence *seq = m_engine->findSequence(seqId);
+    if (!seq)
+        return;
+
+    const bool locked = seq->locked;
+    const QString seqName = seq->name;
+
+    QMenu menu(this);
+    QAction *actRename = menu.addAction(tr("Rename Sequence..."));
+    actRename->setEnabled(!locked);
+    connect(actRename, &QAction::triggered, this, [this, seqId]() {
+        promptRenameSequence(seqId);
+    });
+
+    QAction *actLock = menu.addAction(locked ? tr("🔓 Unlock Sequence") : tr("🔒 Lock Sequence"));
+    connect(actLock, &QAction::triggered, this, [this, seqId, locked]() {
+        if (m_engine) {
+            m_engine->setSequenceLocked(seqId, !locked);
+            scheduleAutoSave();
+        }
+    });
+
+    menu.addSeparator();
+    QAction *actDelete = menu.addAction(tr("Delete Sequence"));
+    actDelete->setEnabled(!locked);
+    connect(actDelete, &QAction::triggered, this, [this, seqId, seqName]() {
+        if (!m_engine)
+            return;
+        if (QMessageBox::question(
+                this, tr("Delete Sequence"),
+                tr("Delete sequence '%1'?\n(Inputs inside will not be deleted and remain in All Inputs.)").arg(seqName),
+                QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
+            m_engine->removeSequence(seqId);
+            scheduleAutoSave();
+        }
+    });
+
+    menu.exec(globalPos);
+}
+
+void MainWindow::rebuildMinimizedTray() {
+    if (!ui || !ui->minimizedTrayFrame || !ui->minimizedItemsLayout || !m_engine)
+        return;
+
+    for (QPushButton *btn : m_minimizedButtons) {
+        ui->minimizedItemsLayout->removeWidget(btn);
+        delete btn;
+    }
+    m_minimizedButtons.clear();
+
+    const QString pgmId = m_engine->programChannelId();
+    const QString pvwId = m_engine->previewChannelId();
+
+    const QString activeSeqId = m_engine->activeSequenceId();
+    const QStringList orderedIds = activeSeqId.isEmpty()
+                                       ? m_engine->uiChannelOrder()
+                                       : (m_engine->findSequence(activeSeqId)
+                                              ? m_engine->findSequence(activeSeqId)->channelIds
+                                              : QStringList{});
+
+    for (const QString &cid : orderedIds) {
+        ChannelStrip *ch = m_engine->findChannel(cid);
+        if (!ch || !ch->isCardMinimized())
+            continue;
+        const bool onPgm = (cid == pgmId);
+        const bool onPvw = (cid == pvwId);
+        const QString prefix = onPgm ? QStringLiteral("● ") : (onPvw ? QStringLiteral("● ") : QStringLiteral("▣ "));
+        auto *pill = new QPushButton(prefix + ch->name(), ui->minimizedItemsHost);
+        pill->setMinimumHeight(22);
+        pill->setMaximumHeight(22);
+        pill->setToolTip(tr("Click to restore | Right-click: PVW / CUT"));
+
+        if (onPgm) {
+            pill->setStyleSheet(QStringLiteral(
+                "QPushButton { background-color: #7f1d1d; color: #ffffff; border: 1px solid #ef4444; "
+                "border-radius: 4px; font-size: 10px; font-weight: bold; padding: 0px 8px; } "
+                "QPushButton:hover { background-color: #991b1b; }"));
+        } else if (onPvw) {
+            pill->setStyleSheet(QStringLiteral(
+                "QPushButton { background-color: #14532d; color: #ffffff; border: 1px solid #22c55e; "
+                "border-radius: 4px; font-size: 10px; font-weight: bold; padding: 0px 8px; } "
+                "QPushButton:hover { background-color: #166534; }"));
+        } else {
+            pill->setStyleSheet(QStringLiteral(
+                "QPushButton { background-color: #1d2230; color: #d4d7e1; border: 1px solid #343c52; "
+                "border-radius: 4px; font-size: 10px; font-weight: 600; padding: 0px 8px; } "
+                "QPushButton:hover { background-color: #2a3145; color: #ffffff; border-color: #60a5fa; }"));
+        }
+
+        connect(pill, &QPushButton::clicked, this, [this, cid]() {
+            if (!m_engine)
+                return;
+            if (ChannelStrip *s = m_engine->findChannel(cid)) {
+                s->setCardMinimized(false);
+                m_lastGridSignature.clear();
+                relayoutChannelGrid();
+                scheduleAutoSave();
+            }
+        });
+        pill->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(pill, &QWidget::customContextMenuRequested, this, [this, pill, cid](const QPoint &pos) {
+            if (!m_engine)
+                return;
+            QMenu menu(this);
+            QAction *actRestore = menu.addAction(tr("Restore Card"));
+            connect(actRestore, &QAction::triggered, this, [this, cid]() {
+                if (ChannelStrip *s = m_engine->findChannel(cid)) {
+                    s->setCardMinimized(false);
+                    m_lastGridSignature.clear();
+                    relayoutChannelGrid();
+                    scheduleAutoSave();
+                }
+            });
+            menu.addSeparator();
+            QAction *actPvw = menu.addAction(tr("Send to Preview (PVW)"));
+            connect(actPvw, &QAction::triggered, this, [this, cid]() {
+                if (m_engine)
+                    m_engine->setPreviewChannel(cid);
+            });
+            QAction *actCut = menu.addAction(tr("Cut to Program (PGM)"));
+            connect(actCut, &QAction::triggered, this, [this, cid]() {
+                if (m_engine)
+                    m_engine->setProgramChannel(cid);
+            });
+            menu.exec(pill->mapToGlobal(pos));
+        });
+
+        ui->minimizedItemsLayout->addWidget(pill);
+        m_minimizedButtons.push_back(pill);
+    }
+
+    const bool hasMinimized = !m_minimizedButtons.empty();
+    const bool wasVisible = !ui->minimizedTrayFrame->isHidden();
+    ui->minimizedTrayFrame->setVisible(hasMinimized);
+    if (wasVisible != hasMinimized && m_initialLayoutApplied) {
+        updateMonitorAspectRatio(true);
+    }
+}
+
 void MainWindow::relayoutChannelGrid() {
+    rebuildMinimizedTray();
+
     if (m_channelCards.empty()) {
         ui->lblChannelCount->setText(tr("0 Inputs"));
         return;
     }
 
-    const int availW = std::max(280, ui->channelsScrollArea->viewport()->width() - 12);
-    const int cols = std::max(1, availW / 282);
-    if (cols == m_lastGridCols) {
-        ui->lblChannelCount->setText(tr("%1 Inputs").arg(m_channelCards.size()));
+    constexpr int kHorizSpacing = 6;
+    const int availW = std::max(244, ui->channelsScrollArea->viewport()->width() - 8);
+
+    std::vector<ChannelCardWidget *> visibleCards;
+    visibleCards.reserve(m_channelCards.size());
+    int inSeqTotal = 0;
+
+    const QString activeSeqId = m_engine ? m_engine->activeSequenceId() : QString();
+    const QStringList orderedIds = (!m_engine)
+                                       ? QStringList{}
+                                       : (activeSeqId.isEmpty()
+                                              ? m_engine->uiChannelOrder()
+                                              : (m_engine->findSequence(activeSeqId)
+                                                     ? m_engine->findSequence(activeSeqId)->channelIds
+                                                     : QStringList{}));
+
+    for (const QString &cid : orderedIds) {
+        auto cardIt = std::find_if(m_channelCards.begin(), m_channelCards.end(),
+                                   [&](ChannelCardWidget *c) { return c && c->channelId() == cid; });
+        if (cardIt == m_channelCards.end())
+            continue;
+        ChannelCardWidget *card = *cardIt;
+        ++inSeqTotal;
+        card->setDisplayOrdinal(inSeqTotal);
+        ChannelStrip *strip = m_engine->findChannel(cid);
+        if (strip && strip->isCardMinimized())
+            continue;
+        visibleCards.push_back(card);
+    }
+
+    const bool allView = (!m_engine || m_engine->activeSequenceId().isEmpty());
+    ui->lblChannelCount->setText(
+        allView ? tr("%1 Inputs").arg(m_channelCards.size())
+                : tr("%1 / %2 Inputs").arg(inSeqTotal).arg(m_channelCards.size()));
+
+    // Compute exact row wrapping plan (expanded 240px cards + collapsed 28px vertical spines)
+    std::vector<std::vector<ChannelCardWidget *>> plannedRows;
+    QString sig;
+    int curRowW = 0;
+    for (ChannelCardWidget *card : visibleCards) {
+        ChannelStrip *strip = m_engine ? m_engine->findChannel(card->channelId()) : nullptr;
+        const bool collapsed = strip && strip->isCardCollapsed();
+        const int itemW = collapsed ? 28 : 240;
+
+        if (plannedRows.empty() || (curRowW > 0 && curRowW + kHorizSpacing + itemW > availW)) {
+            plannedRows.emplace_back();
+            curRowW = 0;
+            sig += QLatin1Char('|');
+        }
+        plannedRows.back().push_back(card);
+        curRowW += (curRowW > 0 ? kHorizSpacing : 0) + itemW;
+        sig += card->channelId();
+        sig += collapsed ? QLatin1Char('c') : QLatin1Char('e');
+        sig += QLatin1Char(',');
+    }
+
+    if (sig == m_lastGridSignature) {
         return;
     }
-    m_lastGridCols = cols;
+    m_lastGridSignature = sig;
 
     for (ChannelCardWidget *c : m_channelCards) {
-        ui->channelsGridLayout->removeWidget(c);
+        if (c && c->parentWidget() != ui->channelsScrollContents) {
+            c->setParent(ui->channelsScrollContents);
+        }
+        if (std::find(visibleCards.begin(), visibleCards.end(), c) == visibleCards.end()) {
+            c->setVisible(false);
+        }
     }
-    for (size_t i = 0; i < m_channelCards.size(); ++i) {
-        const int r = static_cast<int>(i) / cols;
-        const int col = static_cast<int>(i) % cols;
-        ui->channelsGridLayout->addWidget(m_channelCards[i], r, col);
+
+    if (m_channelsTrailingSpacer) {
+        ui->channelsRowsLayout->removeItem(m_channelsTrailingSpacer);
+        delete m_channelsTrailingSpacer;
+        m_channelsTrailingSpacer = nullptr;
     }
-    ui->lblChannelCount->setText(tr("%1 Inputs").arg(m_channelCards.size()));
+    for (QWidget *rowW : m_gridRowWidgets) {
+        ui->channelsRowsLayout->removeWidget(rowW);
+        delete rowW;
+    }
+    m_gridRowWidgets.clear();
+
+    for (const auto &rowCards : plannedRows) {
+        auto *rowWidget = new QWidget(ui->channelsScrollContents);
+        rowWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        rowWidget->setFixedHeight(234);
+        auto *hbox = new QHBoxLayout(rowWidget);
+        hbox->setContentsMargins(0, 0, 0, 0);
+        hbox->setSpacing(kHorizSpacing);
+        hbox->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+
+        for (ChannelCardWidget *card : rowCards) {
+            card->refreshState();
+            hbox->addWidget(card, 0, Qt::AlignLeft | Qt::AlignTop);
+            card->setVisible(true);
+        }
+        hbox->addStretch(1);
+
+        ui->channelsRowsLayout->addWidget(rowWidget, 0, Qt::AlignTop);
+        m_gridRowWidgets.push_back(rowWidget);
+    }
+
+    m_channelsTrailingSpacer = new QSpacerItem(10, 10, QSizePolicy::Minimum, QSizePolicy::Expanding);
+    ui->channelsRowsLayout->addItem(m_channelsTrailingSpacer);
 }
 
 void MainWindow::syncPreviewMonitorSource() {
@@ -856,6 +1370,7 @@ void MainWindow::refreshTallyAndLabels() {
     for (ChannelCardWidget *card : m_channelCards) {
         card->refreshState();
     }
+    rebuildMinimizedTray();
     for (AudioStripWidget *strip : m_audioStrips) {
         strip->syncFromStrip();
     }
@@ -1066,6 +1581,11 @@ void MainWindow::onOpenSubChannelMixer(const QString &channelId) {
 
 void MainWindow::onRemoveChannel(const QString &channelId) {
     if (m_engine) {
+        if (m_engine->isChannelLockedByAnySequence(channelId) ||
+            (!m_engine->activeSequenceId().isEmpty() &&
+             m_engine->isSequenceLocked(m_engine->activeSequenceId()))) {
+            return;
+        }
         if (m_audioSettingsDialog && m_audioSettingsDialog->channelId() == channelId) {
             m_audioSettingsDialog->close();
             m_audioSettingsDialog.reset();

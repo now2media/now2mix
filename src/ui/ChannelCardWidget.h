@@ -2,6 +2,7 @@
 #define CHANNELCARDWIDGET_H
 
 #include <QFrame>
+#include <QPoint>
 #include <array>
 #include <memory>
 
@@ -25,6 +26,7 @@ public:
     ~ChannelCardWidget() override;
 
     QString channelId() const { return m_channelId; }
+    void setDisplayOrdinal(int ordinal1Based);
     void refreshState();
     void refreshOverlayButtons();
     void refreshTransportButtons();
@@ -41,9 +43,21 @@ signals:
     void audioSettingsRequested(const QString &channelId);
     void removeRequested(const QString &channelId);
     void autoTransitionRequested(const QString &channelId);
+    void cardLayoutStateChanged();
+    void reorderRequested(const QString &draggedChannelId,
+                          const QString &targetChannelId,
+                          bool insertAfter);
 
 protected:
+    void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private slots:
@@ -54,6 +68,12 @@ private:
     void initPreview();
     void selectIntoPreview();
     void installPreviewClickFilters(QWidget *root);
+    void toggleCollapsed();
+    void openCardContextMenu(const QPoint &globalPos);
+    void startCardDrag();
+    bool canAcceptCardReorder(const class QMimeData *mime) const;
+    void updateDropIndicatorFromLocalX(int localX);
+    void clearDropIndicator();
 
     Ui::ChannelCardWidget *ui;
     BroadcastEngine *m_engine = nullptr;
@@ -65,6 +85,10 @@ private:
     bool m_previewReady = false;
     bool m_detached = false;
     bool m_lastMediaPlaying = false;
+    int m_displayOrdinal = 0;
+    bool m_dragArmed = false;
+    QPoint m_dragStartGlobalPos;
+    int m_dropIndicatorSide = 0;
 };
 
 #endif // CHANNELCARDWIDGET_H
