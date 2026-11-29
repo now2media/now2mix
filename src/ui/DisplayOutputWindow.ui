@@ -18,7 +18,7 @@
     <normaloff>:/icon-mix.png</normaloff>:/icon-mix.png</iconset>
   </property>
   <property name="styleSheet">
-   <string notr="true">background-color: #000000;</string>
+   <string notr="true">QWidget#DisplayOutputWindow { background-color: #000000; }</string>
   </property>
   <layout class="QVBoxLayout" name="rootLayout">
    <property name="spacing">
@@ -61,7 +61,7 @@
        <item>
         <widget class="QWidget" name="videoCanvas" native="true">
          <property name="styleSheet">
-          <string notr="true">background-color: #000000;</string>
+          <string notr="true">QWidget#videoCanvas { background-color: #000000; }</string>
          </property>
         </widget>
        </item>
@@ -87,7 +87,7 @@
        <item>
         <widget class="QWidget" name="scopeCanvas" native="true">
          <property name="styleSheet">
-          <string notr="true">background-color: #000000;</string>
+          <string notr="true">QWidget#scopeCanvas { background-color: #000000; }</string>
          </property>
         </widget>
        </item>

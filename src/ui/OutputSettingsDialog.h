@@ -2,7 +2,11 @@
 #define OUTPUTSETTINGSDIALOG_H
 
 #include <QDialog>
+#include <QStringList>
 #include <array>
+#include <atomic>
+#include <memory>
+#include <vector>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -131,6 +135,19 @@ private:
     int m_selectedExtIndex = -1;
     bool m_loadingUi = false;
     bool m_loadingExtUi = false;
+
+    struct ProbedExtHwChannel {
+        QString name;
+        QStringList formats;
+    };
+    struct ProbedExtHwDevice {
+        int index = -1;
+        QString name;
+        std::vector<ProbedExtHwChannel> channels;
+    };
+    std::vector<ProbedExtHwDevice> m_extHwDevices;
+    std::shared_ptr<std::atomic<uint64_t>> m_extHwScanToken =
+        std::make_shared<std::atomic<uint64_t>>(0);
 };
 
 #endif // OUTPUTSETTINGSDIALOG_H

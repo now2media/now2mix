@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(now2mix VERSION 0.1.0 LANGUAGES CXX)
+project(now2mix VERSION 0.1.1 LANGUAGES CXX)
 
 add_compile_definitions(APP_VERSION="${PROJECT_VERSION}")
 set(CMAKE_AUTOUIC ON)
@@ -72,6 +72,8 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS
 # Sources
 set(PROJECT_SOURCES
     src/main.cpp
+    src/core/CgPackage.h
+    src/core/CgPackage.cpp
     src/core/GfxSequenceLoader.h
     src/core/GfxSequenceLoader.cpp
     src/core/ChannelStrip.h
@@ -84,6 +86,9 @@ set(PROJECT_SOURCES
     src/ui/AddInputDialog.h
     src/ui/AddInputDialog.cpp
     src/ui/AddInputDialog.ui
+    src/ui/CgEditorDialog.h
+    src/ui/CgEditorDialog.cpp
+    src/ui/CgEditorDialog.ui
     src/ui/AudioSettingsDialog.h
     src/ui/AudioSettingsDialog.cpp
     src/ui/AudioSettingsDialog.ui

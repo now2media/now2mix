@@ -21,6 +21,7 @@ public:
     ~AudioStripWidget() override;
 
     QString channelId() const { return m_channelId; }
+    ChannelStrip *strip() const { return m_strip; }
     void syncFromStrip();
     void updateLevels();
 

@@ -477,6 +477,114 @@ QPushButton:hover { background-color: #2d3448; color: #ffffff; border-color: #f5
     </widget>
    </item>
    <item>
+    <widget class="QWidget" name="cgBarWidget" native="true">
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>22</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>22</height>
+      </size>
+     </property>
+     <layout class="QHBoxLayout" name="cgBarLayout">
+      <property name="spacing">
+       <number>3</number>
+      </property>
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QPushButton" name="btnCgIn">
+        <property name="minimumSize"><size><width>30</width><height>22</height></size></property>
+        <property name="maximumSize"><size><width>30</width><height>22</height></size></property>
+        <property name="toolTip"><string>Play CG In Animation</string></property>
+        <property name="styleSheet"><string notr="true">QPushButton { background-color: #15803d; color: #ffffff; font-weight: bold; font-size: 10px; }</string></property>
+        <property name="text"><string>IN</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnCgOut">
+        <property name="minimumSize"><size><width>34</width><height>22</height></size></property>
+        <property name="maximumSize"><size><width>34</width><height>22</height></size></property>
+        <property name="toolTip"><string>Play CG Out Animation</string></property>
+        <property name="styleSheet"><string notr="true">QPushButton { background-color: #b91c1c; color: #ffffff; font-weight: bold; font-size: 10px; }</string></property>
+        <property name="text"><string>OUT</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnCgEdit">
+        <property name="minimumSize"><size><width>48</width><height>22</height></size></property>
+        <property name="maximumSize"><size><width>52</width><height>22</height></size></property>
+        <property name="toolTip"><string>Open CG Designer</string></property>
+        <property name="styleSheet"><string notr="true">QPushButton { background-color: #1d4ed8; color: #ffffff; font-weight: bold; font-size: 10px; padding: 0px 4px; }</string></property>
+        <property name="icon"><iconset resource="../../resources.qrc"><normaloff>:/icons/edit.svg</normaloff>:/icons/edit.svg</iconset></property>
+        <property name="iconSize"><size><width>11</width><height>11</height></size></property>
+        <property name="text"><string>Edit</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnCgLoad">
+        <property name="minimumSize"><size><width>24</width><height>22</height></size></property>
+        <property name="maximumSize"><size><width>24</width><height>22</height></size></property>
+        <property name="toolTip"><string>Load .n2mcg Package</string></property>
+        <property name="icon"><iconset resource="../../resources.qrc"><normaloff>:/icons/open.svg</normaloff>:/icons/open.svg</iconset></property>
+        <property name="iconSize"><size><width>12</width><height>12</height></size></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnCgTimerToggle">
+        <property name="minimumSize"><size><width>22</width><height>22</height></size></property>
+        <property name="maximumSize"><size><width>22</width><height>22</height></size></property>
+        <property name="toolTip"><string>Start / Pause CG Timer</string></property>
+        <property name="styleSheet"><string notr="true">QPushButton { font-size: 10px; font-weight: bold; padding: 0px; }</string></property>
+        <property name="text"><string>▶</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnCgTimerReset">
+        <property name="minimumSize"><size><width>22</width><height>22</height></size></property>
+        <property name="maximumSize"><size><width>22</width><height>22</height></size></property>
+        <property name="toolTip"><string>Reset CG Timer</string></property>
+        <property name="styleSheet"><string notr="true">QPushButton { font-size: 10px; font-weight: bold; padding: 0px; }</string></property>
+        <property name="text"><string>↺</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="lblCgStatus">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+          <horstretch>1</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #cbd5e1; font-size: 10px; font-weight: bold;</string>
+        </property>
+        <property name="text">
+         <string>CG</string>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QWidget" name="sceneBarWidget" native="true">
      <property name="minimumSize">
       <size>

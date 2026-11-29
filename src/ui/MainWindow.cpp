@@ -5,6 +5,7 @@
 #include "BroadcastEngine.h"
 #include "ChannelCardWidget.h"
 #include "ChannelSettingsDialog.h"
+#include "CgEditorDialog.h"
 #include "LPreview.h"
 #include "LRecorder.h"
 #include "LStream.h"
@@ -18,6 +19,7 @@
 #include <QAbstractItemView>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
@@ -38,6 +40,7 @@
 #include <QPointer>
 #include <QProgressBar>
 #include <QResizeEvent>
+#include <QSaveFile>
 #include <QScreen>
 #include <QScrollBar>
 #include <QSettings>
@@ -53,6 +56,8 @@
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
+#include <mutex>
+#include <thread>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent),
@@ -236,6 +241,7 @@ void MainWindow::bindSignals() {
     connect(ui->actionAddInputImage, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::Image); });
     connect(ui->actionAddInputAudio, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::AudioInput); });
     connect(ui->actionAddInputGfx, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::Gfx); });
+    connect(ui->actionAddInputCg, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::Cg); });
     connect(ui->actionAddInputScene, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::MixerScene); });
     connect(ui->actionAddInputMatte, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::MatteBars); });
     connect(ui->comboQuickAddInput, QOverload<int>::of(&QComboBox::activated), this, [this](int idx) {
@@ -538,7 +544,7 @@ void MainWindow::updateWindowTitle() {
 #ifdef APP_VERSION
     const QString ver = QString::fromLatin1(APP_VERSION);
 #else
-    const QString ver = QStringLiteral("0.1.0");
+    const QString ver = QStringLiteral("0.1.1");
 #endif
     const QString proj = m_engine && !m_engine->currentProjectPath().isEmpty()
                              ? QFileInfo(m_engine->currentProjectPath()).fileName()
@@ -875,14 +881,13 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 void MainWindow::rebuildChannelViews() {
+    // Reparent all existing cards back to channelsScrollContents before deleting row containers
+    // so live cards can be reused in-place without recreating OpenGL/SDL/preview threads.
     for (ChannelCardWidget *card : m_channelCards) {
         if (card) {
-            card->detachPreview();
             card->setParent(ui->channelsScrollContents);
         }
-        delete card;
     }
-    m_channelCards.clear();
 
     if (m_channelsTrailingSpacer) {
         ui->channelsRowsLayout->removeItem(m_channelsTrailingSpacer);
@@ -895,51 +900,103 @@ void MainWindow::rebuildChannelViews() {
     }
     m_gridRowWidgets.clear();
 
-    for (AudioStripWidget *strip : m_audioStrips) {
-        ui->audioStripsHorizontalLayout->removeWidget(strip);
-        delete strip;
-    }
-    m_audioStrips.clear();
-
     if (m_audioTrailingSpacer) {
         ui->audioStripsHorizontalLayout->removeItem(m_audioTrailingSpacer);
         delete m_audioTrailingSpacer;
         m_audioTrailingSpacer = nullptr;
     }
+    for (AudioStripWidget *strip : m_audioStrips) {
+        if (strip) {
+            ui->audioStripsHorizontalLayout->removeWidget(strip);
+        }
+    }
 
-    if (!m_engine)
+    if (!m_engine) {
+        for (ChannelCardWidget *card : m_channelCards) {
+            if (card)
+                card->detachPreview();
+            delete card;
+        }
+        m_channelCards.clear();
+        for (AudioStripWidget *strip : m_audioStrips) {
+            delete strip;
+        }
+        m_audioStrips.clear();
         return;
+    }
+
+    std::vector<ChannelCardWidget *> oldCards = std::move(m_channelCards);
+    m_channelCards.clear();
+    std::vector<AudioStripWidget *> oldAudioStrips = std::move(m_audioStrips);
+    m_audioStrips.clear();
 
     for (const auto &chPtr : m_engine->channels()) {
         ChannelStrip *ch = chPtr.get();
-        auto *card = new ChannelCardWidget(m_engine.get(), ch, ui->channelsScrollContents);
-        connect(card, &ChannelCardWidget::settingsRequested, this, &MainWindow::onOpenChannelSettings);
-        connect(card, &ChannelCardWidget::playlistEditRequested, this, &MainWindow::onOpenPlaylistEditor);
-        connect(card, &ChannelCardWidget::gfxEditRequested, this, &MainWindow::onOpenGfxEditor);
-        connect(card, &ChannelCardWidget::sceneLayersRequested, this, &MainWindow::onOpenSceneLayers);
-        connect(card, &ChannelCardWidget::audioSettingsRequested, this, &MainWindow::onOpenAudioSettings);
-        connect(card, &ChannelCardWidget::removeRequested, this, &MainWindow::onRemoveChannel);
-        connect(card, &ChannelCardWidget::autoTransitionRequested, this, &MainWindow::onCardAutoTransition);
-        connect(card, &ChannelCardWidget::cardLayoutStateChanged, this, [this]() {
-            m_lastGridSignature.clear();
-            relayoutChannelGrid();
-            scheduleAutoSave();
-        });
-        connect(card, &ChannelCardWidget::reorderRequested, this,
-                [this](const QString &draggedId, const QString &targetId, bool insertAfter) {
-                    if (m_engine && m_engine->reorderChannelInActiveView(draggedId, targetId, insertAfter)) {
-                        scheduleAutoSave();
-                    }
-                });
+
+        ChannelCardWidget *card = nullptr;
+        for (auto &cand : oldCards) {
+            if (cand && !cand->isDetached() && cand->strip() == ch) {
+                card = cand;
+                cand = nullptr;
+                break;
+            }
+        }
+        if (card) {
+            card->rebindPreviewSource();
+            card->refreshState();
+        } else {
+            card = new ChannelCardWidget(m_engine.get(), ch, ui->channelsScrollContents);
+            connect(card, &ChannelCardWidget::settingsRequested, this, &MainWindow::onOpenChannelSettings);
+            connect(card, &ChannelCardWidget::playlistEditRequested, this, &MainWindow::onOpenPlaylistEditor);
+            connect(card, &ChannelCardWidget::gfxEditRequested, this, &MainWindow::onOpenGfxEditor);
+            connect(card, &ChannelCardWidget::cgEditRequested, this, &MainWindow::onOpenCgEditor);
+            connect(card, &ChannelCardWidget::sceneLayersRequested, this, &MainWindow::onOpenSceneLayers);
+            connect(card, &ChannelCardWidget::audioSettingsRequested, this, &MainWindow::onOpenAudioSettings);
+            connect(card, &ChannelCardWidget::removeRequested, this, &MainWindow::onRemoveChannel);
+            connect(card, &ChannelCardWidget::autoTransitionRequested, this, &MainWindow::onCardAutoTransition);
+            connect(card, &ChannelCardWidget::cardLayoutStateChanged, this, [this]() {
+                m_lastGridSignature.clear();
+                relayoutChannelGrid();
+                scheduleAutoSave();
+            });
+            connect(card, &ChannelCardWidget::reorderRequested, this,
+                    [this](const QString &draggedId, const QString &targetId, bool insertAfter) {
+                        if (m_engine && m_engine->reorderChannelInActiveView(draggedId, targetId, insertAfter)) {
+                            scheduleAutoSave();
+                        }
+                    });
+        }
         m_channelCards.push_back(card);
 
         if (ch->hasAudio()) {
-            auto *aStrip = new AudioStripWidget(m_engine.get(), ch, ui->audioStripsContents);
-            connect(aStrip, &AudioStripWidget::audioSettingsRequested, this, &MainWindow::onOpenAudioSettings);
-            connect(aStrip, &AudioStripWidget::subMixerRequested, this, &MainWindow::onOpenSubChannelMixer);
+            AudioStripWidget *aStrip = nullptr;
+            for (auto &cand : oldAudioStrips) {
+                if (cand && cand->strip() == ch) {
+                    aStrip = cand;
+                    cand = nullptr;
+                    break;
+                }
+            }
+            if (aStrip) {
+                aStrip->syncFromStrip();
+            } else {
+                aStrip = new AudioStripWidget(m_engine.get(), ch, ui->audioStripsContents);
+                connect(aStrip, &AudioStripWidget::audioSettingsRequested, this, &MainWindow::onOpenAudioSettings);
+                connect(aStrip, &AudioStripWidget::subMixerRequested, this, &MainWindow::onOpenSubChannelMixer);
+            }
             ui->audioStripsHorizontalLayout->addWidget(aStrip);
             m_audioStrips.push_back(aStrip);
         }
+    }
+
+    for (ChannelCardWidget *staleCard : oldCards) {
+        if (staleCard) {
+            staleCard->detachPreview();
+            delete staleCard;
+        }
+    }
+    for (AudioStripWidget *staleStrip : oldAudioStrips) {
+        delete staleStrip;
     }
 
     m_audioTrailingSpacer = new QSpacerItem(20, 20, QSizePolicy::Expanding, QSizePolicy::Minimum);
@@ -1325,11 +1382,14 @@ void MainWindow::syncPreviewMonitorSource() {
     LObject *nextObj = (pvw && pvw->hasVideo()) ? pvw->outputObject() : nullptr;
     if (nextObj != m_boundPstObject) {
         m_boundPstObject = nextObj;
-        m_pstPreview->previewObject(nullptr);
-        m_pstPreview->clear();
-        m_pstPreview->previewObject(nextObj);
-        if (pvw && pvw->isMediaPaused()) {
-            pvw->refreshPausedPreviewFrame();
+        if (nextObj) {
+            m_pstPreview->previewObject(nextObj);
+            if (pvw && pvw->isMediaPaused()) {
+                pvw->refreshPausedPreviewFrame();
+            }
+        } else {
+            m_pstPreview->previewObject(nullptr);
+            m_pstPreview->clear();
         }
     }
     if (pvw && nextObj && (!pvw->isMediaControllable() || pvw->isMediaPlaying())) {
@@ -1393,7 +1453,10 @@ void MainWindow::openAddInputForCategory(InputType type) {
         }
     }
     if (accepted) {
-        m_engine->addChannel(chosenSpec);
+        ChannelStrip *added = m_engine->addChannel(chosenSpec);
+        if (added && chosenSpec.type == InputType::Cg && chosenSpec.filePath.isEmpty() && chosenSpec.cgPresetIndex == 0) {
+            onOpenCgEditor(added->id());
+        }
     }
 }
 
@@ -1410,7 +1473,10 @@ void MainWindow::onAddInputClicked() {
         }
     }
     if (accepted) {
-        m_engine->addChannel(chosenSpec);
+        ChannelStrip *added = m_engine->addChannel(chosenSpec);
+        if (added && chosenSpec.type == InputType::Cg && chosenSpec.filePath.isEmpty() && chosenSpec.cgPresetIndex == 0) {
+            onOpenCgEditor(added->id());
+        }
     }
 }
 
@@ -1469,6 +1535,10 @@ void MainWindow::onOpenGfxEditor(const QString &channelId) {
     ChannelStrip *strip = m_engine->findChannel(channelId);
     if (!strip)
         return;
+    if (strip->isCg()) {
+        onOpenCgEditor(channelId);
+        return;
+    }
 
     ChannelSettingsDialog dlg(m_engine.get(), strip, this);
     dlg.openSection(ChannelSettingsDialog::SectionGfxEditor);
@@ -1483,6 +1553,35 @@ void MainWindow::onOpenGfxEditor(const QString &channelId) {
         scheduleAutoSave();
     });
     dlg.exec();
+    scheduleAutoSave();
+}
+
+void MainWindow::onOpenCgEditor(const QString &channelId) {
+    if (!m_engine)
+        return;
+    ChannelStrip *strip = m_engine->findChannel(channelId);
+    if (!strip || !strip->isCg())
+        return;
+
+    CgEditorDialog dlg(m_engine.get(), strip, this);
+    connect(&dlg, &CgEditorDialog::cgModified, this, [this, channelId]() {
+        for (ChannelCardWidget *card : m_channelCards) {
+            if (card->channelId() == channelId) {
+                card->rebindPreviewSource();
+            }
+            card->refreshState();
+            card->refreshTelemetry();
+        }
+        refreshTallyAndLabels();
+        scheduleAutoSave();
+    });
+    dlg.exec();
+    for (ChannelCardWidget *card : m_channelCards) {
+        if (card->channelId() == channelId) {
+            card->refreshState();
+            card->refreshTelemetry();
+        }
+    }
     scheduleAutoSave();
 }
 
@@ -1704,7 +1803,9 @@ void MainWindow::onOpenProject() {
         this,
         tr("Open Now2Mix Project"),
         QString(),
-        tr("Now2Mix Project (*.n2mix);;All Files (*.*)"));
+        tr("Now2Mix Project (*.n2mix);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (filePath.isEmpty())
         return;
     if (!openFile(filePath)) {
@@ -1733,7 +1834,9 @@ void MainWindow::onSaveProjectAs() {
         this,
         tr("Save Now2Mix Project"),
         QStringLiteral("production.n2mix"),
-        tr("Now2Mix Project (*.n2mix);;All Files (*.*)"));
+        tr("Now2Mix Project (*.n2mix);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (filePath.isEmpty())
         return;
     if (!filePath.endsWith(".n2mix", Qt::CaseInsensitive)) {
@@ -1804,7 +1907,7 @@ void MainWindow::onTransitionTypeChanged(int index) {
                     this,
                     tr("Select Stinger Sequence Folder"),
                     QDir::homePath(),
-                    QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
+                    QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks | QFileDialog::DontUseNativeDialog);
                 if (!dir.isEmpty()) {
                     m_engine->setStingerConfig(dir, m_engine->stingerDurationMs());
                 }
@@ -3084,11 +3187,35 @@ void MainWindow::flushAutoSave(bool onlyIfDirty) {
     if (onlyIfDirty && bytes == m_lastAutoSavedJson)
         return;
 
-    m_engine->writeProjectJsonToFile(autoSaveSessionPath(), bytes);
-    if (!m_engine->currentProjectPath().isEmpty()) {
-        m_engine->writeProjectJsonToFile(m_engine->currentProjectPath(), bytes);
-    }
     m_lastAutoSavedJson = bytes;
+    const QString sessionPath = autoSaveSessionPath();
+    const QString projectPath = m_engine->currentProjectPath();
+
+    static std::mutex s_autoSaveWriteMtx;
+    auto writeAll = [sessionPath, projectPath, bytes]() {
+        std::lock_guard<std::mutex> lk(s_autoSaveWriteMtx);
+        auto writeSafe = [](const QString &path, const QByteArray &data) {
+            if (path.isEmpty())
+                return;
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            QSaveFile sf(path);
+            if (sf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                if (sf.write(data) == data.size()) {
+                    sf.commit();
+                }
+            }
+        };
+        writeSafe(sessionPath, bytes);
+        if (!projectPath.isEmpty()) {
+            writeSafe(projectPath, bytes);
+        }
+    };
+
+    if (!onlyIfDirty) {
+        writeAll();
+    } else {
+        std::thread(std::move(writeAll)).detach();
+    }
 }
 
 void MainWindow::restoreAutoSavedSession() {
@@ -3270,7 +3397,7 @@ void MainWindow::onShowAboutDialog() {
 #ifdef APP_VERSION
     const QString version = QString::fromLatin1(APP_VERSION);
 #else
-    const QString version = QStringLiteral("0.1.0");
+    const QString version = QStringLiteral("0.1.1");
 #endif
     QMessageBox::about(
         this,

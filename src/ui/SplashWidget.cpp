@@ -15,7 +15,7 @@ SplashWidget::SplashWidget(QWidget *parent)
 #ifdef APP_VERSION
     ui->versionLabel->setText(QString("v%1").arg(APP_VERSION));
 #else
-    ui->versionLabel->setText("v0.1.0");
+    ui->versionLabel->setText("v0.1.1");
 #endif
 }
 

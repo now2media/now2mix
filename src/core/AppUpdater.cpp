@@ -98,7 +98,7 @@ QString AppUpdater::currentAppVersion() {
 #ifdef APP_VERSION
   return QStringLiteral(APP_VERSION);
 #else
-  return QStringLiteral("0.1.0");
+  return QStringLiteral("0.1.1");
 #endif
 }
 

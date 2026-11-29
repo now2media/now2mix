@@ -131,7 +131,7 @@ QProgressBar::chunk {
          <string notr="true">color: #38BDF8; font-size: 12px; font-weight: bold;</string>
         </property>
         <property name="text">
-         <string>v0.1.0 → v0.1.1 (Series v0.x)</string>
+         <string>v0.1.1 → v0.1.2 (Series v0.x)</string>
         </property>
        </widget>
       </item>

@@ -1,0 +1,900 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>CgEditorDialog</class>
+ <widget class="QDialog" name="CgEditorDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1240</width>
+    <height>780</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>CG Designer</string>
+  </property>
+  <property name="windowIcon">
+   <iconset resource="../../resources.qrc">
+    <normaloff>:/icon-mix.png</normaloff>:/icon-mix.png</iconset>
+  </property>
+  <layout class="QVBoxLayout" name="rootVerticalLayout" stretch="0,1">
+   <property name="spacing">
+    <number>6</number>
+   </property>
+   <property name="leftMargin">
+    <number>8</number>
+   </property>
+   <property name="topMargin">
+    <number>8</number>
+   </property>
+   <property name="rightMargin">
+    <number>8</number>
+   </property>
+   <property name="bottomMargin">
+    <number>8</number>
+   </property>
+   <item>
+    <widget class="QFrame" name="topToolbarFrame">
+     <property name="styleSheet">
+      <string notr="true">QFrame#topToolbarFrame { background-color: #111622; border: 1px solid #273249; border-radius: 6px; }</string>
+     </property>
+     <layout class="QVBoxLayout" name="topToolbarVerticalLayout">
+      <property name="spacing">
+       <number>5</number>
+      </property>
+      <property name="leftMargin">
+       <number>8</number>
+      </property>
+      <property name="topMargin">
+       <number>6</number>
+      </property>
+      <property name="rightMargin">
+       <number>8</number>
+      </property>
+      <property name="bottomMargin">
+       <number>6</number>
+      </property>
+      <item>
+       <layout class="QHBoxLayout" name="topHeaderRowLayout">
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="lblCgTitlePrompt">
+          <property name="styleSheet">
+           <string notr="true">color: #93c5fd; font-weight: bold;</string>
+          </property>
+          <property name="text">
+           <string>CG Name:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="editCgPackageName">
+          <property name="minimumSize">
+           <size>
+            <width>155</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>220</width>
+            <height>28</height>
+           </size>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="Line" name="headerSep1">
+          <property name="orientation">
+           <enum>Qt::Orientation::Vertical</enum>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="comboStarterPreset">
+          <property name="minimumSize">
+           <size>
+            <width>175</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="toolTip">
+           <string>Starter CG Layout Template</string>
+          </property>
+          <item><property name="text"><string>Preset: Empty Canvas</string></property></item>
+          <item><property name="text"><string>Preset: 2-Line Lower Third</string></property></item>
+          <item><property name="text"><string>Preset: Breaking Crawl + Clock</string></property></item>
+          <item><property name="text"><string>Preset: Scorebug + Match Timer</string></property></item>
+          <item><property name="text"><string>Preset: Corner Live Clock</string></property></item>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnApplyStarterPreset">
+          <property name="text">
+           <string>Load Preset</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="Line" name="headerSep2">
+          <property name="orientation">
+           <enum>Qt::Orientation::Vertical</enum>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnLoadPackage">
+          <property name="icon">
+           <iconset resource="../../resources.qrc">
+            <normaloff>:/icons/open.svg</normaloff>:/icons/open.svg</iconset>
+          </property>
+          <property name="text">
+           <string>Open .n2mcg</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnSavePackage">
+          <property name="styleSheet">
+           <string notr="true">QPushButton { background-color: #1d4ed8; color: #ffffff; font-weight: bold; padding: 4px 10px; }</string>
+          </property>
+          <property name="text">
+           <string>Save .n2mcg</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="lblPackageStatus">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+            <horstretch>1</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <property name="styleSheet">
+           <string notr="true">color: #94a3b8; font-size: 11px; padding-left: 6px;</string>
+          </property>
+          <property name="text">
+           <string>Self-contained .n2mcg bundle ready</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QCheckBox" name="chkLiveSync">
+          <property name="toolTip">
+           <string>Immediately push design edits to the live CG channel</string>
+          </property>
+          <property name="text">
+           <string>Live Sync</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnApplyLive">
+          <property name="styleSheet">
+           <string notr="true">QPushButton { background-color: #15803d; color: #ffffff; font-weight: bold; padding: 4px 12px; }</string>
+          </property>
+          <property name="text">
+           <string>Apply</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnCloseEditor">
+          <property name="styleSheet">
+           <string notr="true">QPushButton { background-color: #1e293b; border: 1px solid #475569; color: #f1f5f9; font-weight: bold; padding: 4px 12px; }
+QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ffffff; }</string>
+          </property>
+          <property name="text">
+           <string>✕  Close</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="Line" name="headerDividerLine">
+        <property name="styleSheet">
+         <string notr="true">color: #1e293b;</string>
+        </property>
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="topToolbarLayout">
+        <property name="spacing">
+         <number>5</number>
+        </property>
+        <item>
+         <widget class="QPushButton" name="btnAddBox">
+          <property name="styleSheet">
+           <string notr="true">QPushButton { background-color: #1e293b; border: 1px solid #3b82f6; color: #e2e8f0; font-weight: bold; padding: 4px 8px; } QPushButton:hover { background-color: #2563eb; color: #ffffff; }</string>
+          </property>
+          <property name="text">
+           <string>+ Box / Strap</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnAddText">
+          <property name="styleSheet">
+           <string notr="true">QPushButton { background-color: #1e293b; border: 1px solid #3b82f6; color: #e2e8f0; font-weight: bold; padding: 4px 8px; } QPushButton:hover { background-color: #2563eb; color: #ffffff; }</string>
+          </property>
+          <property name="text">
+           <string>+ Text</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnAddImage">
+          <property name="icon">
+           <iconset resource="../../resources.qrc">
+            <normaloff>:/icons/image.svg</normaloff>:/icons/image.svg</iconset>
+          </property>
+          <property name="text">
+           <string>+ Logo</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnAddCrawl">
+          <property name="text">
+           <string>+ Crawl</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnAddDateTime">
+          <property name="icon">
+           <iconset resource="../../resources.qrc">
+            <normaloff>:/icons/clock.svg</normaloff>:/icons/clock.svg</iconset>
+          </property>
+          <property name="text">
+           <string>+ DateTime</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnAddTimer">
+          <property name="icon">
+           <iconset resource="../../resources.qrc">
+            <normaloff>:/icons/clock.svg</normaloff>:/icons/clock.svg</iconset>
+          </property>
+          <property name="text">
+           <string>+ Timer</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="toolbarSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>16</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnPreviewIn">
+          <property name="styleSheet">
+           <string notr="true">QPushButton { background-color: #14532d; color: #dcfce7; font-weight: bold; padding: 4px 10px; }</string>
+          </property>
+          <property name="text">
+           <string>Test IN</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnPreviewOut">
+          <property name="styleSheet">
+           <string notr="true">QPushButton { background-color: #7f1d1d; color: #fee2e2; font-weight: bold; padding: 4px 10px; }</string>
+          </property>
+          <property name="text">
+           <string>Test OUT</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="workspaceSplitLayout" stretch="1,0">
+     <property name="spacing">
+      <number>8</number>
+     </property>
+     <item>
+      <widget class="QFrame" name="cgCanvasFrame">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>1</horstretch>
+         <verstretch>1</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="minimumSize">
+        <size>
+         <width>480</width>
+         <height>270</height>
+        </size>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">QFrame#cgCanvasFrame { background-color: #070a12; border: 1px solid #273249; border-radius: 6px; }</string>
+       </property>
+       <layout class="QVBoxLayout" name="cgCanvasFrameLayout">
+        <property name="spacing">
+         <number>0</number>
+        </property>
+        <property name="leftMargin">
+         <number>4</number>
+        </property>
+        <property name="topMargin">
+         <number>4</number>
+        </property>
+        <property name="rightMargin">
+         <number>4</number>
+        </property>
+        <property name="bottomMargin">
+         <number>4</number>
+        </property>
+        <item>
+         <widget class="QWidget" name="cgCanvasViewport" native="true">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+            <horstretch>1</horstretch>
+            <verstretch>1</verstretch>
+           </sizepolicy>
+          </property>
+          <property name="mouseTracking">
+           <bool>true</bool>
+          </property>
+          <property name="focusPolicy">
+           <enum>Qt::FocusPolicy::StrongFocus</enum>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </item>
+     <item>
+      <widget class="QWidget" name="rightInspectorWidget" native="true">
+       <property name="minimumSize">
+        <size>
+         <width>400</width>
+         <height>0</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>424</width>
+         <height>16777215</height>
+        </size>
+       </property>
+       <layout class="QVBoxLayout" name="rightInspectorLayout" stretch="0,0,1">
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QGroupBox" name="groupCgLayers">
+          <property name="title">
+           <string>CG Layers (Bottom → Top)</string>
+          </property>
+          <layout class="QVBoxLayout" name="groupCgLayersLayout">
+           <property name="spacing">
+            <number>5</number>
+           </property>
+           <property name="leftMargin">
+            <number>8</number>
+           </property>
+           <property name="topMargin">
+            <number>14</number>
+           </property>
+           <property name="rightMargin">
+            <number>8</number>
+           </property>
+           <property name="bottomMargin">
+            <number>8</number>
+           </property>
+           <item>
+            <widget class="QListWidget" name="listCgItems">
+             <property name="minimumSize">
+              <size>
+               <width>0</width>
+               <height>110</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>16777215</width>
+               <height>140</height>
+              </size>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="layerButtonsLayout">
+             <property name="spacing">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QPushButton" name="btnItemUp">
+               <property name="icon">
+                <iconset resource="../../resources.qrc">
+                 <normaloff>:/icons/arrow_up.svg</normaloff>:/icons/arrow_up.svg</iconset>
+               </property>
+               <property name="text">
+                <string>Up</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btnItemDown">
+               <property name="icon">
+                <iconset resource="../../resources.qrc">
+                 <normaloff>:/icons/arrow_down.svg</normaloff>:/icons/arrow_down.svg</iconset>
+               </property>
+               <property name="text">
+                <string>Down</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btnItemDuplicate">
+               <property name="text">
+                <string>Duplicate</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btnItemRemove">
+               <property name="icon">
+                <iconset resource="../../resources.qrc">
+                 <normaloff>:/icons/delete.svg</normaloff>:/icons/delete.svg</iconset>
+               </property>
+               <property name="text">
+                <string>Delete</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="groupCgTransition">
+          <property name="title">
+           <string>IN / OUT Broadcast Animation</string>
+          </property>
+          <layout class="QHBoxLayout" name="cgTransitionLayout" stretch="1,0">
+           <property name="spacing">
+            <number>6</number>
+           </property>
+           <property name="leftMargin">
+            <number>8</number>
+           </property>
+           <property name="topMargin">
+            <number>14</number>
+           </property>
+           <property name="rightMargin">
+            <number>8</number>
+           </property>
+           <property name="bottomMargin">
+            <number>8</number>
+           </property>
+           <item>
+            <widget class="QComboBox" name="comboAnimPreset">
+             <property name="minimumSize">
+              <size>
+               <width>180</width>
+               <height>26</height>
+              </size>
+             </property>
+             <item><property name="text"><string>Instant (Cut)</string></property></item>
+             <item><property name="text"><string>Smooth Fade</string></property></item>
+             <item><property name="text"><string>Slide from Left</string></property></item>
+             <item><property name="text"><string>Slide from Right</string></property></item>
+             <item><property name="text"><string>Slide from Bottom</string></property></item>
+             <item><property name="text"><string>Slide from Top</string></property></item>
+            </widget>
+           </item>
+           <item>
+            <widget class="QSpinBox" name="spinAnimDuration">
+             <property name="minimumSize">
+              <size>
+               <width>96</width>
+               <height>26</height>
+              </size>
+             </property>
+             <property name="suffix">
+              <string> ms</string>
+             </property>
+             <property name="minimum">
+              <number>100</number>
+             </property>
+             <property name="maximum">
+              <number>2500</number>
+             </property>
+             <property name="singleStep">
+              <number>50</number>
+             </property>
+             <property name="value">
+              <number>450</number>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QScrollArea" name="scrollItemProps">
+          <property name="frameShape">
+           <enum>QFrame::Shape::NoFrame</enum>
+          </property>
+          <property name="horizontalScrollBarPolicy">
+           <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+          </property>
+          <property name="widgetResizable">
+           <bool>true</bool>
+          </property>
+          <widget class="QWidget" name="scrollItemPropsContents">
+           <property name="geometry">
+            <rect>
+             <x>0</x>
+             <y>0</y>
+             <width>390</width>
+             <height>760</height>
+            </rect>
+           </property>
+           <layout class="QVBoxLayout" name="inspectorCardsLayout">
+            <property name="spacing">
+             <number>6</number>
+            </property>
+            <property name="leftMargin">
+             <number>0</number>
+            </property>
+            <property name="topMargin">
+             <number>0</number>
+            </property>
+            <property name="rightMargin">
+             <number>4</number>
+            </property>
+            <property name="bottomMargin">
+             <number>4</number>
+            </property>
+            <item>
+             <widget class="QGroupBox" name="groupGeometry">
+              <property name="title">
+               <string>Selected Object Position &amp;&amp; Size</string>
+              </property>
+              <layout class="QGridLayout" name="geomGridLayout" columnstretch="0,1,0,1">
+               <property name="leftMargin"><number>8</number></property>
+               <property name="topMargin"><number>14</number></property>
+               <property name="rightMargin"><number>8</number></property>
+               <property name="bottomMargin"><number>8</number></property>
+               <property name="horizontalSpacing"><number>6</number></property>
+               <property name="verticalSpacing"><number>6</number></property>
+               <item row="0" column="0">
+                <widget class="QLabel" name="lblObjName"><property name="text"><string>Name:</string></property></widget>
+               </item>
+               <item row="0" column="1" colspan="2">
+                <widget class="QLineEdit" name="editItemName"><property name="minimumSize"><size><width>0</width><height>26</height></size></property></widget>
+               </item>
+               <item row="0" column="3">
+                <widget class="QCheckBox" name="chkItemVisible"><property name="text"><string>Show</string></property><property name="checked"><bool>true</bool></property></widget>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="lblObjX"><property name="text"><string>X:</string></property></widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QSpinBox" name="spinItemX"><property name="minimumSize"><size><width>80</width><height>26</height></size></property><property name="minimum"><number>-1920</number></property><property name="maximum"><number>3840</number></property></widget>
+               </item>
+               <item row="1" column="2">
+                <widget class="QLabel" name="lblObjY"><property name="text"><string>Y:</string></property></widget>
+               </item>
+               <item row="1" column="3">
+                <widget class="QSpinBox" name="spinItemY"><property name="minimumSize"><size><width>80</width><height>26</height></size></property><property name="minimum"><number>-1080</number></property><property name="maximum"><number>2160</number></property></widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QLabel" name="lblObjW"><property name="text"><string>Width:</string></property></widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QSpinBox" name="spinItemW"><property name="minimumSize"><size><width>80</width><height>26</height></size></property><property name="minimum"><number>16</number></property><property name="maximum"><number>3840</number></property></widget>
+               </item>
+               <item row="2" column="2">
+                <widget class="QLabel" name="lblObjH"><property name="text"><string>Height:</string></property></widget>
+               </item>
+               <item row="2" column="3">
+                <widget class="QSpinBox" name="spinItemH"><property name="minimumSize"><size><width>80</width><height>26</height></size></property><property name="minimum"><number>16</number></property><property name="maximum"><number>2160</number></property></widget>
+               </item>
+               <item row="3" column="0">
+                <widget class="QLabel" name="lblObjOp"><property name="text"><string>Opacity:</string></property></widget>
+               </item>
+               <item row="3" column="1" colspan="3">
+                <widget class="QSpinBox" name="spinItemOpacity"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="minimum"><number>0</number></property><property name="maximum"><number>100</number></property><property name="value"><number>100</number></property></widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="groupTextContent">
+              <property name="title"><string>Text / Crawl Content</string></property>
+              <layout class="QVBoxLayout" name="groupTextContentLayout">
+               <property name="spacing"><number>6</number></property>
+               <property name="leftMargin"><number>8</number></property>
+               <property name="topMargin"><number>14</number></property>
+               <property name="rightMargin"><number>8</number></property>
+               <property name="bottomMargin"><number>8</number></property>
+               <item>
+                <widget class="QPlainTextEdit" name="editTextContent">
+                 <property name="minimumSize"><size><width>0</width><height>62</height></size></property>
+                 <property name="maximumSize"><size><width>16777215</width><height>78</height></size></property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QWidget" name="crawlExtraWidget" native="true">
+                 <layout class="QHBoxLayout" name="crawlExtraLayout" stretch="0,0,0,1">
+                  <property name="spacing"><number>6</number></property>
+                  <property name="leftMargin"><number>0</number></property>
+                  <property name="topMargin"><number>0</number></property>
+                  <property name="rightMargin"><number>0</number></property>
+                  <property name="bottomMargin"><number>0</number></property>
+                  <item><widget class="QLabel" name="lblCrawlSpd"><property name="text"><string>Speed (-5..+5):</string></property></widget></item>
+                  <item>
+                   <widget class="QSpinBox" name="spinCrawlSpeed">
+                    <property name="minimumSize"><size><width>68</width><height>26</height></size></property>
+                    <property name="toolTip"><string>Crawl speed (-5..+5, negative scrolls right-to-left, default -1)</string></property>
+                    <property name="minimum"><number>-5</number></property>
+                    <property name="maximum"><number>5</number></property>
+                    <property name="singleStep"><number>1</number></property>
+                    <property name="value"><number>-1</number></property>
+                   </widget>
+                  </item>
+                  <item><widget class="QLabel" name="lblCrawlSep"><property name="text"><string>Sep:</string></property></widget></item>
+                  <item>
+                   <widget class="QLineEdit" name="editCrawlSeparator">
+                    <property name="minimumSize"><size><width>80</width><height>26</height></size></property>
+                    <property name="text"><string>   •   </string></property>
+                   </widget>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="groupImageAsset">
+              <property name="title"><string>Embedded Package Image</string></property>
+              <layout class="QVBoxLayout" name="groupImageAssetLayout">
+               <property name="spacing"><number>6</number></property>
+               <property name="leftMargin"><number>8</number></property>
+               <property name="topMargin"><number>14</number></property>
+               <property name="rightMargin"><number>8</number></property>
+               <property name="bottomMargin"><number>8</number></property>
+               <item>
+                <widget class="QLabel" name="lblImageAssetInfo">
+                 <property name="styleSheet"><string notr="true">color: #93c5fd; font-size: 11px;</string></property>
+                 <property name="text"><string>No embedded image</string></property>
+                 <property name="wordWrap"><bool>true</bool></property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="imgAssetBtnsRow">
+                 <property name="spacing"><number>6</number></property>
+                 <item>
+                  <widget class="QPushButton" name="btnPickImageAsset">
+                   <property name="minimumSize"><size><width>0</width><height>26</height></size></property>
+                   <property name="icon"><iconset resource="../../resources.qrc"><normaloff>:/icons/open.svg</normaloff>:/icons/open.svg</iconset></property>
+                   <property name="text"><string>Embed Image...</string></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QCheckBox" name="chkImageAspectLock">
+                   <property name="text"><string>Keep Aspect</string></property>
+                   <property name="checked"><bool>true</bool></property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="groupDateTimeProps">
+              <property name="title"><string>Live Date / Time Format</string></property>
+              <layout class="QFormLayout" name="dateTimeForm">
+               <property name="leftMargin"><number>8</number></property>
+               <property name="topMargin"><number>14</number></property>
+               <property name="rightMargin"><number>8</number></property>
+               <property name="bottomMargin"><number>8</number></property>
+               <property name="horizontalSpacing"><number>6</number></property>
+               <property name="verticalSpacing"><number>6</number></property>
+               <item row="0" column="0"><widget class="QLabel" name="lblDtPreset"><property name="text"><string>Preset:</string></property></widget></item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="comboDateTimePreset">
+                 <property name="minimumSize"><size><width>0</width><height>26</height></size></property>
+                 <item><property name="text"><string>HH:mm:ss  (24h Clock)</string></property></item>
+                 <item><property name="text"><string>HH:mm  (Short Clock)</string></property></item>
+                 <item><property name="text"><string>dd.MM.yyyy  (Date)</string></property></item>
+                 <item><property name="text"><string>dd.MM.yyyy HH:mm:ss</string></property></item>
+                 <item><property name="text"><string>Custom Pattern</string></property></item>
+                </widget>
+               </item>
+               <item row="1" column="0"><widget class="QLabel" name="lblDtPattern"><property name="text"><string>Format:</string></property></widget></item>
+               <item row="1" column="1"><widget class="QLineEdit" name="editDateTimeFormat"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="text"><string>HH:mm:ss</string></property></widget></item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="groupTimerProps">
+              <property name="title"><string>Live Countdown / Stopwatch</string></property>
+              <layout class="QFormLayout" name="timerForm">
+               <property name="leftMargin"><number>8</number></property>
+               <property name="topMargin"><number>14</number></property>
+               <property name="rightMargin"><number>8</number></property>
+               <property name="bottomMargin"><number>8</number></property>
+               <property name="horizontalSpacing"><number>6</number></property>
+               <property name="verticalSpacing"><number>6</number></property>
+               <item row="0" column="0"><widget class="QLabel" name="lblTmrMode"><property name="text"><string>Mode:</string></property></widget></item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="comboTimerMode">
+                 <property name="minimumSize"><size><width>0</width><height>26</height></size></property>
+                 <item><property name="text"><string>Countdown (↓ 00:00)</string></property></item>
+                 <item><property name="text"><string>Stopwatch / Match (↑)</string></property></item>
+                </widget>
+               </item>
+               <item row="1" column="0"><widget class="QLabel" name="lblTmrFmt"><property name="text"><string>Display:</string></property></widget></item>
+               <item row="1" column="1">
+                <widget class="QComboBox" name="comboTimerFormat">
+                 <property name="minimumSize"><size><width>0</width><height>26</height></size></property>
+                 <item><property name="text"><string>mm:ss</string></property></item>
+                 <item><property name="text"><string>HH:mm:ss</string></property></item>
+                 <item><property name="text"><string>mmm:ss (90:00+)</string></property></item>
+                </widget>
+               </item>
+               <item row="2" column="0"><widget class="QLabel" name="lblTmrStart"><property name="text"><string>Initial:</string></property></widget></item>
+               <item row="2" column="1">
+                <layout class="QHBoxLayout" name="tmrInitRow">
+                 <property name="spacing"><number>6</number></property>
+                 <item><widget class="QSpinBox" name="spinTimerMin"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="suffix"><string> m</string></property><property name="maximum"><number>999</number></property><property name="value"><number>5</number></property></widget></item>
+                 <item><widget class="QSpinBox" name="spinTimerSec"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="suffix"><string> s</string></property><property name="maximum"><number>59</number></property><property name="value"><number>0</number></property></widget></item>
+                </layout>
+               </item>
+               <item row="3" column="0"><widget class="QLabel" name="lblTmrCtrl"><property name="text"><string>Control:</string></property></widget></item>
+               <item row="3" column="1">
+                <layout class="QHBoxLayout" name="tmrCtrlRow">
+                 <property name="spacing"><number>6</number></property>
+                 <item><widget class="QPushButton" name="btnTimerStartPause"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="text"><string>▶ Start</string></property></widget></item>
+                 <item><widget class="QPushButton" name="btnTimerReset"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="text"><string>↺ Reset</string></property></widget></item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="groupTypography">
+              <property name="title">
+               <string>Font &amp;&amp; Typography</string>
+              </property>
+              <layout class="QGridLayout" name="typoGrid" columnstretch="0,1,0,1">
+               <property name="leftMargin"><number>8</number></property>
+               <property name="topMargin"><number>14</number></property>
+               <property name="rightMargin"><number>8</number></property>
+               <property name="bottomMargin"><number>8</number></property>
+               <property name="horizontalSpacing"><number>6</number></property>
+               <property name="verticalSpacing"><number>6</number></property>
+               <item row="0" column="0"><widget class="QLabel" name="lblFont"><property name="text"><string>Font:</string></property></widget></item>
+               <item row="0" column="1" colspan="3"><widget class="QFontComboBox" name="fontComboBox"><property name="minimumSize"><size><width>0</width><height>26</height></size></property></widget></item>
+               <item row="1" column="0"><widget class="QLabel" name="lblFontSz"><property name="text"><string>Size:</string></property></widget></item>
+               <item row="1" column="1"><widget class="QSpinBox" name="spinFontSize"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="minimum"><number>8</number></property><property name="maximum"><number>300</number></property><property name="value"><number>36</number></property></widget></item>
+               <item row="1" column="2"><widget class="QLabel" name="lblTxtCol"><property name="text"><string>Color:</string></property></widget></item>
+               <item row="1" column="3"><widget class="QPushButton" name="btnTextColor"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="text"><string>#FFFFFF</string></property></widget></item>
+               <item row="2" column="0"><widget class="QLabel" name="lblAlign"><property name="text"><string>Align:</string></property></widget></item>
+               <item row="2" column="1">
+                <widget class="QComboBox" name="comboHAlign">
+                 <property name="minimumSize"><size><width>96</width><height>26</height></size></property>
+                 <item><property name="text"><string>Left</string></property></item>
+                 <item><property name="text"><string>Center</string></property></item>
+                 <item><property name="text"><string>Right</string></property></item>
+                </widget>
+               </item>
+               <item row="2" column="2"><widget class="QLabel" name="lblPad"><property name="text"><string>Pad:</string></property></widget></item>
+               <item row="2" column="3"><widget class="QSpinBox" name="spinPadding"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>120</number></property><property name="value"><number>12</number></property></widget></item>
+               <item row="3" column="0"><widget class="QLabel" name="lblOutl"><property name="text"><string>Outline:</string></property></widget></item>
+               <item row="3" column="1"><widget class="QSpinBox" name="spinOutlineWidth"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>24</number></property></widget></item>
+               <item row="3" column="2" colspan="2"><widget class="QPushButton" name="btnOutlineColor"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="text"><string>#000000</string></property></widget></item>
+               <item row="4" column="0" colspan="2"><widget class="QCheckBox" name="chkAutoShrink"><property name="text"><string>Auto-Fit Text</string></property><property name="checked"><bool>true</bool></property></widget></item>
+               <item row="4" column="2"><widget class="QLabel" name="lblTxtSh"><property name="text"><string>Shadow:</string></property></widget></item>
+               <item row="4" column="3"><widget class="QSpinBox" name="spinTextShadow"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="maximum"><number>100</number></property><property name="value"><number>50</number></property></widget></item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="groupBoxStyle">
+              <property name="title">
+               <string>Box / Background &amp;&amp; Border</string>
+              </property>
+              <layout class="QGridLayout" name="boxStyleGrid" columnstretch="0,1,0,1">
+               <property name="leftMargin"><number>8</number></property>
+               <property name="topMargin"><number>14</number></property>
+               <property name="rightMargin"><number>8</number></property>
+               <property name="bottomMargin"><number>8</number></property>
+               <property name="horizontalSpacing"><number>6</number></property>
+               <property name="verticalSpacing"><number>6</number></property>
+               <item row="0" column="0"><widget class="QLabel" name="lblFill"><property name="text"><string>Fill:</string></property></widget></item>
+               <item row="0" column="1"><widget class="QPushButton" name="btnFillColor"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="text"><string>#0F172A</string></property></widget></item>
+               <item row="0" column="2"><widget class="QLabel" name="lblBgAlpha"><property name="text"><string>Fill α:</string></property></widget></item>
+               <item row="0" column="3"><widget class="QSpinBox" name="spinBgAlpha"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="maximum"><number>100</number></property><property name="value"><number>90</number></property></widget></item>
+               <item row="1" column="0"><widget class="QLabel" name="lblGrad"><property name="text"><string>Grad:</string></property></widget></item>
+               <item row="1" column="1" colspan="2">
+                <widget class="QComboBox" name="comboGradientMode">
+                 <property name="minimumSize"><size><width>132</width><height>26</height></size></property>
+                 <item><property name="text"><string>Solid</string></property></item>
+                 <item><property name="text"><string>Vertical Gradient</string></property></item>
+                 <item><property name="text"><string>Horizontal Gradient</string></property></item>
+                </widget>
+               </item>
+               <item row="1" column="3"><widget class="QPushButton" name="btnGradColor2"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="text"><string>#1E3A8A</string></property></widget></item>
+               <item row="2" column="0"><widget class="QLabel" name="lblRad"><property name="text"><string>Radius:</string></property></widget></item>
+               <item row="2" column="1"><widget class="QSpinBox" name="spinRadius"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> px</string></property><property name="maximum"><number>100</number></property><property name="value"><number>8</number></property></widget></item>
+               <item row="2" column="2"><widget class="QLabel" name="lblBoxSh"><property name="text"><string>Shadow:</string></property></widget></item>
+               <item row="2" column="3"><widget class="QSpinBox" name="spinBoxShadow"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="maximum"><number>100</number></property><property name="value"><number>40</number></property></widget></item>
+               <item row="3" column="0"><widget class="QLabel" name="lblBdr"><property name="text"><string>Border:</string></property></widget></item>
+               <item row="3" column="1"><widget class="QSpinBox" name="spinBorderWidth"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> px</string></property><property name="maximum"><number>40</number></property></widget></item>
+               <item row="3" column="2" colspan="2"><widget class="QPushButton" name="btnBorderColor"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="text"><string>#38BDF8</string></property></widget></item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <spacer name="inspectorBottomSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Vertical</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources>
+  <include location="../../resources.qrc"/>
+ </resources>
+ <connections/>
+</ui>

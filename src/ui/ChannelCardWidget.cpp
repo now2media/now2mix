@@ -200,6 +200,35 @@ ChannelCardWidget::ChannelCardWidget(BroadcastEngine *engine, ChannelStrip *stri
             emit gfxEditRequested(m_channelId);
     });
 
+    // CG / KJ (.n2mcg) bar
+    connect(ui->btnCgIn, &QPushButton::clicked, this, [this]() {
+        if (m_strip)
+            m_strip->playGfxIn();
+    });
+    connect(ui->btnCgOut, &QPushButton::clicked, this, [this]() {
+        if (m_strip)
+            m_strip->playGfxOut();
+    });
+    connect(ui->btnCgEdit, &QPushButton::clicked, this, [this]() {
+        if (!m_channelId.isEmpty())
+            emit cgEditRequested(m_channelId);
+    });
+    connect(ui->btnCgLoad, &QPushButton::clicked, this, &ChannelCardWidget::onLoadCgClicked);
+    connect(ui->btnCgTimerToggle, &QPushButton::clicked, this, [this]() {
+        if (m_strip) {
+            m_strip->toggleCgTimer();
+            refreshTelemetry();
+            refreshState();
+        }
+    });
+    connect(ui->btnCgTimerReset, &QPushButton::clicked, this, [this]() {
+        if (m_strip) {
+            m_strip->resetCgTimer();
+            refreshTelemetry();
+            refreshState();
+        }
+    });
+
     // Scene bar
     connect(ui->btnSceneEditLayers, &QPushButton::clicked, this, [this]() {
         if (!m_channelId.isEmpty())
@@ -377,7 +406,6 @@ void ChannelCardWidget::mousePressEvent(QMouseEvent *event) {
     if (event && event->button() == Qt::LeftButton) {
         m_dragArmed = true;
         m_dragStartGlobalPos = event->globalPosition().toPoint();
-        selectIntoPreview();
     }
     QFrame::mousePressEvent(event);
 }
@@ -521,7 +549,11 @@ bool ChannelCardWidget::eventFilter(QObject *watched, QEvent *event) {
             if (!insideButton) {
                 m_dragArmed = true;
                 m_dragStartGlobalPos = me->globalPosition().toPoint();
-                selectIntoPreview();
+                auto *watchedWidget = qobject_cast<QWidget *>(watched);
+                if (watchedWidget && ui->videoContainer &&
+                    (watchedWidget == ui->videoContainer || ui->videoContainer->isAncestorOf(watchedWidget))) {
+                    selectIntoPreview();
+                }
             } else {
                 m_dragArmed = false;
             }
@@ -674,8 +706,9 @@ void ChannelCardWidget::refreshState() {
     const bool controllable = m_strip->isMediaControllable();
     const bool isList = m_strip->isPlaylist();
     const bool isGfx = m_strip->isGfx();
+    const bool isCg = m_strip->isCg();
     const bool isScene = m_strip->isScene();
-    const bool showLiveInfo = !controllable && !isGfx && !isScene;
+    const bool showLiveInfo = !controllable && !isGfx && !isCg && !isScene;
     const bool overlayAllowed = m_strip->canOverlay();
 
     if (collapsed) {
@@ -694,6 +727,7 @@ void ChannelCardWidget::refreshState() {
     ui->btnMediaNext->setVisible(isList);
     ui->btnPlaylistEdit->setVisible(isList);
     ui->gfxBarWidget->setVisible(!collapsed && isGfx);
+    ui->cgBarWidget->setVisible(!collapsed && isCg);
     ui->sceneBarWidget->setVisible(!collapsed && isScene);
     ui->liveInfoBarWidget->setVisible(!collapsed && showLiveInfo);
     ui->actionsBarWidget->setVisible(!collapsed);
@@ -708,6 +742,9 @@ void ChannelCardWidget::refreshState() {
     if (isScene) {
         setCardStyleIfChanged(ui->lblTypeBadge,
             QStringLiteral("background-color: #3b1978; color: #ede9fe; border: 1px solid #6d28d9; border-radius: 3px; padding: 0px 4px; font-size: 9px; font-weight: bold;"));
+    } else if (isCg) {
+        setCardStyleIfChanged(ui->lblTypeBadge,
+            QStringLiteral("background-color: #7c2d12; color: #ffedd5; border: 1px solid #f97316; border-radius: 3px; padding: 0px 4px; font-size: 9px; font-weight: bold;"));
     } else if (isGfx) {
         setCardStyleIfChanged(ui->lblTypeBadge,
             QStringLiteral("background-color: #154559; color: #cffafe; border: 1px solid #0891b2; border-radius: 3px; padding: 0px 4px; font-size: 9px; font-weight: bold;"));
@@ -750,6 +787,24 @@ void ChannelCardWidget::refreshState() {
         const GfxSequenceData &gd = m_strip->gfxData();
         ui->lblGfxStatus->setText(gd.isLoaded() ? gd.name() : tr("Empty"));
         ui->lblGfxStatus->setToolTip(gd.isLoaded() ? gd.filePath() : tr("Empty GFX (Click Load to choose a .gfxs file)"));
+    }
+    if (isCg) {
+        const bool hasTmr = m_strip->hasCgTimer();
+        ui->btnCgTimerToggle->setVisible(hasTmr);
+        ui->btnCgTimerReset->setVisible(hasTmr);
+        if (hasTmr) {
+            const bool run = m_strip->isCgTimerRunning();
+            ui->btnCgTimerToggle->setText(run ? QStringLiteral("⏸") : QStringLiteral("▶"));
+            setCardStyleIfChanged(
+                ui->btnCgTimerToggle,
+                run ? QStringLiteral("QPushButton { background-color: #d97706; color: #ffffff; font-size: 10px; font-weight: bold; padding: 0px; }")
+                    : QStringLiteral("QPushButton { font-size: 10px; font-weight: bold; padding: 0px; }"));
+            ui->lblCgStatus->setText(m_strip->cgTimerStatusText());
+        } else {
+            const auto &cd = m_strip->cgData();
+            ui->lblCgStatus->setText(cd.items().empty() ? tr("Empty") : QStringLiteral("%1L").arg(cd.items().size()));
+        }
+        ui->lblCgStatus->setToolTip(m_strip->sourceSummaryText());
     }
     if (isScene) {
         ui->lblSceneInfo->setText(tr("%1 Layers  •  Alpha").arg(m_strip->subLayers().size()));
@@ -827,6 +882,30 @@ void ChannelCardWidget::refreshTelemetry() {
         const QString t = m_strip->mediaTimeStatus();
         if (!t.isEmpty() && ui->lblMediaTime->text() != t)
             ui->lblMediaTime->setText(t);
+    } else if (m_strip->isCg() && m_strip->hasCgTimer()) {
+        const QString t = m_strip->cgTimerStatusText();
+        if (ui->lblCgStatus->text() != t)
+            ui->lblCgStatus->setText(t);
+        const bool run = m_strip->isCgTimerRunning();
+        const QString sym = run ? QStringLiteral("⏸") : QStringLiteral("▶");
+        if (ui->btnCgTimerToggle->text() != sym)
+            ui->btnCgTimerToggle->setText(sym);
+    }
+}
+
+void ChannelCardWidget::onLoadCgClicked() {
+    if (m_detached || !m_strip || !m_strip->isCg())
+        return;
+
+    const QString path = QFileDialog::getOpenFileName(
+        this,
+        tr("Load Self-Contained CG Package"),
+        QString(),
+        tr("Now2Mix CG Package (*.n2mcg);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
+    if (!path.isEmpty() && m_strip->loadCgPackage(path)) {
+        refreshState();
     }
 }
 
@@ -843,7 +922,9 @@ void ChannelCardWidget::onLoadGfxClicked() {
         this,
         tr("Load GFX Sequence"),
         startDir,
-        tr("GFX Sequences (*.gfxs *.n2gfxs);;All Files (*.*)"));
+        tr("GFX Sequences (*.gfxs *.n2gfxs);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (!path.isEmpty() && m_strip->loadGfxFile(path)) {
         refreshState();
     }

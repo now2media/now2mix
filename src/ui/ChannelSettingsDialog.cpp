@@ -3,21 +3,32 @@
 #include "AudioSettingsDialog.h"
 #include "BroadcastEngine.h"
 #include "LColor.h"
+#include "LFrame.h"
 #include "ui_ChannelSettingsDialog.h"
 
 #include <QColorDialog>
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
+#include <QMessageBox>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
+#include <QShowEvent>
 #include <QSlider>
 #include <QSpinBox>
+#include <QTimer>
+#include <QWheelEvent>
 #include <QWidgetAction>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 
@@ -25,21 +36,39 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
     : QDialog(parent),
       ui(new Ui::ChannelSettingsDialog),
       m_engine(engine),
-      m_strip(strip) {
+      m_strip(strip),
+      m_sceneFrameReader(std::make_unique<LFrame>()),
+      m_sceneFrameTimer(new QTimer(this)) {
     ui->setupUi(this);
 
     if (m_strip) {
         setWindowTitle(tr("Input Settings - %1").arg(m_strip->name()));
     }
 
+    m_sceneFrameTimer->setInterval(30);
+    connect(m_sceneFrameTimer, &QTimer::timeout, this, &ChannelSettingsDialog::pollSceneCanvasFrame);
+
+    if (ui->sceneCanvasViewport) {
+        ui->sceneCanvasViewport->setAttribute(Qt::WA_OpaquePaintEvent, true);
+        ui->sceneCanvasViewport->setAutoFillBackground(false);
+        ui->sceneCanvasViewport->setMouseTracking(true);
+        ui->sceneCanvasViewport->setFocusPolicy(Qt::StrongFocus);
+        ui->sceneCanvasViewport->installEventFilter(this);
+    }
+
     connect(ui->listSections, &QListWidget::currentRowChanged, this, [this](int row) {
         if (row >= 0 && row < ui->stackedSections->count()) {
             ui->stackedSections->setCurrentIndex(row);
+            if (row == SectionSceneLayers && isVisible()) {
+                initSceneCanvasPreview();
+            } else {
+                detachSceneCanvasPreview();
+            }
+            requestSceneCanvasRepaint();
         }
     });
 
-    connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::accept);
-    connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(ui->btnCloseDialog, &QPushButton::clicked, this, &QDialog::accept);
 
     // General page
     connect(ui->btnApplyName, &QPushButton::clicked, this, &ChannelSettingsDialog::onApplyName);
@@ -100,6 +129,9 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
     // Scene layers
     connect(ui->btnAddSubLayer, &QPushButton::clicked, this, &ChannelSettingsDialog::onAddSubLayer);
     connect(ui->btnAddImageLayer, &QPushButton::clicked, this, &ChannelSettingsDialog::onAddImageSubLayer);
+    connect(ui->comboLayerSource, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &ChannelSettingsDialog::onLayerSourceComboChanged);
+    connect(ui->btnAssignLayerImage, &QPushButton::clicked, this, &ChannelSettingsDialog::onAssignLayerImageClicked);
     connect(ui->btnLayerMoveUp, &QPushButton::clicked, this, &ChannelSettingsDialog::onMoveSubLayerUp);
     connect(ui->btnLayerMoveDown, &QPushButton::clicked, this, &ChannelSettingsDialog::onMoveSubLayerDown);
     connect(ui->btnRemoveSubLayer, &QPushButton::clicked, this, &ChannelSettingsDialog::onRemoveSubLayer);
@@ -166,6 +198,18 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
         }
     });
     connect(ui->btnPresetFull, &QPushButton::clicked, this, [this]() { applyQuickRect(0.0f, 0.0f, 1.0f, 1.0f); });
+    connect(ui->btnPresetCenter, &QPushButton::clicked, this, [this]() {
+        const int row = ui->listSubLayers->currentRow();
+        if (row < 0 || row >= static_cast<int>(m_workingLayers.size()) || !m_engine)
+            return;
+        const int mw = std::max(320, m_engine->videoFormat().width);
+        const int mh = std::max(180, m_engine->videoFormat().height);
+        auto &sl = m_workingLayers[static_cast<size_t>(row)];
+        sl.posX = std::round((mw - sl.width) * 0.5f);
+        sl.posY = std::round((mh - sl.height) * 0.5f);
+        syncControlsAndListForLayer(row);
+        applyWorkingLayers(0);
+    });
     connect(ui->btnPresetPipBR, &QPushButton::clicked, this, [this]() { applyQuickRect(0.64f, 0.62f, 0.33f, 0.33f); });
     connect(ui->btnPresetPipBL, &QPushButton::clicked, this, [this]() { applyQuickRect(0.03f, 0.62f, 0.33f, 0.33f); });
     connect(ui->btnPresetPipTR, &QPushButton::clicked, this, [this]() { applyQuickRect(0.64f, 0.05f, 0.33f, 0.33f); });
@@ -175,27 +219,22 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
 
     // Color & LUT
     connect(ui->chkColorEnabled, &QCheckBox::toggled, this, &ChannelSettingsDialog::onApplyColorSliders);
-    auto autoEnableAndApplyColor = [this]() {
+    auto applyColorWithoutAutoEnable = [this]() {
         if (m_loadingUi)
             return;
-        if (!ui->chkColorEnabled->isChecked()) {
-            ui->chkColorEnabled->blockSignals(true);
-            ui->chkColorEnabled->setChecked(true);
-            ui->chkColorEnabled->blockSignals(false);
-        }
         onApplyColorSliders();
     };
-    bindSliderSpinPair(ui->sliderBrightness, ui->spinBrightness, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderContrast, ui->spinContrast, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderSaturation, ui->spinSaturation, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderExposure, ui->spinExposure, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderTemp, ui->spinTemp, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderTint, ui->spinTint, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderHue, ui->spinHue, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderRed, ui->spinRed, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderGreen, ui->spinGreen, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderBlue, ui->spinBlue, autoEnableAndApplyColor);
-    bindSliderSpinPair(ui->sliderLutMix, ui->spinLutMix, [this]() { onApplyColorSliders(); });
+    bindSliderSpinPair(ui->sliderBrightness, ui->spinBrightness, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderContrast, ui->spinContrast, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderSaturation, ui->spinSaturation, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderExposure, ui->spinExposure, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderTemp, ui->spinTemp, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderTint, ui->spinTint, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderHue, ui->spinHue, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderRed, ui->spinRed, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderGreen, ui->spinGreen, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderBlue, ui->spinBlue, applyColorWithoutAutoEnable);
+    bindSliderSpinPair(ui->sliderLutMix, ui->spinLutMix, applyColorWithoutAutoEnable);
 
     connect(ui->comboColorPreset, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
         if (m_loadingUi || !m_strip)
@@ -204,10 +243,30 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
         LColor *c = m_strip->ensureColorProcessor();
         if (!c)
             return;
-        m_strip->setColorGradingEnabled(idx != 0 || ui->chkColorEnabled->isChecked());
-        if (idx != 0)
-            m_strip->setColorGradingEnabled(true);
+        const bool keepChroma = c->isChromaKeyEnabled();
+        float cr = 0.0f, cg = 1.0f, cb = 0.0f;
+        c->getChromaKeyColor(cr, cg, cb);
+        const float cSim = c->getChromaKeySimilarity();
+        const float cSmooth = c->getChromaKeySmoothness();
+        const float cSpill = c->getChromaKeySpill();
+        const bool keepLuma = c->isLumaKeyEnabled();
+        float lMin = 0.0f, lMax = 0.10f;
+        c->getLumaKeyRange(lMin, lMax);
+        const float lSoft = c->getLumaKeySoftness();
+        const bool lInv = c->isLumaKeyInvert();
+
         c->applyPreset(static_cast<LColor::Preset>(idx));
+
+        c->setChromaKeyEnabled(keepChroma);
+        c->setChromaKeyColor(cr, cg, cb);
+        c->setChromaKeySimilarity(cSim);
+        c->setChromaKeySmoothness(cSmooth);
+        c->setChromaKeySpill(cSpill);
+        c->setLumaKeyEnabled(keepLuma);
+        c->setLumaKeyRange(lMin, lMax);
+        c->setLumaKeySoftness(lSoft);
+        c->setLumaKeyInvert(lInv);
+
         syncColorPipelineAndNotify(prevActive);
         loadFromStrip();
     });
@@ -234,9 +293,9 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
     // Chroma & luma key
     connect(ui->groupChromaKey, &QGroupBox::toggled, this, &ChannelSettingsDialog::onApplyChromaKey);
     connect(ui->btnPickKeyColor, &QPushButton::clicked, this, [this]() {
-        const QColor c = QColorDialog::getColor(m_chromaColor, this, tr("Select Key Color"));
+        const QColor c = QColorDialog::getColor(m_chromaColor.toRgb(), this, tr("Select Key Color"));
         if (c.isValid()) {
-            m_chromaColor = c;
+            m_chromaColor = c.toRgb();
             updateKeyColorButton();
             onApplyChromaKey();
         }
@@ -267,7 +326,9 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
             return;
         const QStringList paths = QFileDialog::getOpenFileNames(
             this, tr("Add Videos to List"), QString(),
-            tr("Video Files (*.mp4 *.mov *.mkv *.mxf *.webm *.avi *.ts *.mpg);;All Files (*.*)"));
+            tr("Video Files (*.mp4 *.mov *.mkv *.mxf *.webm *.avi *.ts *.mpg);;All Files (*.*)"),
+            nullptr,
+            QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
         if (!paths.isEmpty()) {
             m_strip->addPlaylistFiles(paths);
             ui->lblSourceSummary->setText(m_strip->sourceSummaryText());
@@ -354,7 +415,16 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
 }
 
 ChannelSettingsDialog::~ChannelSettingsDialog() {
+    detachSceneCanvasPreview();
     delete ui;
+}
+
+void ChannelSettingsDialog::showEvent(QShowEvent *event) {
+    QDialog::showEvent(event);
+    if (ui->listSections->currentRow() == SectionSceneLayers) {
+        initSceneCanvasPreview();
+    }
+    requestSceneCanvasRepaint();
 }
 
 void ChannelSettingsDialog::bindSliderSpinPair(QSlider *slider, QSpinBox *spin, const std::function<void()> &onChange) {
@@ -392,12 +462,10 @@ void ChannelSettingsDialog::syncColorPipelineAndNotify(bool prevActive) {
         return;
     m_strip->syncColorMasterEnable();
     const bool nowActive = (m_strip->colorProcessor() && m_strip->colorProcessor()->isEnabled());
-    if (prevActive != nowActive) {
-        if (m_engine) {
-            m_engine->notifyChannelOutputChanged(m_strip);
-        }
-        emit channelModified();
+    if (prevActive != nowActive && m_strip->isImage() && m_engine) {
+        m_engine->notifyChannelOutputChanged(m_strip);
     }
+    emit channelModified();
 }
 
 void ChannelSettingsDialog::openSection(int sectionIndex) {
@@ -422,7 +490,7 @@ void ChannelSettingsDialog::updateSectionVisibility() {
     const bool hasColorKey = m_strip->supportsColorAndKey();
     const bool isVtp = (m_strip->type() == InputType::NetworkCapture && m_strip->spec().networkSubMode == 0);
     const bool isMatte = m_strip->isColorMatte();
-    const bool hasTransFlags = m_strip->isMediaControllable() || isGfx;
+    const bool hasTransFlags = m_strip->isMediaControllable() || isGfx || m_strip->isCg();
 
     if (auto *itGfx = ui->listSections->item(SectionGfxEditor))
         itGfx->setHidden(!isGfx);
@@ -477,9 +545,9 @@ void ChannelSettingsDialog::loadFromStrip() {
         ui->groupChromaKey->setChecked(col->isChromaKeyEnabled());
         float cr = 0.0f, cg = 1.0f, cb = 0.0f;
         col->getChromaKeyColor(cr, cg, cb);
-        m_chromaColor = QColor::fromRgbF(std::clamp(cr, 0.0f, 1.0f),
-                                         std::clamp(cg, 0.0f, 1.0f),
-                                         std::clamp(cb, 0.0f, 1.0f));
+        m_chromaColor = QColor(std::clamp(static_cast<int>(std::lround(cr * 255.0f)), 0, 255),
+                               std::clamp(static_cast<int>(std::lround(cg * 255.0f)), 0, 255),
+                               std::clamp(static_cast<int>(std::lround(cb * 255.0f)), 0, 255));
         updateKeyColorButton();
         setSliderSpinValue(ui->sliderChromaSimilarity, ui->spinChromaSimilarity, static_cast<int>(std::round(col->getChromaKeySimilarity() * 100.0f)));
         setSliderSpinValue(ui->sliderChromaSmoothness, ui->spinChromaSmoothness, static_cast<int>(std::round(col->getChromaKeySmoothness() * 100.0f)));
@@ -620,7 +688,9 @@ void ChannelSettingsDialog::onLoadGfxFileClicked() {
         this,
         tr("Load GFX Sequence"),
         startDir,
-        tr("GFX Sequences (*.gfxs *.n2gfxs);;All Files (*.*)"));
+        tr("GFX Sequences (*.gfxs *.n2gfxs);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (path.isEmpty())
         return;
 
@@ -660,7 +730,9 @@ void ChannelSettingsDialog::onBrowseGfxItemImage() {
         this,
         tr("Select Replacement Image"),
         QString(),
-        tr("Images (*.png *.jpg *.jpeg *.webp *.bmp *.svg *.tga);;All Files (*.*)"));
+        tr("Images (*.png *.jpg *.jpeg *.webp *.bmp *.svg *.tga);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (!p.isEmpty()) {
         ui->editGfxItemImagePath->setText(p);
         updateGfxImagePreview(p);
@@ -737,11 +809,15 @@ void ChannelSettingsDialog::onChangeSourceClicked() {
         }
     }
     if (accepted) {
+        detachSceneCanvasPreview();
         if (newSpec.name.trimmed().isEmpty())
             newSpec.name = m_strip->name();
         m_engine->changeChannelSource(m_strip->id(), newSpec);
         updateSectionVisibility();
         loadFromStrip();
+        if (m_strip->isScene() && ui->listSections->currentRow() == SectionSceneLayers) {
+            initSceneCanvasPreview();
+        }
         emit channelModified();
     }
 }
@@ -769,18 +845,23 @@ void ChannelSettingsDialog::updateBorderColorButtons() {
     if (row >= 0 && row < static_cast<int>(m_workingLayers.size())) {
         const QString hex = m_workingLayers[static_cast<size_t>(row)].borderColor;
         const QColor c(hex);
-        const QString fg = (c.lightness() > 140) ? QStringLiteral("#000000") : QStringLiteral("#ffffff");
+        const QString fg = (c.lightness() > 140) ? QStringLiteral("#0f172a") : QStringLiteral("#ffffff");
+        ui->btnLayerBorderColor->setText(hex.toUpper());
         ui->btnLayerBorderColor->setStyleSheet(
-            QString("background-color: %1; color: %2; font-weight: bold;").arg(hex, fg));
+            QString("QPushButton { background-color: %1; color: %2; border: 1px solid #475569; border-radius: 4px; padding: 3px 10px; font-weight: bold; }").arg(hex, fg));
     } else {
+        ui->btnLayerBorderColor->setText(tr("Border Color"));
         ui->btnLayerBorderColor->setStyleSheet(QString());
     }
 }
 
 void ChannelSettingsDialog::updateKeyColorButton() {
-    const QString fg = (m_chromaColor.lightness() > 140) ? QStringLiteral("#000000") : QStringLiteral("#ffffff");
+    const QColor rgb = m_chromaColor.toRgb();
+    const QString hex = rgb.name(QColor::HexRgb).toUpper();
+    const QString fg = (rgb.lightness() > 140) ? QStringLiteral("#000000") : QStringLiteral("#ffffff");
+    ui->btnPickKeyColor->setText(tr("Pick Key Color (%1)").arg(hex));
     ui->btnPickKeyColor->setStyleSheet(
-        QString("background-color: %1; color: %2; font-weight: bold;").arg(m_chromaColor.name(), fg));
+        QString("background-color: %1; color: %2; font-weight: bold;").arg(hex, fg));
 }
 
 QString ChannelSettingsDialog::nextSubLayerId() const {
@@ -799,8 +880,11 @@ QString ChannelSettingsDialog::subLayerDisplayName(const SceneSubLayer &sl) cons
     if (!sl.imagePath.isEmpty()) {
         return QString("[IMG] %1").arg(QFileInfo(sl.imagePath).fileName());
     }
+    if (sl.sourceChannelId.isEmpty()) {
+        return tr("(No Input)");
+    }
     ChannelStrip *src = m_engine ? m_engine->findChannel(sl.sourceChannelId) : nullptr;
-    return src ? src->name() : sl.sourceChannelId;
+    return src ? src->name() : tr("(Missing Input)");
 }
 
 void ChannelSettingsDialog::refreshSubLayerList() {
@@ -827,8 +911,9 @@ void ChannelSettingsDialog::refreshSubLayerList() {
         ui->listSubLayers->setCurrentRow(targetRow);
         onSubLayerSelectionChanged(targetRow);
     } else {
-        updateBorderColorButtons();
+        onSubLayerSelectionChanged(-1);
     }
+    requestSceneCanvasRepaint();
 }
 
 static void computeInitialImageLayerRect(const QString &imgPath, int mw, int mh,
@@ -883,6 +968,8 @@ static QString channelTypeSvgIconPath(InputType t) {
         return QStringLiteral(":/icons/image.svg");
     case InputType::Gfx:
         return QStringLiteral(":/icons/gfx.svg");
+    case InputType::Cg:
+        return QStringLiteral(":/icons/edit.svg");
     case InputType::MixerScene:
         return QStringLiteral(":/icons/layers.svg");
     case InputType::MatteBars:
@@ -891,79 +978,134 @@ static QString channelTypeSvgIconPath(InputType t) {
     }
 }
 
+void ChannelSettingsDialog::populateLayerSourceCombo(int row) {
+    if (!ui->comboLayerSource)
+        return;
+
+    ui->comboLayerSource->blockSignals(true);
+    ui->comboLayerSource->clear();
+    ui->comboLayerSource->addItem(tr("(No Input Selected)"), QString());
+
+    const bool valid = (row >= 0 && row < static_cast<int>(m_workingLayers.size()));
+    int targetIdx = 0;
+
+    if (m_engine) {
+        for (const auto &ch : m_engine->channels()) {
+            if (ch.get() != m_strip && ch->type() != InputType::AudioInput) {
+                const int idx = ui->comboLayerSource->count();
+                ui->comboLayerSource->addItem(
+                    QIcon(channelTypeSvgIconPath(ch->type())),
+                    QString("%1   [%2]").arg(ch->name(), ch->typeBadgeText()),
+                    ch->id());
+                if (valid && m_workingLayers[static_cast<size_t>(row)].imagePath.isEmpty() &&
+                    m_workingLayers[static_cast<size_t>(row)].sourceChannelId == ch->id()) {
+                    targetIdx = idx;
+                }
+            }
+        }
+    }
+
+    if (valid && !m_workingLayers[static_cast<size_t>(row)].imagePath.isEmpty()) {
+        const QString imgPath = m_workingLayers[static_cast<size_t>(row)].imagePath;
+        targetIdx = ui->comboLayerSource->count();
+        ui->comboLayerSource->addItem(
+            QIcon(QStringLiteral(":/icons/image.svg")),
+            QString("[IMG] %1").arg(QFileInfo(imgPath).fileName()),
+            QStringLiteral("__IMG__:") + imgPath);
+    }
+
+    ui->comboLayerSource->setCurrentIndex(targetIdx);
+    ui->comboLayerSource->blockSignals(false);
+}
+
 void ChannelSettingsDialog::onAddSubLayer() {
     if (!m_strip || !m_strip->isScene() || !m_engine || m_workingLayers.size() >= 10)
         return;
 
-    QMenu menu(this);
-    menu.setMinimumWidth(std::max(ui->btnAddSubLayer->width() + 90, 270));
-    menu.setStyleSheet(QStringLiteral(
-        "QMenu { background-color: #0f172a; border: 2px solid #3b82f6; border-radius: 6px; padding: 6px; color: #f1f5f9; }"
-        "QMenu::item { padding: 7px 14px 7px 10px; border-radius: 4px; font-weight: bold; }"
-        "QMenu::item:selected { background-color: #2563eb; color: #ffffff; }"
-        "QMenu::item:disabled { color: #64748b; background: transparent; }"
-        "QMenu::separator { height: 1px; background: #1e3a8a; margin: 4px 2px; }"));
-
-    auto *hdrAct = new QWidgetAction(&menu);
-    auto *hdrLbl = new QLabel(tr("SELECT INPUT TO ADD AS LAYER"), &menu);
-    hdrLbl->setStyleSheet(QStringLiteral(
-        "background-color: #1e293b; color: #93c5fd; font-size: 10px; font-weight: bold;"
-        " padding: 5px 10px; border-radius: 3px; margin-bottom: 3px;"));
-    hdrAct->setDefaultWidget(hdrLbl);
-    menu.addAction(hdrAct);
-
-    int addedCount = 0;
-    for (const auto &ch : m_engine->channels()) {
-        if (ch.get() != m_strip && ch->type() != InputType::AudioInput) {
-            QAction *act = menu.addAction(
-                QIcon(channelTypeSvgIconPath(ch->type())),
-                QString("+  %1   [%2]").arg(ch->name(), ch->typeBadgeText()));
-            act->setData(ch->id());
-            ++addedCount;
-        }
-    }
-    if (addedCount == 0) {
-        QAction *emptyAct = menu.addAction(tr("No available video inputs"));
-        emptyAct->setEnabled(false);
-        menu.exec(ui->btnAddSubLayer->mapToGlobal(QPoint(0, ui->btnAddSubLayer->height() + 4)));
-        return;
-    }
-
-    QAction *chosen = menu.exec(ui->btnAddSubLayer->mapToGlobal(QPoint(0, ui->btnAddSubLayer->height() + 4)));
-    if (!chosen)
-        return;
-    const QString srcId = chosen->data().toString();
-    if (srcId.isEmpty())
-        return;
-
     const int mw = std::max(320, m_engine->videoFormat().width);
     const int mh = std::max(180, m_engine->videoFormat().height);
-    ChannelStrip *srcStrip = m_engine->findChannel(srcId);
     const bool firstIsBackground = m_workingLayers.empty();
 
     SceneSubLayer sl;
     sl.layerId = nextSubLayerId();
-    sl.sourceChannelId = srcId;
-    if (srcStrip && srcStrip->isImage() && !srcStrip->spec().filePath.isEmpty()) {
-        sl.borderSize = 0;
-        computeInitialImageLayerRect(srcStrip->spec().filePath, mw, mh, firstIsBackground,
-                                     sl.posX, sl.posY, sl.width, sl.height);
-    } else if (firstIsBackground || (srcStrip && srcStrip->isGfx())) {
+    if (firstIsBackground) {
         sl.posX = 0.0f;
         sl.posY = 0.0f;
         sl.width = static_cast<float>(mw);
         sl.height = static_cast<float>(mh);
         sl.borderSize = 0;
     } else {
-        sl.posX = std::round(mw * 0.64f);
-        sl.posY = std::round(mh * 0.62f);
+        const float offset = static_cast<float>(((m_workingLayers.size() - 1) % 4) * 24);
         sl.width = std::round(mw * 0.33f);
         sl.height = std::round(mh * 0.33f);
+        sl.posX = std::clamp(std::round(mw * 0.64f) - offset, 0.0f, std::max(0.0f, mw - sl.width));
+        sl.posY = std::clamp(std::round(mh * 0.62f) - offset, 0.0f, std::max(0.0f, mh - sl.height));
         sl.borderSize = 3;
     }
     sl.zIndex = static_cast<int>(m_workingLayers.size() + 1);
     m_workingLayers.push_back(sl);
     refreshSubLayerList();
+    applyWorkingLayers(0);
+}
+
+void ChannelSettingsDialog::onLayerSourceComboChanged(int index) {
+    if (m_updatingLayerControls || m_loadingUi || index < 0)
+        return;
+    const int row = ui->listSubLayers->currentRow();
+    if (row < 0 || row >= static_cast<int>(m_workingLayers.size()))
+        return;
+
+    auto &sl = m_workingLayers[static_cast<size_t>(row)];
+    const QString data = ui->comboLayerSource->itemData(index).toString();
+    if (data.isEmpty()) {
+        sl.sourceChannelId.clear();
+        sl.imagePath.clear();
+    } else if (data.startsWith(QLatin1String("__IMG__:"))) {
+        sl.imagePath = data.mid(8);
+        sl.sourceChannelId.clear();
+    } else {
+        sl.sourceChannelId = data;
+        sl.imagePath.clear();
+    }
+
+    // Update native aspect reference for future resize drags WITHOUT altering current layer scale/position
+    if (ui->chkLayerLockAspect->isChecked()) {
+        m_selectedLayerAspect = std::max(0.05, resolveNativeLayerAspect(sl));
+    }
+    syncControlsAndListForLayer(row);
+    if (QListWidgetItem *item = ui->listSubLayers->item(row)) {
+        item->setToolTip(sl.imagePath);
+    }
+    applyWorkingLayers(0);
+}
+
+void ChannelSettingsDialog::onAssignLayerImageClicked() {
+    const int row = ui->listSubLayers->currentRow();
+    if (row < 0 || row >= static_cast<int>(m_workingLayers.size()))
+        return;
+
+    const QString path = QFileDialog::getOpenFileName(
+        this,
+        tr("Select Image for Layer %1").arg(row + 1),
+        QString(),
+        tr("Images (*.png *.webp *.jpg *.jpeg *.bmp *.tga *.gif);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
+    if (path.isEmpty())
+        return;
+
+    auto &sl = m_workingLayers[static_cast<size_t>(row)];
+    sl.imagePath = path;
+    sl.sourceChannelId.clear();
+
+    if (ui->chkLayerLockAspect->isChecked()) {
+        m_selectedLayerAspect = std::max(0.05, resolveNativeLayerAspect(sl));
+    }
+    populateLayerSourceCombo(row);
+    syncControlsAndListForLayer(row);
+    if (QListWidgetItem *item = ui->listSubLayers->item(row)) {
+        item->setToolTip(sl.imagePath);
+    }
     applyWorkingLayers(0);
 }
 
@@ -975,7 +1117,9 @@ void ChannelSettingsDialog::onAddImageSubLayer() {
         this,
         tr("Add Image Layer"),
         QString(),
-        tr("Images (*.png *.webp *.jpg *.jpeg *.bmp *.tga *.gif);;All Files (*.*)"));
+        tr("Images (*.png *.webp *.jpg *.jpeg *.bmp *.tga *.gif);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (path.isEmpty())
         return;
 
@@ -1017,16 +1161,48 @@ void ChannelSettingsDialog::onMoveSubLayerDown() {
 void ChannelSettingsDialog::onRemoveSubLayer() {
     const int row = ui->listSubLayers->currentRow();
     if (row >= 0 && row < static_cast<int>(m_workingLayers.size())) {
+        const QString layerLabel = QString("Layer %1 (%2)")
+                                       .arg(row + 1)
+                                       .arg(subLayerDisplayName(m_workingLayers[static_cast<size_t>(row)]));
+        const auto ans = QMessageBox::question(
+            this,
+            tr("Remove Scene Layer"),
+            tr("Remove %1 from this scene?").arg(layerLabel),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No);
+        if (ans != QMessageBox::Yes)
+            return;
+
         m_workingLayers.erase(m_workingLayers.begin() + row);
         refreshSubLayerList();
         applyWorkingLayers(0);
+        if (m_workingLayers.empty()) {
+            m_sceneFrameImage = QImage();
+            m_scenePixelBuffer.clear();
+            requestSceneCanvasRepaint();
+        }
     }
 }
 
 void ChannelSettingsDialog::onClearSubLayers() {
+    if (m_workingLayers.empty())
+        return;
+
+    const auto ans = QMessageBox::question(
+        this,
+        tr("Clear All Scene Layers"),
+        tr("Remove all %1 layer(s) from this scene?").arg(m_workingLayers.size()),
+        QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::No);
+    if (ans != QMessageBox::Yes)
+        return;
+
     m_workingLayers.clear();
     refreshSubLayerList();
     applyWorkingLayers(0);
+    m_sceneFrameImage = QImage();
+    m_scenePixelBuffer.clear();
+    requestSceneCanvasRepaint();
 }
 
 double ChannelSettingsDialog::resolveNativeLayerAspect(const SceneSubLayer &sl) const {
@@ -1075,11 +1251,15 @@ double ChannelSettingsDialog::resolveNativeLayerAspect(const SceneSubLayer &sl) 
 
 void ChannelSettingsDialog::onSubLayerSelectionChanged(int row) {
     const bool valid = (row >= 0 && row < static_cast<int>(m_workingLayers.size()));
+    ui->comboLayerSource->setEnabled(valid);
+    ui->btnAssignLayerImage->setEnabled(valid);
     ui->groupLayerGeometry->setEnabled(valid);
     ui->groupLayerCrop->setEnabled(valid);
     ui->groupLayerBorder->setEnabled(valid);
+    populateLayerSourceCombo(row);
     if (!valid) {
         updateBorderColorButtons();
+        requestSceneCanvasRepaint();
         return;
     }
 
@@ -1105,6 +1285,7 @@ void ChannelSettingsDialog::onSubLayerSelectionChanged(int row) {
     setSliderSpinValue(ui->sliderCropB, ui->spinCropB, static_cast<int>(std::round(sl.cropBottom * 100.0f)));
     m_updatingLayerControls = false;
     updateBorderColorButtons();
+    requestSceneCanvasRepaint();
 }
 
 void ChannelSettingsDialog::onSubLayerEdited() {
@@ -1182,18 +1363,30 @@ void ChannelSettingsDialog::applyQuickRect(float nx, float ny, float nw, float n
         sl.height = std::round(boxH);
     }
     onSubLayerSelectionChanged(row);
+    syncControlsAndListForLayer(row);
     applyWorkingLayers(0);
 }
 
 void ChannelSettingsDialog::applyWorkingLayers(int animateDurationMs) {
     if (!m_strip || !m_engine)
         return;
+    bool hasAnyAssignedSource = false;
     for (size_t i = 0; i < m_workingLayers.size(); ++i) {
         if (m_workingLayers[i].layerId.isEmpty())
             m_workingLayers[i].layerId = QString("sub_%1").arg(i + 1);
         m_workingLayers[i].zIndex = static_cast<int>(i + 1);
+        if (!m_workingLayers[i].imagePath.isEmpty() ||
+            (!m_workingLayers[i].sourceChannelId.isEmpty() &&
+             m_engine->findChannel(m_workingLayers[i].sourceChannelId) != nullptr)) {
+            hasAnyAssignedSource = true;
+        }
     }
     m_engine->applyChannelSubLayers(m_strip, m_workingLayers, animateDurationMs);
+    if (!hasAnyAssignedSource) {
+        m_sceneFrameImage = QImage();
+        m_scenePixelBuffer.clear();
+    }
+    requestSceneCanvasRepaint();
     emit channelModified();
 }
 
@@ -1228,9 +1421,10 @@ void ChannelSettingsDialog::onResetColor() {
         return;
     const bool prevActive = (m_strip->colorProcessor() && m_strip->colorProcessor()->isEnabled());
     if (LColor *c = m_strip->colorProcessor()) {
-        c->reset();
+        c->applyPreset(LColor::Preset_Neutral);
+        c->clearLUT();
+        c->setLUTMix(1.0f);
     }
-    m_strip->setColorGradingEnabled(false);
     syncColorPipelineAndNotify(prevActive);
     loadFromStrip();
 }
@@ -1239,7 +1433,9 @@ void ChannelSettingsDialog::onLoadLut() {
     if (!m_strip || !m_strip->supportsColorAndKey())
         return;
     const QString path = QFileDialog::getOpenFileName(
-        this, tr("Load 3D LUT"), QString(), tr("Cube 3D LUT (*.cube);;All Files (*.*)"));
+        this, tr("Load 3D LUT"), QString(), tr("Cube 3D LUT (*.cube);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (path.isEmpty())
         return;
 
@@ -1247,10 +1443,6 @@ void ChannelSettingsDialog::onLoadLut() {
     LColor *c = m_strip->ensureColorProcessor();
     if (c && c->loadLUT(path.toStdString())) {
         ui->editLutPath->setText(path);
-        m_strip->setColorGradingEnabled(true);
-        ui->chkColorEnabled->blockSignals(true);
-        ui->chkColorEnabled->setChecked(true);
-        ui->chkColorEnabled->blockSignals(false);
         syncColorPipelineAndNotify(prevActive);
     }
 }
@@ -1293,10 +1485,11 @@ void ChannelSettingsDialog::onApplyChromaKey() {
     LColor *c = m_strip->ensureColorProcessor();
     if (!c)
         return;
+    const QColor rgb = m_chromaColor.toRgb();
     c->setChromaKeyEnabled(enable);
-    c->setChromaKeyColor(static_cast<float>(m_chromaColor.redF()),
-                         static_cast<float>(m_chromaColor.greenF()),
-                         static_cast<float>(m_chromaColor.blueF()));
+    c->setChromaKeyColor(static_cast<float>(rgb.red()) / 255.0f,
+                         static_cast<float>(rgb.green()) / 255.0f,
+                         static_cast<float>(rgb.blue()) / 255.0f);
     c->setChromaKeySimilarity(static_cast<float>(ui->spinChromaSimilarity->value()) / 100.0f);
     c->setChromaKeySmoothness(static_cast<float>(ui->spinChromaSmoothness->value()) / 100.0f);
     c->setChromaKeySpill(static_cast<float>(ui->spinChromaSpill->value()) / 100.0f);
@@ -1321,4 +1514,800 @@ void ChannelSettingsDialog::onApplyLumaKey() {
     c->setLumaKeySoftness(static_cast<float>(ui->spinLumaSoftness->value()) / 100.0f);
     c->setLumaKeyInvert(ui->chkLumaInvert->isChecked());
     syncColorPipelineAndNotify(prevActive);
+}
+
+// ============================================================================
+// Interactive Scene Layer Canvas Editor
+// ============================================================================
+
+namespace {
+enum SceneHandleIndex {
+    HandleTL = 0,
+    HandleT  = 1,
+    HandleTR = 2,
+    HandleR  = 3,
+    HandleBR = 4,
+    HandleB  = 5,
+    HandleBL = 6,
+    HandleL  = 7
+};
+
+static std::array<QPointF, 8> computeHandlePoints(const QRectF &r) {
+    return {{
+        r.topLeft(),
+        QPointF(r.center().x(), r.top()),
+        r.topRight(),
+        QPointF(r.right(), r.center().y()),
+        r.bottomRight(),
+        QPointF(r.center().x(), r.bottom()),
+        r.bottomLeft(),
+        QPointF(r.left(), r.center().y())
+    }};
+}
+
+static Qt::CursorShape cursorForHandle(int handleIdx) {
+    switch (handleIdx) {
+    case HandleTL:
+    case HandleBR:
+        return Qt::SizeFDiagCursor;
+    case HandleTR:
+    case HandleBL:
+        return Qt::SizeBDiagCursor;
+    case HandleL:
+    case HandleR:
+        return Qt::SizeHorCursor;
+    case HandleT:
+    case HandleB:
+        return Qt::SizeVerCursor;
+    default:
+        return Qt::ArrowCursor;
+    }
+}
+} // namespace
+
+void ChannelSettingsDialog::initSceneCanvasPreview() {
+    if (!m_strip || !m_strip->isScene() || !ui->sceneCanvasViewport) {
+        detachSceneCanvasPreview();
+        return;
+    }
+
+    if (!m_sceneFrameReader) {
+        m_sceneFrameReader = std::make_unique<LFrame>();
+    }
+
+    LObject *src = m_strip->outputObject();
+    if (src != m_boundSceneObject) {
+        m_sceneFrameReader->readerObject(src);
+        m_boundSceneObject = src;
+    }
+
+    if (m_sceneFrameTimer && !m_sceneFrameTimer->isActive()) {
+        m_sceneFrameTimer->start();
+    }
+    pollSceneCanvasFrame();
+    requestSceneCanvasRepaint();
+}
+
+void ChannelSettingsDialog::detachSceneCanvasPreview() {
+    if (m_sceneFrameTimer) {
+        m_sceneFrameTimer->stop();
+    }
+    if (m_sceneFrameReader && m_boundSceneObject != nullptr) {
+        m_sceneFrameReader->readerObject(nullptr);
+    }
+    m_boundSceneObject = nullptr;
+}
+
+void ChannelSettingsDialog::pollSceneCanvasFrame() {
+    if (!isVisible() || !ui->sceneCanvasViewport ||
+        ui->stackedSections->currentIndex() != SectionSceneLayers ||
+        !m_strip || !m_strip->isScene() || !m_sceneFrameReader) {
+        return;
+    }
+
+    LObject *src = m_strip->outputObject();
+    if (src != m_boundSceneObject) {
+        m_sceneFrameReader->readerObject(src);
+        m_boundSceneObject = src;
+    }
+
+    if (m_workingLayers.empty()) {
+        if (!m_sceneFrameImage.isNull()) {
+            m_sceneFrameImage = QImage();
+            m_scenePixelBuffer.clear();
+            requestSceneCanvasRepaint();
+        }
+        return;
+    }
+
+    LFrame::Video v = m_sceneFrameReader->getVideo();
+    if (!v.isValid() || v.linesize < v.width * 4)
+        return;
+
+    const size_t minBytes = static_cast<size_t>(v.linesize) * static_cast<size_t>(v.height);
+    if (v.data.size() < minBytes)
+        return;
+
+    m_scenePixelBuffer = std::move(v.data);
+    m_sceneFrameImage = QImage(m_scenePixelBuffer.data(),
+                               v.width,
+                               v.height,
+                               v.linesize,
+                               QImage::Format_RGBA8888);
+    requestSceneCanvasRepaint();
+}
+
+void ChannelSettingsDialog::requestSceneCanvasRepaint() {
+    if (ui->sceneCanvasViewport) {
+        ui->sceneCanvasViewport->update();
+    }
+}
+
+QRectF ChannelSettingsDialog::sceneStageRect() const {
+    if (!ui->sceneCanvasViewport)
+        return QRectF(0.0, 0.0, 320.0, 180.0);
+
+    const int mw = (m_engine && m_engine->videoFormat().width > 0) ? m_engine->videoFormat().width : 1920;
+    const int mh = (m_engine && m_engine->videoFormat().height > 0) ? m_engine->videoFormat().height : 1080;
+    const double canvasAspect = static_cast<double>(mw) / static_cast<double>(mh);
+    const double viewW = std::max(1, ui->sceneCanvasViewport->width());
+    const double viewH = std::max(1, ui->sceneCanvasViewport->height());
+
+    double stageW = viewW;
+    double stageH = viewH;
+    if ((viewW / viewH) > canvasAspect) {
+        stageW = viewH * canvasAspect;
+    } else {
+        stageH = viewW / canvasAspect;
+    }
+    return QRectF((viewW - stageW) * 0.5, (viewH - stageH) * 0.5, stageW, stageH);
+}
+
+QRectF ChannelSettingsDialog::layerToWidgetRect(const SceneSubLayer &sl,
+                                                const QRectF &stageRect,
+                                                int mw,
+                                                int mh) const {
+    const double sx = stageRect.width() / std::max(1, mw);
+    const double sy = stageRect.height() / std::max(1, mh);
+    return QRectF(stageRect.left() + sl.posX * sx,
+                  stageRect.top() + sl.posY * sy,
+                  sl.width * sx,
+                  sl.height * sy);
+}
+
+int ChannelSettingsDialog::hitTestSceneHandle(const QRectF &layerRect, const QPointF &pt) const {
+    const auto handles = computeHandlePoints(layerRect);
+    constexpr double kHitRadius = 8.0;
+    int bestIdx = -1;
+    double bestDistSq = kHitRadius * kHitRadius;
+    for (int i = 0; i < 8; ++i) {
+        const double dx = pt.x() - handles[static_cast<size_t>(i)].x();
+        const double dy = pt.y() - handles[static_cast<size_t>(i)].y();
+        const double d2 = dx * dx + dy * dy;
+        if (d2 <= bestDistSq) {
+            bestDistSq = d2;
+            bestIdx = i;
+        }
+    }
+    return bestIdx;
+}
+
+int ChannelSettingsDialog::hitTestSceneLayer(const QPointF &pt,
+                                             const QRectF &stageRect,
+                                             int mw,
+                                             int mh) const {
+    int topmostHit = -1;
+    for (int i = static_cast<int>(m_workingLayers.size()) - 1; i >= 0; --i) {
+        const QRectF lr = layerToWidgetRect(m_workingLayers[static_cast<size_t>(i)], stageRect, mw, mh);
+        if (lr.adjusted(-3.0, -3.0, 3.0, 3.0).contains(pt)) {
+            topmostHit = i;
+            break;
+        }
+    }
+
+    // If the topmost hit is a full-canvas overlay (e.g. full-screen GFX) and the
+    // user currently selected a smaller sub-layer underneath in the layer list,
+    // allow dragging that selected sub-layer directly when clicking inside it.
+    const int selRow = ui->listSubLayers ? ui->listSubLayers->currentRow() : -1;
+    if (topmostHit >= 0 && selRow >= 0 && selRow != topmostHit &&
+        selRow < static_cast<int>(m_workingLayers.size())) {
+        const auto &topLayer = m_workingLayers[static_cast<size_t>(topmostHit)];
+        const bool topIsFullCanvas =
+            (std::abs(topLayer.posX) <= 2.0f && std::abs(topLayer.posY) <= 2.0f &&
+             topLayer.width >= mw * 0.98f && topLayer.height >= mh * 0.98f);
+        if (topIsFullCanvas) {
+            const QRectF selRect = layerToWidgetRect(m_workingLayers[static_cast<size_t>(selRow)], stageRect, mw, mh);
+            if (selRect.adjusted(-3.0, -3.0, 3.0, 3.0).contains(pt)) {
+                return selRow;
+            }
+        }
+    }
+    return topmostHit;
+}
+
+void ChannelSettingsDialog::syncControlsAndListForLayer(int row) {
+    if (row < 0 || row >= static_cast<int>(m_workingLayers.size()))
+        return;
+
+    const auto &sl = m_workingLayers[static_cast<size_t>(row)];
+    m_updatingLayerControls = true;
+    setSliderSpinValue(ui->sliderLayerX, ui->spinLayerX, static_cast<int>(std::round(sl.posX)));
+    setSliderSpinValue(ui->sliderLayerY, ui->spinLayerY, static_cast<int>(std::round(sl.posY)));
+    setSliderSpinValue(ui->sliderLayerW, ui->spinLayerW, std::max(32, static_cast<int>(std::round(sl.width))));
+    setSliderSpinValue(ui->sliderLayerH, ui->spinLayerH, std::max(32, static_cast<int>(std::round(sl.height))));
+    m_updatingLayerControls = false;
+
+    if (QListWidgetItem *item = ui->listSubLayers->item(row)) {
+        item->setText(
+            QString("Layer %1: %2  (%3x%4 @ %5,%6)")
+                .arg(row + 1)
+                .arg(subLayerDisplayName(sl))
+                .arg(static_cast<int>(std::round(sl.width)))
+                .arg(static_cast<int>(std::round(sl.height)))
+                .arg(static_cast<int>(std::round(sl.posX)))
+                .arg(static_cast<int>(std::round(sl.posY))));
+    }
+}
+
+void ChannelSettingsDialog::setSceneViewportCursor(Qt::CursorShape shape) {
+    if (ui->sceneCanvasViewport) {
+        ui->sceneCanvasViewport->setCursor(shape);
+    }
+}
+
+void ChannelSettingsDialog::updateSceneOverlayCursor(const QPointF &pt) {
+    if (!ui->sceneCanvasViewport)
+        return;
+
+    const int mw = (m_engine && m_engine->videoFormat().width > 0) ? m_engine->videoFormat().width : 1920;
+    const int mh = (m_engine && m_engine->videoFormat().height > 0) ? m_engine->videoFormat().height : 1080;
+    const QRectF stageRect = sceneStageRect();
+    const int selRow = ui->listSubLayers->currentRow();
+
+    int newHoverHandle = -1;
+    int newHoverLayer = -1;
+
+    if (selRow >= 0 && selRow < static_cast<int>(m_workingLayers.size())) {
+        const QRectF selRect = layerToWidgetRect(m_workingLayers[static_cast<size_t>(selRow)], stageRect, mw, mh);
+        newHoverHandle = hitTestSceneHandle(selRect, pt);
+    }
+
+    if (newHoverHandle >= 0) {
+        setSceneViewportCursor(cursorForHandle(newHoverHandle));
+    } else {
+        newHoverLayer = hitTestSceneLayer(pt, stageRect, mw, mh);
+        if (newHoverLayer >= 0) {
+            setSceneViewportCursor(newHoverLayer == selRow ? Qt::SizeAllCursor : Qt::PointingHandCursor);
+        } else {
+            setSceneViewportCursor(Qt::ArrowCursor);
+        }
+    }
+
+    if (newHoverHandle != m_canvasHoverHandle || newHoverLayer != m_canvasHoverLayer) {
+        m_canvasHoverHandle = newHoverHandle;
+        m_canvasHoverLayer = newHoverLayer;
+        requestSceneCanvasRepaint();
+    }
+}
+
+void ChannelSettingsDialog::paintSceneCanvas(QWidget *viewport) {
+    if (!viewport)
+        return;
+
+    QPainter p(viewport);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::TextAntialiasing, true);
+
+    const int mw = (m_engine && m_engine->videoFormat().width > 0) ? m_engine->videoFormat().width : 1920;
+    const int mh = (m_engine && m_engine->videoFormat().height > 0) ? m_engine->videoFormat().height : 1080;
+    const QRect fullRect = viewport->rect();
+    const QRectF stageRect = sceneStageRect();
+    const QRect stageI = stageRect.toAlignedRect();
+
+    // Outer letterbox / pillarbox backdrop
+    p.fillRect(fullRect, QColor(7, 10, 18));
+
+    // Stage: alpha checkerboard + composited LMixer RGBA frame (now2gfx single-QWidget approach)
+    p.save();
+    p.setClipRect(stageRect);
+    constexpr int kCell = 16;
+    const QColor cellDark(14, 20, 32);
+    const QColor cellLight(24, 33, 50);
+    for (int y = stageI.top(); y < stageI.bottom(); y += kCell) {
+        const int cy = (y - stageI.top()) / kCell;
+        for (int x = stageI.left(); x < stageI.right(); x += kCell) {
+            const int cx = (x - stageI.left()) / kCell;
+            p.fillRect(QRect(x, y, kCell, kCell), ((cx + cy) % 2 == 0) ? cellLight : cellDark);
+        }
+    }
+
+    if (!m_workingLayers.empty() && !m_sceneFrameImage.isNull()) {
+        // LMixer's OpenGL FBO readback is bottom-up (isGpuFlipped() == true); flip Y during blit
+        p.save();
+        p.translate(stageRect.left(), stageRect.bottom());
+        p.scale(1.0, -1.0);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        p.drawImage(QRectF(0.0, 0.0, stageRect.width(), stageRect.height()),
+                    m_sceneFrameImage,
+                    QRectF(0.0, 0.0, m_sceneFrameImage.width(), m_sceneFrameImage.height()));
+        p.restore();
+    } else if (m_workingLayers.empty()) {
+        p.setPen(QColor(148, 163, 184, 210));
+        QFont hintFont = p.font();
+        hintFont.setPointSize(9);
+        hintFont.setBold(true);
+        p.setFont(hintFont);
+        p.drawText(stageRect, Qt::AlignCenter,
+                   tr("Click '+ Add Layer' to create a layer, then choose its source in 'Layer Input'\n"
+                      "Drag on canvas to move • Drag handles or scroll wheel to resize"));
+    }
+
+    // Placeholder backdrop for unassigned layers so empty slots are clearly visible on canvas
+    for (int i = 0; i < static_cast<int>(m_workingLayers.size()); ++i) {
+        const auto &sl = m_workingLayers[static_cast<size_t>(i)];
+        if (sl.imagePath.isEmpty() && sl.sourceChannelId.isEmpty()) {
+            const QRectF lr = layerToWidgetRect(sl, stageRect, mw, mh);
+            p.fillRect(lr, QColor(30, 58, 138, 64));
+            if (lr.width() > 90.0 && lr.height() > 36.0) {
+                p.setPen(QColor(191, 219, 254, 220));
+                QFont phf = p.font();
+                phf.setPointSize(9);
+                phf.setBold(true);
+                p.setFont(phf);
+                p.drawText(lr.adjusted(8.0, 4.0, -8.0, -4.0), Qt::AlignCenter,
+                           tr("Layer %1\nSelect Source in 'Layer Input'").arg(i + 1));
+            }
+        }
+    }
+
+    // Subtle broadcast center ticks on stage edges
+    p.setPen(QPen(QColor(255, 255, 255, 55), 1.0));
+    const double midStageX = stageRect.center().x();
+    const double midStageY = stageRect.center().y();
+    p.drawLine(QPointF(midStageX, stageRect.top()), QPointF(midStageX, stageRect.top() + 10.0));
+    p.drawLine(QPointF(midStageX, stageRect.bottom() - 10.0), QPointF(midStageX, stageRect.bottom()));
+    p.drawLine(QPointF(stageRect.left(), midStageY), QPointF(stageRect.left() + 10.0, midStageY));
+    p.drawLine(QPointF(stageRect.right() - 10.0, midStageY), QPointF(stageRect.right(), midStageY));
+    p.restore();
+
+    // Stage frame
+    p.setPen(QPen(QColor(71, 85, 105, 210), 1.0));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(stageRect.adjusted(0.5, 0.5, -0.5, -0.5));
+
+    const int selRow = ui->listSubLayers->currentRow();
+    QFont badgeFont = p.font();
+    badgeFont.setPointSize(8);
+    badgeFont.setBold(true);
+    p.setFont(badgeFont);
+    const QFontMetrics fm(badgeFont);
+
+    // Non-selected layer guides & pills
+    for (int i = 0; i < static_cast<int>(m_workingLayers.size()); ++i) {
+        if (i == selRow)
+            continue;
+        const auto &sl = m_workingLayers[static_cast<size_t>(i)];
+        const QRectF lr = layerToWidgetRect(sl, stageRect, mw, mh);
+        const bool hovered = (i == m_canvasHoverLayer && m_canvasDragMode == 0);
+
+        p.setPen(QPen(hovered ? QColor(56, 189, 248, 235) : QColor(148, 163, 184, 135),
+                      hovered ? 1.5 : 1.0,
+                      hovered ? Qt::SolidLine : Qt::DashLine));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(lr);
+
+        const QString tag = QString("#%1 %2").arg(i + 1).arg(subLayerDisplayName(sl));
+        const double tw = std::min(lr.width() - 6.0, static_cast<double>(fm.horizontalAdvance(tag) + 12));
+        if (tw > 24.0 && lr.height() > 18.0) {
+            const QRectF pill(lr.left() + 3.0, lr.top() + 3.0, tw, 16.0);
+            p.setPen(QPen(hovered ? QColor(56, 189, 248, 200) : QColor(71, 85, 105, 180), 1.0));
+            p.setBrush(QColor(15, 23, 42, 195));
+            p.drawRoundedRect(pill, 3.0, 3.0);
+            p.setPen(hovered ? QColor(224, 242, 254) : QColor(203, 213, 225));
+            p.drawText(pill.adjusted(5.0, 0.0, -5.0, 0.0), Qt::AlignVCenter | Qt::AlignLeft,
+                       fm.elidedText(tag, Qt::ElideRight, std::max(8, static_cast<int>(pill.width()) - 10)));
+        }
+    }
+
+    // Magnetic snap alignment lines while dragging
+    if (m_canvasDragMode != 0) {
+        p.setPen(QPen(QColor(251, 146, 60, 225), 1.2, Qt::DashLine));
+        if (m_snapActiveX) {
+            const double sx = stageRect.left() + (m_snapCanvasX / std::max(1, mw)) * stageRect.width();
+            p.drawLine(QPointF(sx, stageRect.top()), QPointF(sx, stageRect.bottom()));
+        }
+        if (m_snapActiveY) {
+            const double sy = stageRect.top() + (m_snapCanvasY / std::max(1, mh)) * stageRect.height();
+            p.drawLine(QPointF(stageRect.left(), sy), QPointF(stageRect.right(), sy));
+        }
+    }
+
+    // Selected layer box, 8 handles, and HUD pill (now2gfx style)
+    if (selRow >= 0 && selRow < static_cast<int>(m_workingLayers.size())) {
+        const auto &sl = m_workingLayers[static_cast<size_t>(selRow)];
+        const QRectF lr = layerToWidgetRect(sl, stageRect, mw, mh);
+
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(0, 162, 232), 1.6, Qt::SolidLine));
+        p.drawRect(lr);
+
+        const auto handles = computeHandlePoints(lr);
+        for (int h = 0; h < 8; ++h) {
+            const bool activeH = (m_canvasDragMode == h + 2) || (m_canvasDragMode == 0 && m_canvasHoverHandle == h);
+            const double hs = activeH ? 9.0 : 8.0;
+            const QPointF hp = handles[static_cast<size_t>(h)];
+            p.setPen(QPen(QColor(15, 23, 42), 1.0));
+            p.setBrush(activeH ? QColor(251, 146, 60) : QColor(255, 255, 255));
+            const bool isEdgeMid = (h == HandleT || h == HandleR || h == HandleB || h == HandleL);
+            if (isEdgeMid) {
+                const QPointF diamond[4] = {
+                    QPointF(hp.x(), hp.y() - hs * 0.5),
+                    QPointF(hp.x() + hs * 0.5, hp.y()),
+                    QPointF(hp.x(), hp.y() + hs * 0.5),
+                    QPointF(hp.x() - hs * 0.5, hp.y())
+                };
+                p.drawPolygon(diamond, 4);
+            } else {
+                p.drawRect(QRectF(hp.x() - hs * 0.5, hp.y() - hs * 0.5, hs, hs));
+            }
+        }
+
+        const QString hudText = QString("L%1: %2   •   %3,%4   %5×%6")
+                                    .arg(selRow + 1)
+                                    .arg(subLayerDisplayName(sl))
+                                    .arg(static_cast<int>(std::round(sl.posX)))
+                                    .arg(static_cast<int>(std::round(sl.posY)))
+                                    .arg(static_cast<int>(std::round(sl.width)))
+                                    .arg(static_cast<int>(std::round(sl.height)));
+        const double pillW = std::min(stageRect.width() - 12.0, static_cast<double>(fm.horizontalAdvance(hudText) + 16));
+        double pillX = std::clamp(lr.left(), stageRect.left() + 4.0, std::max(stageRect.left() + 4.0, stageRect.right() - pillW - 4.0));
+        double pillY = (lr.top() >= stageRect.top() + 24.0) ? (lr.top() - 22.0) : (lr.top() + 4.0);
+        pillY = std::clamp(pillY, stageRect.top() + 4.0, std::max(stageRect.top() + 4.0, stageRect.bottom() - 22.0));
+
+        const QRectF hudRect(pillX, pillY, pillW, 19.0);
+        p.setPen(QPen(QColor(0, 162, 232, 210), 1.0));
+        p.setBrush(QColor(15, 23, 42, 215));
+        p.drawRoundedRect(hudRect, 3.5, 3.5);
+        p.setPen(QColor(241, 245, 249));
+        p.drawText(hudRect.adjusted(6.0, 0.0, -6.0, 0.0), Qt::AlignVCenter | Qt::AlignLeft,
+                   fm.elidedText(hudText, Qt::ElideMiddle, std::max(8, static_cast<int>(hudRect.width()) - 12)));
+    }
+
+    // Format badge in top-right corner of stage
+    const QString resTag = QString("%1×%2").arg(mw).arg(mh);
+    const QRectF resRect(stageRect.right() - fm.horizontalAdvance(resTag) - 16.0,
+                         stageRect.top() + 5.0,
+                         fm.horizontalAdvance(resTag) + 11.0,
+                         16.0);
+    if (resRect.left() > stageRect.left() + 40.0) {
+        p.setPen(QPen(QColor(71, 85, 105, 180), 1.0));
+        p.setBrush(QColor(15, 23, 42, 185));
+        p.drawRoundedRect(resRect, 3.0, 3.0);
+        p.setPen(QColor(148, 163, 184));
+        p.drawText(resRect, Qt::AlignCenter, resTag);
+    }
+}
+
+bool ChannelSettingsDialog::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == ui->sceneCanvasViewport && ui->sceneCanvasViewport != nullptr) {
+        if (event->type() == QEvent::Paint) {
+            paintSceneCanvas(ui->sceneCanvasViewport);
+            return true;
+        }
+
+        switch (event->type()) {
+        case QEvent::Leave: {
+            if (m_canvasDragMode == 0 &&
+                (m_canvasHoverHandle != -1 || m_canvasHoverLayer != -1)) {
+                m_canvasHoverHandle = -1;
+                m_canvasHoverLayer = -1;
+                requestSceneCanvasRepaint();
+            }
+            return false;
+        }
+        case QEvent::MouseButtonPress: {
+            auto *me = static_cast<QMouseEvent *>(event);
+            if (me->button() != Qt::LeftButton || !m_engine)
+                return false;
+
+            ui->sceneCanvasViewport->setFocus();
+            const QPointF pt = me->position();
+            const int mw = std::max(320, m_engine->videoFormat().width);
+            const int mh = std::max(180, m_engine->videoFormat().height);
+            const QRectF stageRect = sceneStageRect();
+
+            int selRow = ui->listSubLayers->currentRow();
+            if (selRow >= 0 && selRow < static_cast<int>(m_workingLayers.size())) {
+                const QRectF selRect = layerToWidgetRect(m_workingLayers[static_cast<size_t>(selRow)], stageRect, mw, mh);
+                const int handleHit = hitTestSceneHandle(selRect, pt);
+                if (handleHit >= 0) {
+                    m_canvasDragMode = handleHit + 2;
+                    m_canvasDragStartMouse = pt;
+                    m_canvasDragStartLayer = m_workingLayers[static_cast<size_t>(selRow)];
+                    m_canvasDragAspect = (m_canvasDragStartLayer.height > 1.0f)
+                                             ? (static_cast<double>(m_canvasDragStartLayer.width) /
+                                                static_cast<double>(m_canvasDragStartLayer.height))
+                                             : std::max(0.05, m_selectedLayerAspect);
+                    if (ui->chkLayerLockAspect->isChecked()) {
+                        m_canvasDragAspect = std::max(0.05, resolveNativeLayerAspect(m_canvasDragStartLayer));
+                    }
+                    m_snapActiveX = false;
+                    m_snapActiveY = false;
+                    setSceneViewportCursor(cursorForHandle(handleHit));
+                    requestSceneCanvasRepaint();
+                    return true;
+                }
+            }
+
+            const int hitLayer = hitTestSceneLayer(pt, stageRect, mw, mh);
+            if (hitLayer >= 0) {
+                if (hitLayer != selRow) {
+                    ui->listSubLayers->setCurrentRow(hitLayer);
+                    selRow = hitLayer;
+                }
+                m_canvasDragMode = 1; // Move
+                m_canvasDragStartMouse = pt;
+                m_canvasDragStartLayer = m_workingLayers[static_cast<size_t>(selRow)];
+                m_snapActiveX = false;
+                m_snapActiveY = false;
+                setSceneViewportCursor(Qt::SizeAllCursor);
+                requestSceneCanvasRepaint();
+                return true;
+            }
+            return true;
+        }
+        case QEvent::MouseMove: {
+            auto *me = static_cast<QMouseEvent *>(event);
+            const QPointF pt = me->position();
+            if (m_canvasDragMode == 0) {
+                updateSceneOverlayCursor(pt);
+                return true;
+            }
+
+            const int selRow = ui->listSubLayers->currentRow();
+            if (!m_engine || selRow < 0 || selRow >= static_cast<int>(m_workingLayers.size())) {
+                m_canvasDragMode = 0;
+                return true;
+            }
+
+            const int mw = std::max(320, m_engine->videoFormat().width);
+            const int mh = std::max(180, m_engine->videoFormat().height);
+            const QRectF stageRect = sceneStageRect();
+            const double scaleX = static_cast<double>(mw) / std::max(1.0, stageRect.width());
+            const double scaleY = static_cast<double>(mh) / std::max(1.0, stageRect.height());
+            const float dx = static_cast<float>((pt.x() - m_canvasDragStartMouse.x()) * scaleX);
+            const float dy = static_cast<float>((pt.y() - m_canvasDragStartMouse.y()) * scaleY);
+            const bool allowSnap = !(me->modifiers() & Qt::AltModifier);
+            const float snapTolX = static_cast<float>(7.0 * scaleX);
+            const float snapTolY = static_cast<float>(7.0 * scaleY);
+
+            m_snapActiveX = false;
+            m_snapActiveY = false;
+            auto &sl = m_workingLayers[static_cast<size_t>(selRow)];
+
+            if (m_canvasDragMode == 1) {
+                float nx = m_canvasDragStartLayer.posX + dx;
+                float ny = m_canvasDragStartLayer.posY + dy;
+                const float w = m_canvasDragStartLayer.width;
+                const float h = m_canvasDragStartLayer.height;
+
+                if (allowSnap) {
+                    const std::array<std::pair<float, float>, 3> xTargets = {{
+                        {0.0f, 0.0f},
+                        {mw * 0.5f - w * 0.5f, mw * 0.5f},
+                        {static_cast<float>(mw) - w, static_cast<float>(mw)}
+                    }};
+                    float bestDx = snapTolX + 1.0f;
+                    for (const auto &t : xTargets) {
+                        const float d = std::abs(nx - t.first);
+                        if (d < bestDx && d <= snapTolX) {
+                            bestDx = d;
+                            nx = t.first;
+                            m_snapActiveX = true;
+                            m_snapCanvasX = t.second;
+                        }
+                    }
+
+                    const std::array<std::pair<float, float>, 3> yTargets = {{
+                        {0.0f, 0.0f},
+                        {mh * 0.5f - h * 0.5f, mh * 0.5f},
+                        {static_cast<float>(mh) - h, static_cast<float>(mh)}
+                    }};
+                    float bestDy = snapTolY + 1.0f;
+                    for (const auto &t : yTargets) {
+                        const float d = std::abs(ny - t.first);
+                        if (d < bestDy && d <= snapTolY) {
+                            bestDy = d;
+                            ny = t.first;
+                            m_snapActiveY = true;
+                            m_snapCanvasY = t.second;
+                        }
+                    }
+                }
+
+                sl.posX = std::clamp(std::round(nx), -static_cast<float>(mw), static_cast<float>(mw * 2));
+                sl.posY = std::clamp(std::round(ny), -static_cast<float>(mh), static_cast<float>(mh * 2));
+            } else {
+                const int handle = m_canvasDragMode - 2;
+                const float startL = m_canvasDragStartLayer.posX;
+                const float startT = m_canvasDragStartLayer.posY;
+                const float startR = startL + m_canvasDragStartLayer.width;
+                const float startB = startT + m_canvasDragStartLayer.height;
+                const float startCx = startL + m_canvasDragStartLayer.width * 0.5f;
+                const float startCy = startT + m_canvasDragStartLayer.height * 0.5f;
+
+                float newL = startL;
+                float newR = startR;
+                float newT = startT;
+                float newB = startB;
+
+                const bool moveLeft = (handle == HandleTL || handle == HandleL || handle == HandleBL);
+                const bool moveRight = (handle == HandleTR || handle == HandleR || handle == HandleBR);
+                const bool moveTop = (handle == HandleTL || handle == HandleT || handle == HandleTR);
+                const bool moveBottom = (handle == HandleBL || handle == HandleB || handle == HandleBR);
+
+                if (moveLeft) {
+                    newL = std::min(startR - 32.0f, startL + dx);
+                    if (allowSnap && std::abs(newL) <= snapTolX) {
+                        newL = 0.0f;
+                        m_snapActiveX = true;
+                        m_snapCanvasX = 0.0f;
+                    }
+                }
+                if (moveRight) {
+                    newR = std::max(startL + 32.0f, startR + dx);
+                    if (allowSnap && std::abs(newR - mw) <= snapTolX) {
+                        newR = static_cast<float>(mw);
+                        m_snapActiveX = true;
+                        m_snapCanvasX = static_cast<float>(mw);
+                    }
+                }
+                if (moveTop) {
+                    newT = std::min(startB - 32.0f, startT + dy);
+                    if (allowSnap && std::abs(newT) <= snapTolY) {
+                        newT = 0.0f;
+                        m_snapActiveY = true;
+                        m_snapCanvasY = 0.0f;
+                    }
+                }
+                if (moveBottom) {
+                    newB = std::max(startT + 32.0f, startB + dy);
+                    if (allowSnap && std::abs(newB - mh) <= snapTolY) {
+                        newB = static_cast<float>(mh);
+                        m_snapActiveY = true;
+                        m_snapCanvasY = static_cast<float>(mh);
+                    }
+                }
+
+                const bool lockAr = (ui->chkLayerLockAspect->isChecked()) ^
+                                    static_cast<bool>(me->modifiers() & Qt::ShiftModifier);
+                const double ar = std::max(0.05, m_canvasDragAspect);
+
+                float finalW = std::clamp(newR - newL, 32.0f, 3840.0f);
+                float finalH = std::clamp(newB - newT, 32.0f, 2160.0f);
+                float finalX = newL;
+                float finalY = newT;
+
+                if (lockAr) {
+                    if (handle == HandleL || handle == HandleR) {
+                        finalH = std::clamp(static_cast<float>(finalW / ar), 32.0f, 2160.0f);
+                        finalW = std::clamp(static_cast<float>(finalH * ar), 32.0f, 3840.0f);
+                        finalX = (handle == HandleL) ? (startR - finalW) : startL;
+                        finalY = startCy - finalH * 0.5f;
+                    } else if (handle == HandleT || handle == HandleB) {
+                        finalW = std::clamp(static_cast<float>(finalH * ar), 32.0f, 3840.0f);
+                        finalH = std::clamp(static_cast<float>(finalW / ar), 32.0f, 2160.0f);
+                        finalX = startCx - finalW * 0.5f;
+                        finalY = (handle == HandleT) ? (startB - finalH) : startT;
+                    } else {
+                        const double wFromH = finalH * ar;
+                        if (std::abs(dx) >= std::abs(dy * ar)) {
+                            finalH = std::clamp(static_cast<float>(finalW / ar), 32.0f, 2160.0f);
+                            finalW = std::clamp(static_cast<float>(finalH * ar), 32.0f, 3840.0f);
+                        } else {
+                            finalW = std::clamp(static_cast<float>(wFromH), 32.0f, 3840.0f);
+                            finalH = std::clamp(static_cast<float>(finalW / ar), 32.0f, 2160.0f);
+                        }
+                        finalX = moveLeft ? (startR - finalW) : startL;
+                        finalY = moveTop ? (startB - finalH) : startT;
+                    }
+                }
+
+                sl.posX = std::clamp(std::round(finalX), -1920.0f, 3840.0f);
+                sl.posY = std::clamp(std::round(finalY), -1080.0f, 2160.0f);
+                sl.width = std::clamp(std::round(finalW), 32.0f, 3840.0f);
+                sl.height = std::clamp(std::round(finalH), 32.0f, 2160.0f);
+            }
+
+            syncControlsAndListForLayer(selRow);
+            applyWorkingLayers(0);
+            return true;
+        }
+        case QEvent::MouseButtonRelease: {
+            auto *me = static_cast<QMouseEvent *>(event);
+            if (me->button() == Qt::LeftButton && m_canvasDragMode != 0) {
+                m_canvasDragMode = 0;
+                m_snapActiveX = false;
+                m_snapActiveY = false;
+                updateSceneOverlayCursor(me->position());
+                requestSceneCanvasRepaint();
+                return true;
+            }
+            return false;
+        }
+        case QEvent::Wheel: {
+            auto *we = static_cast<QWheelEvent *>(event);
+            const int selRow = ui->listSubLayers->currentRow();
+            if (!m_engine || selRow < 0 || selRow >= static_cast<int>(m_workingLayers.size()))
+                return false;
+
+            const int deltaY = we->angleDelta().y();
+            if (deltaY == 0)
+                return false;
+
+            auto &sl = m_workingLayers[static_cast<size_t>(selRow)];
+            const bool fine = (we->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier));
+            const float step = fine ? 0.015f : 0.05f;
+            const float factor = (deltaY > 0) ? (1.0f + step) : (1.0f - step);
+
+            const float cx = sl.posX + sl.width * 0.5f;
+            const float cy = sl.posY + sl.height * 0.5f;
+            const double ar = (sl.height > 1.0f) ? (static_cast<double>(sl.width) / static_cast<double>(sl.height)) : 16.0 / 9.0;
+
+            float newW = std::clamp(std::round(sl.width * factor), 32.0f, 3840.0f);
+            float newH = ui->chkLayerLockAspect->isChecked()
+                             ? std::clamp(static_cast<float>(std::round(newW / std::max(0.05, ar))), 32.0f, 2160.0f)
+                             : std::clamp(std::round(sl.height * factor), 32.0f, 2160.0f);
+            if (ui->chkLayerLockAspect->isChecked()) {
+                newW = std::clamp(static_cast<float>(std::round(newH * std::max(0.05, ar))), 32.0f, 3840.0f);
+            }
+
+            sl.width = newW;
+            sl.height = newH;
+            sl.posX = std::clamp(std::round(cx - newW * 0.5f), -1920.0f, 3840.0f);
+            sl.posY = std::clamp(std::round(cy - newH * 0.5f), -1080.0f, 2160.0f);
+
+            syncControlsAndListForLayer(selRow);
+            applyWorkingLayers(0);
+            we->accept();
+            return true;
+        }
+        case QEvent::KeyPress: {
+            auto *ke = static_cast<QKeyEvent *>(event);
+            const int selRow = ui->listSubLayers->currentRow();
+            if (selRow < 0 || selRow >= static_cast<int>(m_workingLayers.size()))
+                return false;
+
+            const float step = (ke->modifiers() & Qt::ShiftModifier) ? 10.0f : 1.0f;
+            auto &sl = m_workingLayers[static_cast<size_t>(selRow)];
+            switch (ke->key()) {
+            case Qt::Key_Left:
+                sl.posX = std::clamp(sl.posX - step, -1920.0f, 3840.0f);
+                break;
+            case Qt::Key_Right:
+                sl.posX = std::clamp(sl.posX + step, -1920.0f, 3840.0f);
+                break;
+            case Qt::Key_Up:
+                sl.posY = std::clamp(sl.posY - step, -1080.0f, 2160.0f);
+                break;
+            case Qt::Key_Down:
+                sl.posY = std::clamp(sl.posY + step, -1080.0f, 2160.0f);
+                break;
+            case Qt::Key_Delete:
+            case Qt::Key_Backspace:
+                onRemoveSubLayer();
+                return true;
+            default:
+                return false;
+            }
+            syncControlsAndListForLayer(selRow);
+            applyWorkingLayers(0);
+            return true;
+        }
+        default:
+            break;
+        }
+    }
+
+    return QDialog::eventFilter(watched, event);
 }

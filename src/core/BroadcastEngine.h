@@ -6,6 +6,7 @@
 #include <QStringList>
 #include <array>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -486,6 +487,19 @@ private:
     std::unique_ptr<LMultiview> m_multiview;
     MultiviewOrientation m_mvOrientation = MultiviewOrientation::TOP;
     bool m_multiviewWindowOpen = false;
+
+    struct AppliedAudioMixState {
+        bool valid = false;
+        LObject *trackSource = nullptr;
+        int trackGain = -1;
+        int trackDelayMs = -1;
+        bool effectivelyAudible = false;
+        AudioActiveMode audioMode = AudioActiveMode::Apv;
+        std::vector<std::pair<int, int>> effectiveRoutes;
+        std::array<int, 16> chGains{};
+        std::array<bool, 16> chMutes{};
+    };
+    std::map<QString, AppliedAudioMixState> m_appliedAudioStates;
 
     QString m_currentProjectPath;
 };

@@ -3,6 +3,11 @@
 
 #include <QColor>
 #include <QDialog>
+#include <QImage>
+#include <QPointF>
+#include <QRectF>
+#include <cstdint>
+#include <memory>
 #include <vector>
 #include "ChannelStrip.h"
 
@@ -13,8 +18,12 @@ class ChannelSettingsDialog;
 QT_END_NAMESPACE
 
 class BroadcastEngine;
+class LFrame;
+class LObject;
 class QSlider;
 class QSpinBox;
+class QTimer;
+class QWidget;
 
 class ChannelSettingsDialog : public QDialog {
     Q_OBJECT
@@ -37,6 +46,10 @@ public:
 signals:
     void channelModified();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+
 private slots:
     void onApplyName();
     void onChangeSourceClicked();
@@ -52,6 +65,8 @@ private slots:
     // Scene layer mixer
     void onAddSubLayer();
     void onAddImageSubLayer();
+    void onLayerSourceComboChanged(int index);
+    void onAssignLayerImageClicked();
     void onMoveSubLayerUp();
     void onMoveSubLayerDown();
     void onRemoveSubLayer();
@@ -76,6 +91,7 @@ private:
     void loadFromStrip();
     void refreshGfxPanel();
     void refreshSubLayerList();
+    void populateLayerSourceCombo(int row);
     QString nextSubLayerId() const;
     QString subLayerDisplayName(const SceneSubLayer &sl) const;
     double resolveNativeLayerAspect(const SceneSubLayer &sl) const;
@@ -86,6 +102,18 @@ private:
     void updateKeyColorButton();
     void updateGfxImagePreview(const QString &imgPath);
     void refreshPlaylistEditor();
+    void initSceneCanvasPreview();
+    void detachSceneCanvasPreview();
+    void pollSceneCanvasFrame();
+    QRectF sceneStageRect() const;
+    QRectF layerToWidgetRect(const SceneSubLayer &sl, const QRectF &stageRect, int mw, int mh) const;
+    void requestSceneCanvasRepaint();
+    void setSceneViewportCursor(Qt::CursorShape shape);
+    void paintSceneCanvas(QWidget *viewport);
+    int hitTestSceneHandle(const QRectF &layerRect, const QPointF &pt) const;
+    int hitTestSceneLayer(const QPointF &pt, const QRectF &stageRect, int mw, int mh) const;
+    void updateSceneOverlayCursor(const QPointF &pt);
+    void syncControlsAndListForLayer(int row);
 
     Ui::ChannelSettingsDialog *ui;
     BroadcastEngine *m_engine = nullptr;
@@ -95,6 +123,22 @@ private:
     double m_selectedLayerAspect = 16.0 / 9.0;
     bool m_loadingUi = false;
     bool m_updatingLayerControls = false;
+
+    std::unique_ptr<LFrame> m_sceneFrameReader;
+    LObject *m_boundSceneObject = nullptr;
+    QTimer *m_sceneFrameTimer = nullptr;
+    std::vector<uint8_t> m_scenePixelBuffer;
+    QImage m_sceneFrameImage;
+    int m_canvasDragMode = 0; // 0=None, 1=Move, 2..9=Resize handles (TL,T,TR,R,BR,B,BL,L)
+    int m_canvasHoverHandle = -1;
+    int m_canvasHoverLayer = -1;
+    QPointF m_canvasDragStartMouse;
+    SceneSubLayer m_canvasDragStartLayer;
+    double m_canvasDragAspect = 16.0 / 9.0;
+    bool m_snapActiveX = false;
+    bool m_snapActiveY = false;
+    float m_snapCanvasX = 0.0f;
+    float m_snapCanvasY = 0.0f;
 
     QColor m_chromaColor{0, 255, 0};
 };

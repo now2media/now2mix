@@ -9,6 +9,7 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QLayout>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QResizeEvent>
@@ -237,6 +238,11 @@ void DisplayOutputWindow::showVideoSource(LObject *source) {
     if (!isVisible())
         return;
 
+    if (layout())
+        layout()->activate();
+    if (ui->pageVideo && ui->pageVideo->layout())
+        ui->pageVideo->layout()->activate();
+
     ensureVideoInitialized();
     if (m_preview) {
         m_preview->previewObject(source);
@@ -260,6 +266,11 @@ void DisplayOutputWindow::showScopes(LObject *source, int scopeTypeIndex, int in
 
     if (!isVisible())
         return;
+
+    if (layout())
+        layout()->activate();
+    if (ui->pageScope && ui->pageScope->layout())
+        ui->pageScope->layout()->activate();
 
     ensureScopeInitialized();
     if (m_scope) {
@@ -306,8 +317,11 @@ void DisplayOutputWindow::syncCanvasChildrenGeometry() {
 }
 
 bool DisplayOutputWindow::eventFilter(QObject *watched, QEvent *event) {
-    if ((watched == ui->videoCanvas || watched == ui->scopeCanvas) && event->type() == QEvent::Resize) {
-        syncCanvasChildrenGeometry();
+    if (watched == ui->videoCanvas || watched == ui->scopeCanvas) {
+        const QEvent::Type t = event->type();
+        if (t == QEvent::Resize || t == QEvent::Show || t == QEvent::LayoutRequest) {
+            syncCanvasChildrenGeometry();
+        }
     }
     return QWidget::eventFilter(watched, event);
 }

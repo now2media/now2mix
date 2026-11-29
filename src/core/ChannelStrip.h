@@ -6,10 +6,13 @@
 #include <QStringList>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <utility>
 #include <vector>
+#include "CgPackage.h"
 #include "GfxSequenceLoader.h"
 #include "LFormat.h"
 
@@ -35,7 +38,8 @@ enum class InputType {
     AudioInput = 6,     // Audio Device or Audio File (LLive / LFile)
     Gfx = 7,            // GFX Sequence (.gfxs / Empty GFX via LCharacter)
     MixerScene = 8,     // Mixer / Overlay Scene (LMixer with transparent background)
-    MatteBars = 9       // Color Matte (LSignal) / Color Bars (LLive)
+    MatteBars = 9,      // Color Matte (LSignal) / Color Bars (LLive)
+    Cg = 10             // Built-in CG / KJ Title Designer (.n2mcg via LCharacter)
 };
 
 enum class AudioActiveMode {
@@ -124,8 +128,9 @@ struct InputCreationSpec {
     int audioInputSubMode = 0; // 0=Audio Device (LLive), 1=Audio File (LFile)
     int audioChannels = 2;     // 0=Disabled, 2, 4, 6, 8, 16
 
-    // GFX (.gfxs)
+    // GFX (.gfxs) & CG (.n2mcg)
     bool emptyGfx = false;
+    int cgPresetIndex = 1; // 0=Empty, 1=LowerThird2Line, 2=BreakingCrawlClock, 3=ScorebugTimer, 4=CornerClockBug
 
     // Matte / Color Bars
     int matteBarsMode = 0; // 0=Color Matte (LSignal), 1=Color Bars (LLive)
@@ -148,12 +153,14 @@ public:
     bool isMediaControllable() const;
     bool isPlaylist() const { return m_spec.type == InputType::List; }
     bool isGfx() const { return m_spec.type == InputType::Gfx; }
+    bool isCg() const { return m_spec.type == InputType::Cg; }
+    bool isAnimatedGraphic() const { return isGfx() || isCg(); }
     bool isImage() const { return m_spec.type == InputType::Image; }
     bool isScene() const { return m_spec.type == InputType::MixerScene; }
     bool isAudioOnly() const { return m_spec.type == InputType::AudioInput; }
     bool hasVideo() const { return !isAudioOnly(); }
     bool isColorMatte() const { return m_spec.type == InputType::MatteBars && m_spec.matteBarsMode == 0; }
-    bool canOverlay() const { return isGfx() || isScene(); }
+    bool canOverlay() const { return isGfx() || isCg() || isScene(); }
     bool supportsColorAndKey() const {
         return m_spec.type == InputType::Video ||
                m_spec.type == InputType::List ||
@@ -229,17 +236,34 @@ public:
     bool isCardMinimized() const { return m_cardMinimized; }
     void setCardMinimized(bool minimized) { m_cardMinimized = minimized; }
 
-    // GFX (.gfxs) Controls & Live Editing
+    // GFX (.gfxs) & CG (.n2mcg) Controls & Live Editing
     bool loadGfxFile(const QString &gfxsPath);
     void playGfxIn();
     void playGfxOut();
     bool hasGfxOutAnimation() const;
+    int graphicOutDurationMs(double masterFps) const;
     bool isGfxPlaybackFinished() const;
     void parkGfxPreview();
     GfxSequenceData &gfxData() { return m_gfxData; }
     const GfxSequenceData &gfxData() const { return m_gfxData; }
     bool updateGfxText(const QString &itemId, const QString &newText);
     bool updateGfxImage(const QString &itemId, const QString &newImagePath);
+
+    // Built-in CG / KJ (.n2mcg) Designer, DateTime & Live Timer
+    bool loadCgPackage(const QString &packagePath);
+    bool saveCgPackage(const QString &packagePath, const QImage &previewImg = QImage());
+    void applyCgData(const CgProjectData &data, bool preservePlayhead = true);
+    CgProjectData &cgData() { return m_cgData; }
+    const CgProjectData &cgData() const { return m_cgData; }
+    void tickDynamicCg();
+    bool hasCgTimer() const { return isCg() && m_cgData.hasTimerItem(); }
+    bool isCgTimerRunning() const { return m_cgTimerRunning; }
+    void startCgTimer();
+    void pauseCgTimer();
+    void toggleCgTimer();
+    void resetCgTimer();
+    int currentCgTimerSeconds() const;
+    QString cgTimerStatusText() const;
 
     // Tally (VTP 2.0) & Live Discovery Rebind
     void updateTally(bool onProgram, bool onPreview);
@@ -328,10 +352,19 @@ private:
     std::unique_ptr<LColor> m_color;
     bool m_colorGradingEnabled = false;
     bool m_mirrorHoriz = false;
-    bool m_liveNeedsDiscoveryBind = false;
+    std::shared_ptr<std::mutex> m_sourceGate = std::make_shared<std::mutex>();
+    std::shared_ptr<std::atomic<bool>> m_sourceAlive = std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<std::atomic<bool>> m_liveNeedsDiscoveryBind = std::make_shared<std::atomic<bool>>(false);
+    std::shared_ptr<std::atomic<bool>> m_discoveryTaskBusy = std::make_shared<std::atomic<bool>>(false);
+    int m_liveDiscoveryPollTick = 0;
     std::unique_ptr<LMixer> m_sceneMixer;
 
     GfxSequenceData m_gfxData;
+    CgProjectData m_cgData;
+    mutable bool m_cgTimerRunning = false;
+    mutable int m_cgTimerBaseSec = 0;
+    std::chrono::steady_clock::time_point m_cgTimerStartPoint{};
+    QMap<QString, QString> m_lastCgDynamicStrings;
     std::vector<SceneSubLayer> m_subLayers;
     std::map<std::string, QString> m_sceneLayerImagePaths;
 

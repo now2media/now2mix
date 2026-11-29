@@ -8,11 +8,14 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QImage>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <algorithm>
+#include <thread>
 
 namespace {
 
@@ -44,6 +47,32 @@ QIcon buildGfxCardIcon(const QString &previewPngPath) {
     }
 
     painter.setPen(QColor(63, 63, 70));
+    painter.drawRect(0, 0, kThumbW - 1, kThumbH - 1);
+    painter.end();
+    return QIcon(canvas);
+}
+
+QIcon buildCgCardIcon(const QImage &previewImg) {
+    constexpr int kThumbW = 168;
+    constexpr int kThumbH = 95;
+    QPixmap canvas(kThumbW, kThumbH);
+    canvas.fill(QColor(9, 13, 22));
+
+    QPainter painter(&canvas);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+    if (!previewImg.isNull()) {
+        const QImage scaled = previewImg.scaled(kThumbW - 4, kThumbH - 4, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const int x = (kThumbW - scaled.width()) / 2;
+        const int y = (kThumbH - scaled.height()) / 2;
+        painter.drawImage(x, y, scaled);
+    } else {
+        const QPixmap fallback = QIcon(QStringLiteral(":/icons/edit.svg")).pixmap(34, 34);
+        painter.drawPixmap((kThumbW - fallback.width()) / 2, (kThumbH - fallback.height()) / 2, fallback);
+    }
+
+    painter.setPen(QColor(56, 189, 248, 120));
     painter.drawRect(0, 0, kThumbW - 1, kThumbH - 1);
     painter.end();
     return QIcon(canvas);
@@ -212,19 +241,26 @@ AddInputDialog::AddInputDialog(QWidget *parent)
     });
     connect(ui->btnPickSolidColor, &QPushButton::clicked, this, &AddInputDialog::onPickSolidColor);
 
+    // CG / KJ (.n2mcg)
+    ui->comboCgPreset->setCurrentIndex(1);
+    ui->groupCgPackages->setEnabled(false);
+    connect(ui->comboCgStartMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        ui->comboCgPreset->setEnabled(idx == 0);
+        ui->groupCgPackages->setEnabled(idx == 1);
+    });
+    connect(ui->btnRefreshCgPackages, &QPushButton::clicked, this, &AddInputDialog::populateCgPackages);
+    connect(ui->btnBrowseCgPackage, &QPushButton::clicked, this, &AddInputDialog::onBrowseCgPackage);
+    connect(ui->listCgPackages, &QListWidget::currentRowChanged, this, &AddInputDialog::onCgPackageSelected);
+    connect(ui->listCgPackages, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) {
+        ui->comboCgStartMode->setCurrentIndex(1);
+        onAcceptClicked();
+    });
+
     connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &AddInputDialog::onAcceptClicked);
     connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
 
-LLive *AddInputDialog::ensureLiveProbe() {
-    if (!m_liveProbe) {
-        m_liveProbe = std::make_unique<LLive>();
-    }
-    return m_liveProbe.get();
-}
-
 AddInputDialog::~AddInputDialog() {
-    m_liveProbe.reset();
     delete ui;
 }
 
@@ -236,6 +272,8 @@ void AddInputDialog::selectCategory(InputType type) {
 
 void AddInputDialog::setInitialSpec(const InputCreationSpec &s) {
     setWindowTitle(tr("Change Input Source"));
+    m_pendingInitialSpec = s;
+    m_hasPendingInitialSpec = true;
     ui->editInputName->setText(s.name);
     const int catRow = static_cast<int>(s.type);
     ui->listCategories->setCurrentRow(catRow);
@@ -339,6 +377,11 @@ void AddInputDialog::setInitialSpec(const InputCreationSpec &s) {
         const QString fg = (c.lightness() > 140) ? QStringLiteral("#000000") : QStringLiteral("#ffffff");
         ui->btnPickSolidColor->setStyleSheet(
             QString("background-color: %1; color: %2; font-weight: bold;").arg(m_solidColorHex, fg));
+    } else if (s.type == InputType::Cg) {
+        const bool fromPkg = !s.filePath.isEmpty();
+        ui->comboCgStartMode->setCurrentIndex(fromPkg ? 1 : 0);
+        ui->comboCgPreset->setCurrentIndex(std::clamp(s.cgPresetIndex, 0, 4));
+        m_selectedCgPath = s.filePath;
     }
 }
 
@@ -358,39 +401,70 @@ void AddInputDialog::onCategoryChanged(int row) {
     } else if (row == 7 && !m_gfxPopulated) {
         m_gfxPopulated = true;
         populateGfxTemplates();
+    } else if (row == 10 && !m_cgPopulated) {
+        m_cgPopulated = true;
+        populateCgPackages();
     }
 }
 
 void AddInputDialog::onBrowseVideo() {
     const QString p = QFileDialog::getOpenFileName(
         this, tr("Select Video File"), QString(),
-        tr("Video Files (*.mp4 *.mov *.mkv *.mxf *.webm *.avi *.ts *.mpg);;All Files (*.*)"));
+        tr("Video Files (*.mp4 *.mov *.mkv *.mxf *.webm *.avi *.ts *.mpg);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (!p.isEmpty()) {
         ui->editVideoFile->setText(p);
         if (ui->editInputName->text().trimmed().isEmpty())
             ui->editInputName->setText(QFileInfo(p).completeBaseName());
-        const int probedCh = probeMediaFileAudioChannels(p);
-        if (probedCh >= 0) {
-            ui->comboVideoAudioChannels->setCurrentIndex(
-                channelCountToComboIndex(probedCh, true, ui->comboVideoAudioChannels->count()));
-        }
+
+        const uint64_t token = ++m_mediaProbeToken;
+        QPointer<AddInputDialog> self(this);
+        std::thread([self, p, token]() {
+            const int probedCh = probeMediaFileAudioChannels(p);
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(self, [self, probedCh, token]() {
+                if (!self || self->m_mediaProbeToken != token || probedCh < 0)
+                    return;
+                self->ui->comboVideoAudioChannels->setCurrentIndex(
+                    channelCountToComboIndex(probedCh, true, self->ui->comboVideoAudioChannels->count()));
+            }, Qt::QueuedConnection);
+        }).detach();
     }
 }
 
 void AddInputDialog::onAddListFiles() {
     const QStringList paths = QFileDialog::getOpenFileNames(
         this, tr("Add Videos to List"), QString(),
-        tr("Video Files (*.mp4 *.mov *.mkv *.mxf *.webm *.avi *.ts *.mpg);;All Files (*.*)"));
-    int maxCh = comboIndexToChannelCount(ui->comboListAudioChannels->currentIndex(), false);
+        tr("Video Files (*.mp4 *.mov *.mkv *.mxf *.webm *.avi *.ts *.mpg);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
+    QStringList validPaths;
     for (const QString &p : paths) {
         if (!p.isEmpty()) {
             ui->listPlaylistFiles->addItem(p);
-            maxCh = std::max(maxCh, probeMediaFileAudioChannels(p));
+            validPaths.append(p);
         }
     }
-    if (maxCh > 0) {
-        ui->comboListAudioChannels->setCurrentIndex(
-            channelCountToComboIndex(maxCh, false, ui->comboListAudioChannels->count()));
+    if (!validPaths.isEmpty()) {
+        const int curMax = comboIndexToChannelCount(ui->comboListAudioChannels->currentIndex(), false);
+        const uint64_t token = ++m_mediaProbeToken;
+        QPointer<AddInputDialog> self(this);
+        std::thread([self, validPaths, curMax, token]() {
+            int maxCh = curMax;
+            for (const QString &p : validPaths) {
+                maxCh = std::max(maxCh, probeMediaFileAudioChannels(p));
+            }
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(self, [self, maxCh, token]() {
+                if (!self || self->m_mediaProbeToken != token || maxCh <= 0)
+                    return;
+                self->ui->comboListAudioChannels->setCurrentIndex(
+                    channelCountToComboIndex(maxCh, false, self->ui->comboListAudioChannels->count()));
+            }, Qt::QueuedConnection);
+        }).detach();
     }
 }
 
@@ -429,56 +503,125 @@ void AddInputDialog::onShuffleList() {
 
 void AddInputDialog::populateCameraDevices() {
     m_camPopulated = true;
-    ensureLiveProbe();
-
-    m_liveProbe->setProps("decklink", "true");
-    m_liveProbe->setProps("usb", "true");
-    m_liveProbe->setProps("ndi", "false");
-    m_liveProbe->setProps("vtp", "false");
-    m_liveProbe->setProps("desktop", "false");
-    m_liveProbe->setProps("test", "false");
-
+    const uint64_t token = ++m_camScanToken;
+    ui->btnRefreshCam->setEnabled(false);
     ui->comboCamDevice->blockSignals(true);
     ui->comboCamDevice->clear();
-
-    int devCount = 0;
-    m_liveProbe->DeviceGetCount(devCount);
-    for (int i = 0; i < devCount; ++i) {
-        std::string name, desc;
-        m_liveProbe->DeviceGetByIndex(i, name, desc);
-        const QString qName = QString::fromStdString(name);
-        if (qName.contains(QStringLiteral("NDI"), Qt::CaseInsensitive) ||
-            qName.contains(QStringLiteral("VTP"), Qt::CaseInsensitive) ||
-            qName.contains(QStringLiteral("Test"), Qt::CaseInsensitive)) {
-            continue;
-        }
-        ui->comboCamDevice->addItem(qName, i);
-    }
-    if (ui->comboCamDevice->count() == 0 && devCount > 0) {
-        for (int i = 0; i < devCount; ++i) {
-            std::string name, desc;
-            m_liveProbe->DeviceGetByIndex(i, name, desc);
-            ui->comboCamDevice->addItem(QString::fromStdString(name), i);
-        }
-    }
+    ui->comboCamDevice->addItem(tr("Scanning devices..."), -1);
     ui->comboCamDevice->blockSignals(false);
-    onCamDeviceChanged(ui->comboCamDevice->currentIndex());
+    ui->comboCamChannel->clear();
+    ui->comboCamFormat->clear();
+
+    QPointer<AddInputDialog> self(this);
+    std::thread([self, token]() {
+        std::vector<ProbedDeviceInfo> found;
+        {
+            LLive probe;
+            probe.setProps("decklink", "true");
+            probe.setProps("usb", "true");
+            probe.setProps("ndi", "false");
+            probe.setProps("vtp", "false");
+            probe.setProps("desktop", "false");
+            probe.setProps("test", "false");
+
+            int devCount = 0;
+            probe.DeviceGetCount(devCount);
+            auto collectDevice = [&](int i) {
+                std::string name, desc;
+                probe.DeviceGetByIndex(i, name, desc);
+                ProbedDeviceInfo dev;
+                dev.realDevIdx = i;
+                dev.name = QString::fromStdString(name);
+                int chCount = 0;
+                probe.DeviceChannelGetCount(i, chCount);
+                for (int c = 0; c < chCount; ++c) {
+                    std::string cn, cd;
+                    probe.DeviceChannelGetByIndex(i, c, cn, cd);
+                    ProbedChannelInfo chInfo;
+                    chInfo.name = QString::fromStdString(cn);
+                    int fmtCount = 0;
+                    probe.DeviceFormatVideoGetCount(i, c, fmtCount);
+                    for (int f = 0; f < fmtCount; ++f) {
+                        std::string fn;
+                        videoFormatProps vf;
+                        probe.DeviceFormatVideoGetByIndex(i, c, f, fn, vf);
+                        chInfo.formats.append(QString::fromStdString(fn));
+                    }
+                    // Restore m_videoLines inside probe if needed for next channel iteration
+                    int dummyCh = 0;
+                    probe.DeviceChannelGetCount(i, dummyCh);
+                    dev.channels.push_back(std::move(chInfo));
+                }
+                found.push_back(std::move(dev));
+            };
+
+            for (int i = 0; i < devCount; ++i) {
+                std::string name, desc;
+                probe.DeviceGetByIndex(i, name, desc);
+                const QString qName = QString::fromStdString(name);
+                if (qName.contains(QStringLiteral("NDI"), Qt::CaseInsensitive) ||
+                    qName.contains(QStringLiteral("VTP"), Qt::CaseInsensitive) ||
+                    qName.contains(QStringLiteral("Test"), Qt::CaseInsensitive)) {
+                    continue;
+                }
+                collectDevice(i);
+            }
+            if (found.empty() && devCount > 0) {
+                for (int i = 0; i < devCount; ++i)
+                    collectDevice(i);
+            }
+        }
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self, [self, token, found = std::move(found)]() mutable {
+            if (!self || self->m_camScanToken != token)
+                return;
+            self->ui->btnRefreshCam->setEnabled(true);
+            self->m_camDevices = std::move(found);
+            self->ui->comboCamDevice->blockSignals(true);
+            self->ui->comboCamDevice->clear();
+            for (const auto &d : self->m_camDevices) {
+                self->ui->comboCamDevice->addItem(d.name, d.realDevIdx);
+            }
+            if (self->m_hasPendingInitialSpec && self->m_pendingInitialSpec.type == InputType::Camera) {
+                const auto &s = self->m_pendingInitialSpec;
+                if (!s.deviceName.isEmpty()) {
+                    const int devComboIdx = self->ui->comboCamDevice->findText(s.deviceName);
+                    if (devComboIdx >= 0)
+                        self->ui->comboCamDevice->setCurrentIndex(devComboIdx);
+                }
+            }
+            self->ui->comboCamDevice->blockSignals(false);
+            self->onCamDeviceChanged(self->ui->comboCamDevice->currentIndex());
+
+            if (self->m_hasPendingInitialSpec && self->m_pendingInitialSpec.type == InputType::Camera) {
+                const auto &s = self->m_pendingInitialSpec;
+                if (!s.channelName.isEmpty()) {
+                    const int chComboIdx = self->ui->comboCamChannel->findText(s.channelName);
+                    if (chComboIdx >= 0)
+                        self->ui->comboCamChannel->setCurrentIndex(chComboIdx);
+                } else if (s.channelIndex >= 0 && s.channelIndex < self->ui->comboCamChannel->count()) {
+                    self->ui->comboCamChannel->setCurrentIndex(s.channelIndex);
+                }
+                if (s.formatIndex >= 0 && s.formatIndex < self->ui->comboCamFormat->count()) {
+                    self->ui->comboCamFormat->setCurrentIndex(s.formatIndex);
+                }
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
 }
 
 void AddInputDialog::onCamDeviceChanged(int comboIdx) {
     ui->comboCamChannel->blockSignals(true);
     ui->comboCamChannel->clear();
-    if (!m_liveProbe || comboIdx < 0) {
+    if (comboIdx < 0 || comboIdx >= static_cast<int>(m_camDevices.size())) {
         ui->comboCamChannel->blockSignals(false);
+        ui->comboCamFormat->clear();
         return;
     }
-    const int realDevIdx = ui->comboCamDevice->itemData(comboIdx).toInt();
-    int chCount = 0;
-    m_liveProbe->DeviceChannelGetCount(realDevIdx, chCount);
-    for (int c = 0; c < chCount; ++c) {
-        std::string n, d;
-        m_liveProbe->DeviceChannelGetByIndex(realDevIdx, c, n, d);
-        ui->comboCamChannel->addItem(QString::fromStdString(n));
+    const auto &dev = m_camDevices[static_cast<size_t>(comboIdx)];
+    for (const auto &ch : dev.channels) {
+        ui->comboCamChannel->addItem(ch.name);
     }
     ui->comboCamChannel->blockSignals(false);
     onCamChannelChanged(ui->comboCamChannel->currentIndex());
@@ -487,17 +630,12 @@ void AddInputDialog::onCamDeviceChanged(int comboIdx) {
 void AddInputDialog::onCamChannelChanged(int chIdx) {
     ui->comboCamFormat->clear();
     const int comboIdx = ui->comboCamDevice->currentIndex();
-    if (!m_liveProbe || comboIdx < 0 || chIdx < 0)
+    if (comboIdx < 0 || comboIdx >= static_cast<int>(m_camDevices.size()))
         return;
-    const int realDevIdx = ui->comboCamDevice->itemData(comboIdx).toInt();
-    int fmtCount = 0;
-    m_liveProbe->DeviceFormatVideoGetCount(realDevIdx, chIdx, fmtCount);
-    for (int f = 0; f < fmtCount; ++f) {
-        std::string fn;
-        videoFormatProps vf;
-        m_liveProbe->DeviceFormatVideoGetByIndex(realDevIdx, chIdx, f, fn, vf);
-        ui->comboCamFormat->addItem(QString::fromStdString(fn));
-    }
+    const auto &dev = m_camDevices[static_cast<size_t>(comboIdx)];
+    if (chIdx < 0 || chIdx >= static_cast<int>(dev.channels.size()))
+        return;
+    ui->comboCamFormat->addItems(dev.channels[static_cast<size_t>(chIdx)].formats);
 }
 
 void AddInputDialog::onNetModeChanged(int modeIdx) {
@@ -507,54 +645,95 @@ void AddInputDialog::onNetModeChanged(int modeIdx) {
 
 void AddInputDialog::populateNetworkSources() {
     m_netPopulated = true;
-    ensureLiveProbe();
-
     const int mode = ui->comboNetMode->currentIndex();
-    m_liveProbe->setProps("decklink", "false");
-    m_liveProbe->setProps("usb", "false");
-    m_liveProbe->setProps("vtp", mode == 0 ? "true" : "false");
-    m_liveProbe->setProps("ndi", mode == 1 ? "true" : "false");
-    m_liveProbe->setProps("desktop_capture", mode == 2 ? "true" : "false");
-    m_liveProbe->setProps("test", "false");
-
+    const uint64_t token = ++m_netScanToken;
+    ui->btnRefreshNet->setEnabled(false);
     ui->comboNetSource->clear();
+    ui->comboNetSource->addItem(tr("Scanning sources..."));
     ui->comboDesktopFormat->clear();
 
-    int devCount = 0;
-    m_liveProbe->DeviceGetCount(devCount);
-    const QString keyword = (mode == 0) ? QStringLiteral("VTP")
-                            : (mode == 1) ? QStringLiteral("NDI")
-                                          : QStringLiteral("Desktop");
+    struct NetSourceEntry {
+        QString channelLabel;
+        QJsonObject ref;
+    };
 
-    for (int i = 0; i < devCount; ++i) {
-        std::string name, desc;
-        m_liveProbe->DeviceGetByIndex(i, name, desc);
-        const QString qName = QString::fromStdString(name);
-        if (!qName.contains(keyword, Qt::CaseInsensitive))
-            continue;
+    QPointer<AddInputDialog> self(this);
+    std::thread([self, mode, token]() {
+        std::vector<NetSourceEntry> entries;
+        QStringList desktopFormats;
+        {
+            LLive probe;
+            probe.setProps("decklink", "false");
+            probe.setProps("usb", "false");
+            probe.setProps("vtp", mode == 0 ? "true" : "false");
+            probe.setProps("ndi", mode == 1 ? "true" : "false");
+            probe.setProps("desktop_capture", mode == 2 ? "true" : "false");
+            probe.setProps("test", "false");
 
-        int chCount = 0;
-        m_liveProbe->DeviceChannelGetCount(i, chCount);
-        for (int c = 0; c < chCount; ++c) {
-            std::string cn, cd;
-            m_liveProbe->DeviceChannelGetByIndex(i, c, cn, cd);
-            QJsonObject ref;
-            ref["dev"] = i;
-            ref["ch"] = c;
-            ref["dev_name"] = qName;
-            ui->comboNetSource->addItem(QString::fromStdString(cn), ref);
-        }
-        if (mode == 2 && chCount > 0) {
-            int fc = 0;
-            m_liveProbe->DeviceFormatVideoGetCount(i, 0, fc);
-            for (int f = 0; f < fc; ++f) {
-                std::string fn;
-                videoFormatProps vf;
-                m_liveProbe->DeviceFormatVideoGetByIndex(i, 0, f, fn, vf);
-                ui->comboDesktopFormat->addItem(QString::fromStdString(fn));
+            int devCount = 0;
+            probe.DeviceGetCount(devCount);
+            const QString keyword = (mode == 0) ? QStringLiteral("VTP")
+                                    : (mode == 1) ? QStringLiteral("NDI")
+                                                  : QStringLiteral("Desktop");
+
+            for (int i = 0; i < devCount; ++i) {
+                std::string name, desc;
+                probe.DeviceGetByIndex(i, name, desc);
+                const QString qName = QString::fromStdString(name);
+                if (!qName.contains(keyword, Qt::CaseInsensitive))
+                    continue;
+
+                int chCount = 0;
+                probe.DeviceChannelGetCount(i, chCount);
+                for (int c = 0; c < chCount; ++c) {
+                    std::string cn, cd;
+                    probe.DeviceChannelGetByIndex(i, c, cn, cd);
+                    QJsonObject ref;
+                    ref["dev"] = i;
+                    ref["ch"] = c;
+                    ref["dev_name"] = qName;
+                    entries.push_back({QString::fromStdString(cn), ref});
+                }
+                if (mode == 2 && chCount > 0) {
+                    int fc = 0;
+                    probe.DeviceFormatVideoGetCount(i, 0, fc);
+                    for (int f = 0; f < fc; ++f) {
+                        std::string fn;
+                        videoFormatProps vf;
+                        probe.DeviceFormatVideoGetByIndex(i, 0, f, fn, vf);
+                        desktopFormats.append(QString::fromStdString(fn));
+                    }
+                }
             }
         }
-    }
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self, [self, token, mode, entries = std::move(entries), desktopFormats]() {
+            if (!self || self->m_netScanToken != token)
+                return;
+            self->ui->btnRefreshNet->setEnabled(true);
+            self->ui->comboNetSource->clear();
+            for (const auto &e : entries) {
+                self->ui->comboNetSource->addItem(e.channelLabel, e.ref);
+            }
+            self->ui->comboDesktopFormat->clear();
+            if (!desktopFormats.isEmpty()) {
+                self->ui->comboDesktopFormat->addItems(desktopFormats);
+            }
+            if (self->m_hasPendingInitialSpec && self->m_pendingInitialSpec.type == InputType::NetworkCapture &&
+                self->m_pendingInitialSpec.networkSubMode == mode) {
+                const auto &s = self->m_pendingInitialSpec;
+                if (!s.channelName.isEmpty()) {
+                    const int srcIdx = self->ui->comboNetSource->findText(s.channelName);
+                    if (srcIdx >= 0)
+                        self->ui->comboNetSource->setCurrentIndex(srcIdx);
+                }
+                if (mode == 2 && s.formatIndex >= 0 && s.formatIndex < self->ui->comboDesktopFormat->count()) {
+                    self->ui->comboDesktopFormat->setCurrentIndex(s.formatIndex);
+                }
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
 }
 
 void AddInputDialog::onStreamProtoChanged(int protoIdx) {
@@ -582,7 +761,9 @@ void AddInputDialog::onStreamProtoChanged(int protoIdx) {
 void AddInputDialog::onBrowseImage() {
     const QString p = QFileDialog::getOpenFileName(
         this, tr("Select Image File"), QString(),
-        tr("Image Files (*.png *.webp *.svg *.jpg *.jpeg *.bmp *.tga);;All Files (*.*)"));
+        tr("Image Files (*.png *.webp *.svg *.jpg *.jpeg *.bmp *.tga);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (!p.isEmpty()) {
         ui->editImageFile->setText(p);
         updateImagePreview(p);
@@ -592,89 +773,193 @@ void AddInputDialog::onBrowseImage() {
 }
 
 void AddInputDialog::updateImagePreview(const QString &path) {
-    QPixmap pm(path);
-    if (!pm.isNull()) {
-        ui->lblImagePreview->setPixmap(
-            pm.scaled(ui->lblImagePreview->size() - QSize(8, 8), Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    } else {
+    if (path.isEmpty()) {
         ui->lblImagePreview->setPixmap(QPixmap());
         ui->lblImagePreview->setText(tr("No Image Preview"));
+        return;
     }
+    const QSize targetSz = (ui->lblImagePreview->size() - QSize(8, 8)).expandedTo(QSize(160, 90));
+    const uint64_t token = ++m_imgPreviewToken;
+    QPointer<AddInputDialog> self(this);
+    std::thread([self, path, targetSz, token]() {
+        QImage img(path);
+        if (!img.isNull()) {
+            img = img.scaled(targetSz, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        }
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self, [self, img, token]() {
+            if (!self || self->m_imgPreviewToken != token)
+                return;
+            if (!img.isNull()) {
+                self->ui->lblImagePreview->setText(QString());
+                self->ui->lblImagePreview->setPixmap(QPixmap::fromImage(img));
+            } else {
+                self->ui->lblImagePreview->setPixmap(QPixmap());
+                self->ui->lblImagePreview->setText(tr("No Image Preview"));
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
 }
 
 void AddInputDialog::populateAudioDevices() {
     m_audPopulated = true;
-    ensureLiveProbe();
-    m_liveProbe->setProps("decklink", "true");
-    m_liveProbe->setProps("usb", "true");
-    m_liveProbe->setProps("ndi", "true");
-    m_liveProbe->setProps("vtp", "true");
-    m_liveProbe->setProps("desktop", "false");
-    m_liveProbe->setProps("test", "false");
+    const uint64_t token = ++m_audScanToken;
     ui->comboAudioDevice->blockSignals(true);
     ui->comboAudioDevice->clear();
-    int devCount = 0;
-    m_liveProbe->DeviceGetCount(devCount);
-    for (int i = 0; i < devCount; ++i) {
-        std::string n, d;
-        m_liveProbe->DeviceGetByIndex(i, n, d);
-        ui->comboAudioDevice->addItem(QString::fromStdString(n), i);
-    }
+    ui->comboAudioDevice->addItem(tr("Scanning audio devices..."), -1);
     ui->comboAudioDevice->blockSignals(false);
-    onAudDevChanged(ui->comboAudioDevice->currentIndex());
+    ui->comboAudioDeviceChannel->clear();
+
+    QPointer<AddInputDialog> self(this);
+    std::thread([self, token]() {
+        std::vector<ProbedDeviceInfo> found;
+        {
+            LLive probe;
+            probe.setProps("decklink", "true");
+            probe.setProps("usb", "true");
+            probe.setProps("ndi", "true");
+            probe.setProps("vtp", "true");
+            probe.setProps("desktop", "false");
+            probe.setProps("test", "false");
+            int devCount = 0;
+            probe.DeviceGetCount(devCount);
+            for (int i = 0; i < devCount; ++i) {
+                std::string n, d;
+                probe.DeviceGetByIndex(i, n, d);
+                ProbedDeviceInfo dev;
+                dev.realDevIdx = i;
+                dev.name = QString::fromStdString(n);
+                int chCount = 0;
+                probe.DeviceChannelGetCount(i, chCount);
+                for (int c = 0; c < chCount; ++c) {
+                    std::string cn, cd;
+                    probe.DeviceChannelGetByIndex(i, c, cn, cd);
+                    dev.channels.push_back({QString::fromStdString(cn), {}});
+                }
+                found.push_back(std::move(dev));
+            }
+        }
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self, [self, token, found = std::move(found)]() mutable {
+            if (!self || self->m_audScanToken != token)
+                return;
+            self->m_audDevices = std::move(found);
+            self->ui->comboAudioDevice->blockSignals(true);
+            self->ui->comboAudioDevice->clear();
+            for (const auto &d : self->m_audDevices) {
+                self->ui->comboAudioDevice->addItem(d.name, d.realDevIdx);
+            }
+            if (self->m_hasPendingInitialSpec && self->m_pendingInitialSpec.type == InputType::AudioInput &&
+                self->m_pendingInitialSpec.audioInputSubMode == 0) {
+                const auto &s = self->m_pendingInitialSpec;
+                if (!s.deviceName.isEmpty()) {
+                    const int devIdx = self->ui->comboAudioDevice->findText(s.deviceName);
+                    if (devIdx >= 0)
+                        self->ui->comboAudioDevice->setCurrentIndex(devIdx);
+                }
+            }
+            self->ui->comboAudioDevice->blockSignals(false);
+            self->onAudDevChanged(self->ui->comboAudioDevice->currentIndex());
+
+            if (self->m_hasPendingInitialSpec && self->m_pendingInitialSpec.type == InputType::AudioInput &&
+                self->m_pendingInitialSpec.audioInputSubMode == 0) {
+                const auto &s = self->m_pendingInitialSpec;
+                if (!s.channelName.isEmpty()) {
+                    const int chIdx = self->ui->comboAudioDeviceChannel->findText(s.channelName);
+                    if (chIdx >= 0)
+                        self->ui->comboAudioDeviceChannel->setCurrentIndex(chIdx);
+                } else if (s.channelIndex >= 0 && s.channelIndex < self->ui->comboAudioDeviceChannel->count()) {
+                    self->ui->comboAudioDeviceChannel->setCurrentIndex(s.channelIndex);
+                }
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
 }
 
 void AddInputDialog::onAudDevChanged(int comboIdx) {
     ui->comboAudioDeviceChannel->clear();
-    if (!m_liveProbe || comboIdx < 0)
+    if (comboIdx < 0 || comboIdx >= static_cast<int>(m_audDevices.size()))
         return;
-    const int devIdx = ui->comboAudioDevice->itemData(comboIdx).toInt();
-    int chCount = 0;
-    m_liveProbe->DeviceChannelGetCount(devIdx, chCount);
-    for (int c = 0; c < chCount; ++c) {
-        std::string n, d;
-        m_liveProbe->DeviceChannelGetByIndex(devIdx, c, n, d);
-        ui->comboAudioDeviceChannel->addItem(QString::fromStdString(n));
+    for (const auto &ch : m_audDevices[static_cast<size_t>(comboIdx)].channels) {
+        ui->comboAudioDeviceChannel->addItem(ch.name);
     }
 }
 
 void AddInputDialog::onBrowseAudioFile() {
     const QString p = QFileDialog::getOpenFileName(
         this, tr("Select Audio File"), QString(),
-        tr("Audio Files (*.wav *.mp3 *.flac *.aac *.ogg *.m4a);;All Files (*.*)"));
+        tr("Audio Files (*.wav *.mp3 *.flac *.aac *.ogg *.m4a);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (!p.isEmpty()) {
         ui->editAudioFile->setText(p);
         if (ui->editInputName->text().trimmed().isEmpty())
             ui->editInputName->setText(QFileInfo(p).completeBaseName());
-        const int probedCh = probeMediaFileAudioChannels(p);
-        if (probedCh > 0) {
-            ui->comboAudioInputChannels->setCurrentIndex(
-                channelCountToComboIndex(probedCh, false, ui->comboAudioInputChannels->count()));
-        }
+
+        const uint64_t token = ++m_mediaProbeToken;
+        QPointer<AddInputDialog> self(this);
+        std::thread([self, p, token]() {
+            const int probedCh = probeMediaFileAudioChannels(p);
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(self, [self, probedCh, token]() {
+                if (!self || self->m_mediaProbeToken != token || probedCh <= 0)
+                    return;
+                self->ui->comboAudioInputChannels->setCurrentIndex(
+                    channelCountToComboIndex(probedCh, false, self->ui->comboAudioInputChannels->count()));
+            }, Qt::QueuedConnection);
+        }).detach();
     }
 }
 
 void AddInputDialog::populateGfxTemplates() {
     m_gfxPopulated = true;
-    m_gfxEntries = GfxSequenceData::scanTemplates();
-    ui->listGfxTemplates->blockSignals(true);
-    ui->listGfxTemplates->clear();
-    for (const auto &entry : m_gfxEntries) {
-        auto *item = new QListWidgetItem(buildGfxCardIcon(entry.previewPngPath), entry.name);
-        item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
-        item->setSizeHint(QSize(180, 124));
-        item->setToolTip(entry.gfxsPath);
-        ui->listGfxTemplates->addItem(item);
-    }
-    ui->listGfxTemplates->blockSignals(false);
+    const uint64_t token = ++m_gfxScanToken;
+    ui->btnRefreshGfx->setEnabled(false);
+    ui->lblGfxInfo->setText(tr("Scanning GFX templates..."));
 
-    if (!m_gfxEntries.empty()) {
-        ui->listGfxTemplates->setCurrentRow(0);
-        onGfxTemplateSelected(0);
-    } else {
-        m_selectedGfxPath.clear();
-        ui->lblGfxInfo->setText(tr("No templates found in templates/gfx - use 'Load .gfxs File...' or Empty GFX."));
-    }
+    QPointer<AddInputDialog> self(this);
+    std::thread([self, token]() {
+        auto entries = GfxSequenceData::scanTemplates();
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self, [self, token, entries = std::move(entries)]() mutable {
+            if (!self || self->m_gfxScanToken != token)
+                return;
+            self->ui->btnRefreshGfx->setEnabled(true);
+            self->m_gfxEntries = std::move(entries);
+            self->ui->listGfxTemplates->blockSignals(true);
+            self->ui->listGfxTemplates->clear();
+            for (const auto &entry : self->m_gfxEntries) {
+                auto *item = new QListWidgetItem(buildGfxCardIcon(entry.previewPngPath), entry.name);
+                item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+                item->setSizeHint(QSize(180, 124));
+                item->setToolTip(entry.gfxsPath);
+                self->ui->listGfxTemplates->addItem(item);
+            }
+            self->ui->listGfxTemplates->blockSignals(false);
+
+            if (!self->m_gfxEntries.empty()) {
+                int targetRow = 0;
+                if (!self->m_selectedGfxPath.isEmpty()) {
+                    for (size_t i = 0; i < self->m_gfxEntries.size(); ++i) {
+                        if (self->m_gfxEntries[i].gfxsPath == self->m_selectedGfxPath) {
+                            targetRow = static_cast<int>(i);
+                            break;
+                        }
+                    }
+                }
+                self->ui->listGfxTemplates->setCurrentRow(targetRow);
+                self->onGfxTemplateSelected(targetRow);
+            } else {
+                self->m_selectedGfxPath.clear();
+                self->ui->lblGfxInfo->setText(
+                    tr("No templates found in templates/gfx - use 'Load .gfxs File...' or Empty GFX."));
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
 }
 
 void AddInputDialog::onGfxTemplateSelected(int row) {
@@ -704,7 +989,9 @@ void AddInputDialog::onBrowseGfxFile() {
     }
     const QString p = QFileDialog::getOpenFileName(
         this, tr("Load GFX Sequence"), startDir,
-        tr("Now2GFX Sequences (*.gfxs *.n2gfxs);;All Files (*.*)"));
+        tr("Now2GFX Sequences (*.gfxs *.n2gfxs);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
     if (p.isEmpty())
         return;
 
@@ -720,6 +1007,88 @@ void AddInputDialog::onBrowseGfxFile() {
     item->setToolTip(custom.gfxsPath);
     ui->listGfxTemplates->addItem(item);
     ui->listGfxTemplates->setCurrentRow(ui->listGfxTemplates->count() - 1);
+}
+
+void AddInputDialog::populateCgPackages() {
+    m_cgPopulated = true;
+    const uint64_t token = ++m_cgScanToken;
+    ui->btnRefreshCgPackages->setEnabled(false);
+
+    QPointer<AddInputDialog> self(this);
+    std::thread([self, token]() {
+        auto entries = CgProjectData::scanPackages();
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self, [self, token, entries = std::move(entries)]() mutable {
+            if (!self || self->m_cgScanToken != token)
+                return;
+            self->ui->btnRefreshCgPackages->setEnabled(true);
+            self->m_cgEntries = std::move(entries);
+            self->ui->listCgPackages->blockSignals(true);
+            self->ui->listCgPackages->clear();
+            for (const auto &entry : self->m_cgEntries) {
+                auto *item = new QListWidgetItem(buildCgCardIcon(entry.previewImage), entry.name);
+                item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+                item->setSizeHint(QSize(180, 124));
+                item->setToolTip(entry.packagePath);
+                self->ui->listCgPackages->addItem(item);
+            }
+            self->ui->listCgPackages->blockSignals(false);
+            if (!self->m_cgEntries.empty()) {
+                int targetRow = 0;
+                if (!self->m_selectedCgPath.isEmpty()) {
+                    for (size_t i = 0; i < self->m_cgEntries.size(); ++i) {
+                        if (self->m_cgEntries[i].packagePath == self->m_selectedCgPath) {
+                            targetRow = static_cast<int>(i);
+                            break;
+                        }
+                    }
+                }
+                self->ui->listCgPackages->setCurrentRow(targetRow);
+                self->onCgPackageSelected(targetRow);
+            }
+        }, Qt::QueuedConnection);
+    }).detach();
+}
+
+void AddInputDialog::onCgPackageSelected(int row) {
+    if (row < 0 || row >= static_cast<int>(m_cgEntries.size()))
+        return;
+    const auto &entry = m_cgEntries[static_cast<size_t>(row)];
+    m_selectedCgPath = entry.packagePath;
+    ui->lblCgPkgInfo->setText(QStringLiteral("%1  (.n2mcg)").arg(entry.name));
+}
+
+void AddInputDialog::onBrowseCgPackage() {
+    const QString p = QFileDialog::getOpenFileName(
+        this,
+        tr("Load Now2Mix CG Package"),
+        QString(),
+        tr("Now2Mix CG Package (*.n2mcg);;All Files (*.*)"),
+        nullptr,
+        QFileDialog::DontUseNativeDialog | QFileDialog::DontResolveSymlinks);
+    if (p.isEmpty())
+        return;
+
+    CgProjectData probe;
+    if (!probe.loadFromPackage(p)) {
+        QMessageBox::warning(this, tr("CG Package"), tr("Invalid .n2mcg package file."));
+        return;
+    }
+
+    CgTemplateEntry custom;
+    custom.name = probe.name().isEmpty() ? QFileInfo(p).completeBaseName() : probe.name();
+    custom.packagePath = QFileInfo(p).absoluteFilePath();
+    custom.previewImage = probe.previewImage();
+    m_cgEntries.push_back(custom);
+
+    auto *item = new QListWidgetItem(buildCgCardIcon(custom.previewImage), custom.name);
+    item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+    item->setSizeHint(QSize(180, 124));
+    item->setToolTip(custom.packagePath);
+    ui->listCgPackages->addItem(item);
+    ui->listCgPackages->setCurrentRow(ui->listCgPackages->count() - 1);
+    ui->comboCgStartMode->setCurrentIndex(1);
 }
 
 void AddInputDialog::onPickSolidColor() {
@@ -787,14 +1156,17 @@ void AddInputDialog::onAcceptClicked() {
         QMessageBox::warning(this, tr("GFX Input"), tr("Please select a GFX template or check 'Create Empty GFX'."));
         return;
     }
-    m_liveProbe.reset();
+    if (cat == 10 && ui->comboCgStartMode->currentIndex() == 1 && m_selectedCgPath.isEmpty()) {
+        QMessageBox::warning(this, tr("CG Input"), tr("Please select a saved .n2mcg package or switch Mode to 'Design New CG'."));
+        return;
+    }
     accept();
 }
 
 InputCreationSpec AddInputDialog::spec() const {
     InputCreationSpec s;
     s.name = ui->editInputName->text().trimmed();
-    const int cat = std::clamp(ui->listCategories->currentRow(), 0, 9);
+    const int cat = std::clamp(ui->listCategories->currentRow(), 0, 10);
     s.type = static_cast<InputType>(cat);
 
     switch (s.type) {
@@ -924,6 +1296,28 @@ InputCreationSpec AddInputDialog::spec() const {
                 s.name = (s.matteBarsMode == 0) ? QStringLiteral("Color Matte") : QStringLiteral("Color Bars");
             }
             break;
+
+        case InputType::Cg: {
+            const bool loadPkg = (ui->comboCgStartMode->currentIndex() == 1);
+            s.audioChannels = 0;
+            s.cgPresetIndex = std::clamp(ui->comboCgPreset->currentIndex(), 0, 4);
+            s.filePath = loadPkg ? m_selectedCgPath : QString();
+            if (s.name.isEmpty()) {
+                if (loadPkg && !s.filePath.isEmpty()) {
+                    s.name = QFileInfo(s.filePath).completeBaseName();
+                } else {
+                    static const char *kDefaultNames[] = {
+                        "Empty CG",
+                        "Lower Third",
+                        "Breaking Crawl",
+                        "Scorebug Timer",
+                        "Live Clock"
+                    };
+                    s.name = QString::fromLatin1(kDefaultNames[s.cgPresetIndex]);
+                }
+            }
+            break;
+        }
     }
     return s;
 }

@@ -15,11 +15,13 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
+#include <QPointer>
 #include <QRadialGradient>
 #include <QRegularExpression>
 #include <QScreen>
 #include <QTabBar>
 #include <QTimer>
+#include <thread>
 
 namespace {
 // state: 0=off, 1=ready, 2=rec, 3=stream, 4=output
@@ -250,7 +252,7 @@ void OutputSettingsDialog::onBrowseStinger() {
         this,
         tr("Select Stinger Sequence Folder"),
         initialDir,
-        QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
+        QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks | QFileDialog::DontUseNativeDialog);
     if (dir.isEmpty())
         return;
 
@@ -441,7 +443,8 @@ void OutputSettingsDialog::initRecordingTab() {
             const QString dir = QFileDialog::getExistingDirectory(
                 this,
                 tr("Select Recording Folder - Recorder %1").arg(r + 1),
-                m_recControls[r].editFolder->text());
+                m_recControls[r].editFolder->text(),
+                QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks | QFileDialog::DontUseNativeDialog);
             if (!dir.isEmpty()) {
                 m_recControls[r].editFolder->setText(dir);
                 onSaveRecSettings();
@@ -992,7 +995,8 @@ void OutputSettingsDialog::initStreamingTab() {
             const QString dir = QFileDialog::getExistingDirectory(
                 this,
                 tr("Select Local Stream Copy Folder - Stream %1").arg(s + 1),
-                m_streamControls[s].editCopyPath->text());
+                m_streamControls[s].editCopyPath->text(),
+                QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks | QFileDialog::DontUseNativeDialog);
             if (!dir.isEmpty()) {
                 m_streamControls[s].editCopyPath->setText(dir);
                 onSaveStreamSettings();
@@ -1308,22 +1312,93 @@ void OutputSettingsDialog::initExternalTab() {
 
 void OutputSettingsDialog::populateExtDevices() {
     m_loadingExtUi = true;
+    ui->comboExtDevice->blockSignals(true);
     ui->comboExtDevice->clear();
-    if (m_engine && m_engine->externalOutputProbe()) {
+    ui->comboExtDevice->addItem(tr("Scanning Hardware SDI/HDMI Devices..."), -1);
+    ui->comboExtDevice->blockSignals(false);
+    ui->comboExtChannel->blockSignals(true);
+    ui->comboExtChannel->clear();
+    ui->comboExtChannel->blockSignals(false);
+    ui->comboExtFormat->blockSignals(true);
+    ui->comboExtFormat->clear();
+    ui->comboExtFormat->blockSignals(false);
+    m_loadingExtUi = false;
+
+    const uint64_t token = ++(*m_extHwScanToken);
+    const auto tokenPtr = m_extHwScanToken;
+    QPointer<OutputSettingsDialog> self(this);
+
+    std::thread([self, token, tokenPtr]() {
+        std::vector<ProbedExtHwDevice> devices;
+        LOutput probe;
         int totalCount = 0;
-        m_engine->externalOutputProbe()->DeviceGetCount(totalCount);
+        probe.DeviceGetCount(totalCount);
         const int dlCount = std::max(0, totalCount - 2);
         for (int i = 0; i < dlCount; ++i) {
+            if (tokenPtr->load() != token)
+                return;
+            ProbedExtHwDevice dev;
+            dev.index = i;
             std::string name, desc;
-            m_engine->externalOutputProbe()->DeviceGetByIndex(i, name, desc);
-            ui->comboExtDevice->addItem(QString::fromStdString(name), i);
+            probe.DeviceGetByIndex(i, name, desc);
+            dev.name = QString::fromStdString(name);
+
+            int chCount = 0;
+            probe.DeviceChannelGetCount(i, chCount);
+            for (int c = 0; c < chCount; ++c) {
+                if (tokenPtr->load() != token)
+                    return;
+                ProbedExtHwChannel ch;
+                std::string cn, cd;
+                probe.DeviceChannelGetByIndex(i, c, cn, cd);
+                ch.name = QString::fromStdString(cn);
+
+                int fmtCount = 0;
+                probe.DeviceFormatVideoGetCount(i, c, fmtCount);
+                for (int f = 0; f < fmtCount; ++f) {
+                    std::string fn;
+                    videoFormatProps vf;
+                    probe.DeviceFormatVideoGetByIndex(i, c, f, fn, vf);
+                    ch.formats.append(QString::fromStdString(fn));
+                }
+                dev.channels.push_back(std::move(ch));
+            }
+            devices.push_back(std::move(dev));
         }
-    }
-    if (ui->comboExtDevice->count() == 0) {
-        ui->comboExtDevice->addItem(tr("No Hardware SDI/HDMI Device Detected"), -1);
-    }
-    m_loadingExtUi = false;
-    onExtDeviceChanged(ui->comboExtDevice->currentIndex());
+
+        if (!self || tokenPtr->load() != token)
+            return;
+
+        QMetaObject::invokeMethod(
+            self,
+            [self, token, tokenPtr, devices = std::move(devices)]() mutable {
+                if (!self || tokenPtr->load() != token)
+                    return;
+                self->m_extHwDevices = std::move(devices);
+                self->m_loadingExtUi = true;
+                self->ui->comboExtDevice->blockSignals(true);
+                self->ui->comboExtDevice->clear();
+                for (const auto &d : self->m_extHwDevices) {
+                    self->ui->comboExtDevice->addItem(d.name, d.index);
+                }
+                if (self->ui->comboExtDevice->count() == 0) {
+                    self->ui->comboExtDevice->addItem(
+                        self->tr("No Hardware SDI/HDMI Device Detected"), -1);
+                }
+                self->ui->comboExtDevice->blockSignals(false);
+                self->m_loadingExtUi = false;
+
+                if (self->m_engine && self->m_selectedExtIndex >= 0 &&
+                    self->m_selectedExtIndex < self->m_engine->externalOutputCount() &&
+                    self->m_engine->externalOutputConfig(self->m_selectedExtIndex).type ==
+                        ExternalOutputType::Hardware) {
+                    self->loadExtSlotIntoUi(self->m_selectedExtIndex);
+                } else {
+                    self->onExtDeviceChanged(self->ui->comboExtDevice->currentIndex());
+                }
+            },
+            Qt::QueuedConnection);
+    }).detach();
 }
 
 void OutputSettingsDialog::onExtDeviceChanged(int devIdx) {
@@ -1331,13 +1406,14 @@ void OutputSettingsDialog::onExtDeviceChanged(int devIdx) {
     ui->comboExtChannel->clear();
     const QVariant v = (devIdx >= 0) ? ui->comboExtDevice->itemData(devIdx) : QVariant();
     const int hwDev = v.isValid() ? v.toInt() : -1;
-    if (m_engine && m_engine->externalOutputProbe() && hwDev >= 0) {
-        int chCount = 0;
-        m_engine->externalOutputProbe()->DeviceChannelGetCount(hwDev, chCount);
-        for (int c = 0; c < chCount; ++c) {
-            std::string n, d;
-            m_engine->externalOutputProbe()->DeviceChannelGetByIndex(hwDev, c, n, d);
-            ui->comboExtChannel->addItem(QString::fromStdString(n));
+    if (hwDev >= 0) {
+        for (const auto &d : m_extHwDevices) {
+            if (d.index == hwDev) {
+                for (const auto &ch : d.channels) {
+                    ui->comboExtChannel->addItem(ch.name);
+                }
+                break;
+            }
         }
     }
     ui->comboExtChannel->blockSignals(false);
@@ -1349,14 +1425,15 @@ void OutputSettingsDialog::onExtChannelChanged(int chIdx) {
     ui->comboExtFormat->clear();
     const QVariant v = ui->comboExtDevice->currentData();
     const int hwDev = v.isValid() ? v.toInt() : -1;
-    if (m_engine && m_engine->externalOutputProbe() && hwDev >= 0 && chIdx >= 0) {
-        int fmtCount = 0;
-        m_engine->externalOutputProbe()->DeviceFormatVideoGetCount(hwDev, chIdx, fmtCount);
-        for (int f = 0; f < fmtCount; ++f) {
-            std::string name;
-            videoFormatProps vf;
-            m_engine->externalOutputProbe()->DeviceFormatVideoGetByIndex(hwDev, chIdx, f, name, vf);
-            ui->comboExtFormat->addItem(QString::fromStdString(name));
+    if (hwDev >= 0 && chIdx >= 0) {
+        for (const auto &d : m_extHwDevices) {
+            if (d.index == hwDev) {
+                if (static_cast<size_t>(chIdx) < d.channels.size()) {
+                    ui->comboExtFormat->addItems(
+                        d.channels[static_cast<size_t>(chIdx)].formats);
+                }
+                break;
+            }
         }
     }
     ui->comboExtFormat->blockSignals(false);

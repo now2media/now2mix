@@ -26,6 +26,8 @@ public:
     ~ChannelCardWidget() override;
 
     QString channelId() const { return m_channelId; }
+    ChannelStrip *strip() const { return m_strip; }
+    bool isDetached() const { return m_detached; }
     void setDisplayOrdinal(int ordinal1Based);
     void refreshState();
     void refreshOverlayButtons();
@@ -39,6 +41,7 @@ signals:
     void settingsRequested(const QString &channelId);
     void playlistEditRequested(const QString &channelId);
     void gfxEditRequested(const QString &channelId);
+    void cgEditRequested(const QString &channelId);
     void sceneLayersRequested(const QString &channelId);
     void audioSettingsRequested(const QString &channelId);
     void removeRequested(const QString &channelId);
@@ -63,6 +66,7 @@ protected:
 private slots:
     void onOverlayToggleClicked(int overlayIndex);
     void onLoadGfxClicked();
+    void onLoadCgClicked();
 
 private:
     void initPreview();

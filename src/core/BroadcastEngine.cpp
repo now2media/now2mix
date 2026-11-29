@@ -188,6 +188,7 @@ BroadcastEngine::BroadcastEngine(QObject *parent)
     m_videoFormat.setVideoFormat = vF::HD1080_50p;
     m_audioFormat = ChannelStrip::makeAudioFormatProps(aF::_16B_48K_2CH);
 
+    m_overlayAnimTimer->setTimerType(Qt::PreciseTimer);
     connect(m_overlayAnimTimer, &QTimer::timeout, this, &BroadcastEngine::onOverlayAnimTick);
 
     m_audioXfadeAnim->setEasingCurve(QEasingCurve::Linear);
@@ -351,6 +352,7 @@ void BroadcastEngine::setMasterAudioFormat(aF_Type audioFmt) {
     if (m_mainAudioMixer) {
         m_mainAudioMixer->setAudioFormat(m_audioFormat);
     }
+    m_appliedAudioStates.clear();
     if (m_switcher) {
         m_switcher->setAudioFormat(m_audioFormat);
     }
@@ -492,6 +494,7 @@ ChannelStrip *BroadcastEngine::addChannel(const InputCreationSpec &spec, const Q
     }
 
     if (ptr->hasAudio() && ptr->rawSource() && m_mainAudioMixer) {
+        m_appliedAudioStates.erase(id);
         m_mainAudioMixer->addTrack(id.toStdString(), ptr->rawSource());
         if (ptr->isMediaPaused()) {
             ptr->rawSource()->setSinksPaused(true);
@@ -607,6 +610,7 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
     if (m_mainAudioMixer) {
         m_mainAudioMixer->removeTrack(channelId.toStdString());
     }
+    m_appliedAudioStates.erase(channelId);
 
     // Detach from outputs
     for (auto &out : m_outputs) {
@@ -881,6 +885,7 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
     if (m_mainAudioMixer) {
         m_mainAudioMixer->removeTrack(channelId.toStdString());
     }
+    m_appliedAudioStates.erase(channelId);
     if (m_programChannelId == channelId && m_switcher)
         m_switcher->setProgram(nullptr);
     if (m_previewChannelId == channelId && m_switcher)
@@ -1007,6 +1012,7 @@ void BroadcastEngine::pollLiveDiscovery() {
     for (const auto &ch : m_channels) {
         if (ch) {
             ch->pollLiveDiscovery();
+            ch->tickDynamicCg();
         }
     }
 }
@@ -1036,7 +1042,7 @@ void BroadcastEngine::handleProgramTransitionEffects(const QString &oldPgmId, co
 
     if (ChannelStrip *oldStrip = findChannel(oldPgmId)) {
         if (oldStrip->autoPauseOffProgram()) {
-            if (oldStrip->isGfx())
+            if (oldStrip->isAnimatedGraphic())
                 oldStrip->playGfxOut();
             else
                 oldStrip->pauseMedia();
@@ -1159,7 +1165,7 @@ void BroadcastEngine::triggerAutoTransition(double durationMs) {
         std::swap(m_programChannelId, m_previewChannelId);
         if (ChannelStrip *leaving = findChannel(oldPgm)) {
             if (leaving->autoPauseOffProgram() && oldPgm != m_programChannelId) {
-                if (leaving->isGfx())
+                if (leaving->isAnimatedGraphic())
                     leaving->playGfxOut();
                 else
                     leaving->pauseMedia();
@@ -1262,7 +1268,7 @@ void BroadcastEngine::assignOverlay(int overlayIndex, const QString &fillChannel
     slot.keySourceId = keyStrip ? keyChannelId : QString();
     slot.fillObject = fillStrip->outputObject();
     slot.keyObject = keyStrip ? keyStrip->outputObject() : nullptr;
-    slot.nativeGfxAnim = fillStrip->isGfx();
+    slot.nativeGfxAnim = fillStrip->isAnimatedGraphic();
     slot.rateMs = (rateMs >= 0) ? std::max(0, rateMs) : m_overlayDurationMs;
     syncAllOutputs(false);
     emit dskStateChanged(overlayIndex, slot.onAir);
@@ -1308,10 +1314,10 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
             return;
 
         m_pendingOverlayOut[overlayIndex] = {};
-        const bool isGfx = fillStrip->isGfx();
-        slot.nativeGfxAnim = isGfx;
+        const bool isAnimGfx = fillStrip->isAnimatedGraphic();
+        slot.nativeGfxAnim = isAnimGfx;
 
-        if (isGfx) {
+        if (isAnimGfx) {
             fillStrip->playGfxIn();
             slot.onAir = true;
             syncAllOutputs(false);
@@ -1324,14 +1330,12 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
         return;
     }
 
-    // Play GFX OUT animation before hiding
-    if (fillStrip && fillStrip->isGfx() && fillStrip->hasGfxOutAnimation() && slot.onAir) {
+    // Play GFX / CG OUT animation before hiding
+    if (fillStrip && fillStrip->isAnimatedGraphic() && fillStrip->hasGfxOutAnimation() && slot.onAir) {
         if (!m_pendingOverlayOut[overlayIndex].active) {
             fillStrip->playGfxOut();
-            const int outFrames = std::max(1, fillStrip->gfxData().totalFrames() - fillStrip->gfxData().outStartFrame());
             const double masterFps = m_videoFormat.fps > 0.0 ? m_videoFormat.fps : 50.0;
-            const double effFps = std::max(10.0, std::min(fillStrip->gfxData().fps(), masterFps));
-            const int maxMs = static_cast<int>((outFrames * 1000.0) / effFps) + 500;
+            const int maxMs = fillStrip->graphicOutDurationMs(masterFps);
             m_pendingOverlayOut[overlayIndex] = {true, true, unassignAfterOff, 0, maxMs};
         } else {
             m_pendingOverlayOut[overlayIndex].unassignWhenDone |= unassignAfterOff;
@@ -1343,7 +1347,7 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
         return;
     }
 
-    if (fillStrip && fillStrip->isGfx()) {
+    if (fillStrip && fillStrip->isAnimatedGraphic()) {
         fillStrip->playGfxOut();
     }
 
@@ -1360,14 +1364,14 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
 
     if (unassignAfterOff) {
         unassignOverlay(overlayIndex);
-        if (fillStrip && fillStrip->isGfx()) {
+        if (fillStrip && fillStrip->isAnimatedGraphic()) {
             fillStrip->parkGfxPreview();
         }
     } else {
         m_pendingOverlayOut[overlayIndex] = {};
         slot.onAir = false;
         syncAllOutputs(smoothFade);
-        if (fillStrip && fillStrip->isGfx()) {
+        if (fillStrip && fillStrip->isAnimatedGraphic()) {
             fillStrip->parkGfxPreview();
         }
         updateTallyAndAfv();
@@ -1388,7 +1392,7 @@ void BroadcastEngine::onOverlayAnimTick() {
 
         bool done = (pend.elapsedMs >= pend.maxDurationMs);
         if (pend.isGfx) {
-            if (!fs || !fs->isGfx() || fs->isGfxPlaybackFinished()) {
+            if (!fs || !fs->isAnimatedGraphic() || fs->isGfxPlaybackFinished()) {
                 done = true;
             }
         }
@@ -1405,7 +1409,7 @@ void BroadcastEngine::onOverlayAnimTick() {
                 m_overlays[i].keyObject = nullptr;
             }
             syncAllOutputs(false);
-            if (fs && fs->isGfx()) {
+            if (fs && fs->isAnimatedGraphic()) {
                 fs->parkGfxPreview();
             }
             emit dskStateChanged(i, false);
@@ -1728,42 +1732,82 @@ void BroadcastEngine::syncChannelAudioState(ChannelStrip *strip) {
     if (!strip || !strip->hasAudio() || !m_mainAudioMixer)
         return;
 
-    const std::string id = strip->id().toStdString();
+    const QString qid = strip->id();
+    const std::string id = qid.toStdString();
     const bool stripAudible = isChannelAudibleOnMain(strip);
     const float xfadeFactor = channelTransitionGainFactor(strip);
     const bool effectivelyAudible = stripAudible && (xfadeFactor > 0.001f);
     const int srcChMax = std::clamp(strip->audioChannelCount(), 2, 16);
     const int dstChMax = std::clamp(masterAudioChannels(), 2, 16);
 
-    // Keep trackMute=false so standby meters still read input level
-    m_mainAudioMixer->setTrackGain(id, strip->userGain());
-    m_mainAudioMixer->setTrackPan(id, 0.0f);
-    m_mainAudioMixer->setTrackDelayMs(id, strip->userDelayMs());
-    m_mainAudioMixer->setTrackMute(id, false);
-
-    m_mainAudioMixer->clearRouting(id);
+    std::vector<std::pair<int, int>> desiredRoutes;
+    desiredRoutes.reserve(static_cast<size_t>(srcChMax) + strip->audioRoutes().size());
     for (int s = 0; s < srcChMax; ++s) {
         if (strip->channelMainSend(s)) {
             const int target = ((s % 2) == 0) ? 0 : std::min(1, dstChMax - 1);
-            m_mainAudioMixer->addRouting(id, s, target);
+            desiredRoutes.emplace_back(s, target);
         }
     }
     for (const auto &rt : strip->audioRoutes()) {
         if (rt.first >= 0 && rt.first < srcChMax && rt.second >= 0 && rt.second < dstChMax) {
             if (strip->channelMainSend(rt.first) && (rt.second == 0 || rt.second == 1))
                 continue;
+            desiredRoutes.push_back(rt);
+        }
+    }
+
+    AppliedAudioMixState &state = m_appliedAudioStates[qid];
+    const bool firstSync = !state.valid || (state.trackSource != strip->rawSource());
+    bool uiStateChanged = firstSync ||
+                          (state.effectivelyAudible != effectivelyAudible) ||
+                          (state.audioMode != strip->audioMode());
+
+    if (firstSync) {
+        m_mainAudioMixer->setTrackPan(id, 0.0f);
+        m_mainAudioMixer->setTrackMute(id, false);
+    }
+    if (firstSync || state.trackGain != strip->userGain()) {
+        m_mainAudioMixer->setTrackGain(id, strip->userGain());
+        state.trackGain = strip->userGain();
+        uiStateChanged = true;
+    }
+    if (firstSync || state.trackDelayMs != strip->userDelayMs()) {
+        m_mainAudioMixer->setTrackDelayMs(id, strip->userDelayMs());
+        state.trackDelayMs = strip->userDelayMs();
+        uiStateChanged = true;
+    }
+    if (firstSync || state.effectiveRoutes != desiredRoutes) {
+        m_mainAudioMixer->clearRouting(id);
+        for (const auto &rt : desiredRoutes) {
             m_mainAudioMixer->addRouting(id, rt.first, rt.second);
         }
+        state.effectiveRoutes = std::move(desiredRoutes);
+        uiStateChanged = true;
     }
 
     for (int ch = 0; ch < 16; ++ch) {
         const int scaledGain = std::clamp(static_cast<int>(std::lround(strip->sourceChannelGain(ch) * xfadeFactor)), 0, 100);
-        m_mainAudioMixer->setChannelGain(id, ch, scaledGain);
+        if (firstSync || state.chGains[static_cast<size_t>(ch)] != scaledGain) {
+            m_mainAudioMixer->setChannelGain(id, ch, scaledGain);
+            state.chGains[static_cast<size_t>(ch)] = scaledGain;
+        }
         const bool unrouted = (ch >= srcChMax) || !strip->hasAnyRouteForSource(ch, dstChMax);
         const bool muteInMix = !effectivelyAudible || strip->sourceChannelMuted(ch) || unrouted;
-        m_mainAudioMixer->setChannelMute(id, ch, muteInMix);
+        if (firstSync || state.chMutes[static_cast<size_t>(ch)] != muteInMix) {
+            m_mainAudioMixer->setChannelMute(id, ch, muteInMix);
+            state.chMutes[static_cast<size_t>(ch)] = muteInMix;
+            uiStateChanged = true;
+        }
     }
-    emit audioRoutingChanged(strip->id());
+
+    state.valid = true;
+    state.trackSource = strip->rawSource();
+    state.effectivelyAudible = effectivelyAudible;
+    state.audioMode = strip->audioMode();
+
+    if (uiStateChanged) {
+        emit audioRoutingChanged(qid);
+    }
 }
 
 void BroadcastEngine::setChannelGain(const QString &channelId, int gainPercent) {
@@ -1772,6 +1816,10 @@ void BroadcastEngine::setChannelGain(const QString &channelId, int gainPercent) 
         ch->setUserGain(g);
         if (m_mainAudioMixer && ch->hasAudio()) {
             m_mainAudioMixer->setTrackGain(ch->id().toStdString(), g);
+        }
+        auto it = m_appliedAudioStates.find(ch->id());
+        if (it != m_appliedAudioStates.end()) {
+            it->second.trackGain = g;
         }
         emit audioRoutingChanged(ch->id());
     }
@@ -1783,6 +1831,10 @@ void BroadcastEngine::setChannelDelayMs(const QString &channelId, int delayMs) {
         ch->setUserDelayMs(ms);
         if (m_mainAudioMixer && ch->hasAudio()) {
             m_mainAudioMixer->setTrackDelayMs(ch->id().toStdString(), ms);
+        }
+        auto it = m_appliedAudioStates.find(ch->id());
+        if (it != m_appliedAudioStates.end()) {
+            it->second.trackDelayMs = ms;
         }
         emit audioRoutingChanged(ch->id());
     }
@@ -1804,6 +1856,7 @@ void BroadcastEngine::setSourceAudioChannelCount(const QString &channelId, int c
     const bool wasSolo = (m_soloPreviewChannelId == channelId);
 
     strip->setAudioChannelCount(chCount);
+    m_appliedAudioStates.erase(channelId);
 
     if (m_mainAudioMixer) {
         if (!hadAudio && strip->hasAudio() && strip->rawSource()) {
@@ -1833,14 +1886,21 @@ void BroadcastEngine::setSourceChannelGain(const QString &channelId, int srcCh, 
     const std::string sid = strip->id().toStdString();
     const float xfadeFactor = channelTransitionGainFactor(strip);
     const int scaledGain = std::clamp(static_cast<int>(std::lround(g * xfadeFactor)), 0, 100);
+    auto stateIt = m_appliedAudioStates.find(strip->id());
     if (m_mainAudioMixer && strip->hasAudio()) {
         m_mainAudioMixer->setChannelGain(sid, srcCh, scaledGain);
+        if (stateIt != m_appliedAudioStates.end()) {
+            stateIt->second.chGains[static_cast<size_t>(srcCh)] = scaledGain;
+        }
     }
     if (strip->isPairLinked(srcCh / 2)) {
         const int partner = srcCh ^ 1;
         strip->setSourceChannelGain(partner, g);
         if (m_mainAudioMixer && strip->hasAudio()) {
             m_mainAudioMixer->setChannelGain(sid, partner, scaledGain);
+            if (stateIt != m_appliedAudioStates.end()) {
+                stateIt->second.chGains[static_cast<size_t>(partner)] = scaledGain;
+            }
         }
     }
     emit audioRoutingChanged(strip->id());
@@ -3396,6 +3456,7 @@ void BroadcastEngine::newProject() {
         }
     }
     m_channels.clear();
+    m_appliedAudioStates.clear();
     m_nextChannelNumber = 1;
     m_sequences.clear();
     m_activeSequenceId.clear();

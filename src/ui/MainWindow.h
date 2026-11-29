@@ -52,6 +52,7 @@ private slots:
     void onOpenChannelSettings(const QString &channelId);
     void onOpenPlaylistEditor(const QString &channelId);
     void onOpenGfxEditor(const QString &channelId);
+    void onOpenCgEditor(const QString &channelId);
     void onOpenSceneLayers(const QString &channelId);
     void onOpenAudioSettings(const QString &channelId);
     void onOpenSubChannelMixer(const QString &channelId);
