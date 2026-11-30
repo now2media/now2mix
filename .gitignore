@@ -27,3 +27,4 @@ win_deps/
 .vscode/
 src/SdkLicense.h
 AppUpdater_origin.cpp
+RELEASE_NOTES.md

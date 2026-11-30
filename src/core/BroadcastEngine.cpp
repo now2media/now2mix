@@ -527,7 +527,27 @@ ChannelStrip *BroadcastEngine::addChannel(const InputCreationSpec &spec, const Q
     return ptr;
 }
 
+bool BroadcastEngine::isChannelOnAir(const QString &channelId) const {
+    if (channelId.isEmpty())
+        return false;
+    if (m_programChannelId == channelId ||
+        m_transitionOutChannelId == channelId ||
+        m_transitionInChannelId == channelId) {
+        return true;
+    }
+    for (int i = 0; i < MAX_OVERLAYS; ++i) {
+        const auto &slot = m_overlays[i];
+        if ((slot.onAir || isOverlayOutPending(i)) &&
+            (slot.sourceId == channelId || slot.keySourceId == channelId)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool BroadcastEngine::removeChannel(const QString &channelId) {
+    if (isChannelOnAir(channelId))
+        return false;
     if (isChannelLockedByAnySequence(channelId))
         return false;
     if (!m_activeSequenceId.isEmpty() && isSequenceLocked(m_activeSequenceId))
@@ -538,7 +558,34 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
     if (it == m_channels.end())
         return false;
 
-    // Detach UI preview before destroying channel
+    // If this channel is currently in Preview, switch Preview to the previous video channel FIRST before removing
+    if (m_previewChannelId == channelId) {
+        QString nextPvwId;
+        const QStringList order = uiChannelOrder();
+        const int curIdx = order.indexOf(channelId);
+        if (curIdx > 0) {
+            for (int i = curIdx - 1; i >= 0; --i) {
+                ChannelStrip *cand = findChannel(order.at(i));
+                if (cand && cand->id() != channelId && cand->hasVideo()) {
+                    nextPvwId = cand->id();
+                    break;
+                }
+            }
+        }
+        if (nextPvwId.isEmpty()) {
+            const int startIdx = (curIdx >= 0) ? (curIdx + 1) : 0;
+            for (int i = startIdx; i < order.size(); ++i) {
+                ChannelStrip *cand = findChannel(order.at(i));
+                if (cand && cand->id() != channelId && cand->hasVideo()) {
+                    nextPvwId = cand->id();
+                    break;
+                }
+            }
+        }
+        setPreviewChannel(nextPvwId);
+    }
+
+    // Detach UI card preview before destroying channel
     emit channelAboutToBeRemoved(channelId);
 
     // Remove from scene layers
@@ -590,19 +637,6 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
     }
     syncAllOutputs(false);
 
-    // Detach from switcher
-    if (channelId == m_transitionOutChannelId || channelId == m_transitionInChannelId) {
-        resetTransitionAudioState();
-    }
-    if (m_programChannelId == channelId) {
-        m_programChannelId.clear();
-        m_switcher->setProgram(nullptr);
-    }
-    if (m_previewChannelId == channelId) {
-        m_previewChannelId.clear();
-        m_switcher->setPreview(nullptr);
-    }
-
     // Detach from audio mixer and PFL
     if (m_soloPreviewChannelId == channelId) {
         setSoloPreviewChannelId(QString());
@@ -630,30 +664,14 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
             slot.config.scopeSourceId = QStringLiteral("__pgm__");
         }
     }
-    refreshOutputRouting();
 
+    // Keep strip alive until all downstream routing, multiview, and UI previews have rebound
+    std::unique_ptr<ChannelStrip> dyingStrip = std::move(*it);
     m_channels.erase(it);
     m_uiChannelOrder.removeAll(channelId);
 
     for (auto &seq : m_sequences) {
         seq.channelIds.removeAll(channelId);
-    }
-
-    if (m_programChannelId.isEmpty()) {
-        for (const auto &ch : m_channels) {
-            if (ch->hasVideo()) {
-                setProgramChannel(ch->id(), false);
-                break;
-            }
-        }
-    }
-    if (m_previewChannelId.isEmpty()) {
-        for (const auto &ch : m_channels) {
-            if (ch->hasVideo() && ch->id() != m_programChannelId) {
-                setPreviewChannel(ch->id());
-                break;
-            }
-        }
     }
 
     refreshOutputRouting();

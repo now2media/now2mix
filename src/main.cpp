@@ -166,6 +166,7 @@ int main(int argc, char *argv[]) {
   QApplication a(argc, argv);
   a.setOrganizationName("now2media");
   a.setApplicationName("now2mix");
+  a.setApplicationVersion(QStringLiteral(APP_VERSION));
   a.setWindowIcon(buildSmoothAppIcon());
 
 #ifndef _WIN32

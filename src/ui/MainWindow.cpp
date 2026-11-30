@@ -521,7 +521,7 @@ void MainWindow::bindSignals() {
     connect(m_engine.get(), &BroadcastEngine::dskStateChanged, this, [this](int idx, bool) {
         updateOverlayButtonStyle(idx);
         for (ChannelCardWidget *card : m_channelCards) {
-            card->refreshOverlayButtons();
+            card->refreshState();
         }
         scheduleAutoSave();
     });
@@ -541,11 +541,7 @@ void MainWindow::bindSignals() {
 }
 
 void MainWindow::updateWindowTitle() {
-#ifdef APP_VERSION
-    const QString ver = QString::fromLatin1(APP_VERSION);
-#else
-    const QString ver = QStringLiteral("0.1.1");
-#endif
+    const QString ver = QStringLiteral(APP_VERSION);
     const QString proj = m_engine && !m_engine->currentProjectPath().isEmpty()
                              ? QFileInfo(m_engine->currentProjectPath()).fileName()
                              : QStringLiteral("Untitled.n2mix");
@@ -952,7 +948,7 @@ void MainWindow::rebuildChannelViews() {
             connect(card, &ChannelCardWidget::cgEditRequested, this, &MainWindow::onOpenCgEditor);
             connect(card, &ChannelCardWidget::sceneLayersRequested, this, &MainWindow::onOpenSceneLayers);
             connect(card, &ChannelCardWidget::audioSettingsRequested, this, &MainWindow::onOpenAudioSettings);
-            connect(card, &ChannelCardWidget::removeRequested, this, &MainWindow::onRemoveChannel);
+            connect(card, &ChannelCardWidget::removeRequested, this, &MainWindow::onRemoveChannel, Qt::QueuedConnection);
             connect(card, &ChannelCardWidget::autoTransitionRequested, this, &MainWindow::onCardAutoTransition);
             connect(card, &ChannelCardWidget::cardLayoutStateChanged, this, [this]() {
                 m_lastGridSignature.clear();
@@ -992,11 +988,15 @@ void MainWindow::rebuildChannelViews() {
     for (ChannelCardWidget *staleCard : oldCards) {
         if (staleCard) {
             staleCard->detachPreview();
-            delete staleCard;
+            staleCard->hide();
+            staleCard->deleteLater();
         }
     }
     for (AudioStripWidget *staleStrip : oldAudioStrips) {
-        delete staleStrip;
+        if (staleStrip) {
+            staleStrip->hide();
+            staleStrip->deleteLater();
+        }
     }
 
     m_audioTrailingSpacer = new QSpacerItem(20, 20, QSizePolicy::Expanding, QSizePolicy::Minimum);
@@ -1680,7 +1680,8 @@ void MainWindow::onOpenSubChannelMixer(const QString &channelId) {
 
 void MainWindow::onRemoveChannel(const QString &channelId) {
     if (m_engine) {
-        if (m_engine->isChannelLockedByAnySequence(channelId) ||
+        if (m_engine->isChannelOnAir(channelId) ||
+            m_engine->isChannelLockedByAnySequence(channelId) ||
             (!m_engine->activeSequenceId().isEmpty() &&
              m_engine->isSequenceLocked(m_engine->activeSequenceId()))) {
             return;
@@ -3394,11 +3395,7 @@ void MainWindow::onMasterMuteToggled(bool checked) {
 }
 
 void MainWindow::onShowAboutDialog() {
-#ifdef APP_VERSION
-    const QString version = QString::fromLatin1(APP_VERSION);
-#else
-    const QString version = QStringLiteral("0.1.1");
-#endif
+    const QString version = QStringLiteral(APP_VERSION);
     QMessageBox::about(
         this,
         tr("About Now2Mix"),

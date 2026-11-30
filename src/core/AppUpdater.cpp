@@ -95,11 +95,7 @@ void syncSelfManifestIfWritable(const QString &productCode,
 } // namespace
 
 QString AppUpdater::currentAppVersion() {
-#ifdef APP_VERSION
   return QStringLiteral(APP_VERSION);
-#else
-  return QStringLiteral("0.1.1");
-#endif
 }
 
 QString AppUpdater::installedLauncherPath() {

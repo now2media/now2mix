@@ -202,6 +202,7 @@ public:
     ChannelStrip *addChannel(const InputCreationSpec &spec, const QString &forcedId = QString());
     bool changeChannelSource(const QString &channelId, const InputCreationSpec &newSpec);
     bool removeChannel(const QString &channelId);
+    bool isChannelOnAir(const QString &channelId) const;
     ChannelStrip *findChannel(const QString &channelId) const;
     const std::vector<std::unique_ptr<ChannelStrip>> &channels() const { return m_channels; }
     std::vector<ResolvedSceneSource> resolvedLayerSourcesFor(const ChannelStrip *excludeStrip) const;

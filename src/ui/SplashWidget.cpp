@@ -12,11 +12,7 @@ SplashWidget::SplashWidget(QWidget *parent)
     p.setColor(QPalette::Highlight, QColor("#284b7e"));
     ui->progressBar->setPalette(p);
 
-#ifdef APP_VERSION
-    ui->versionLabel->setText(QString("v%1").arg(APP_VERSION));
-#else
-    ui->versionLabel->setText("v0.1.1");
-#endif
+    ui->versionLabel->setText(QStringLiteral("v" APP_VERSION));
 }
 
 SplashWidget::~SplashWidget() {

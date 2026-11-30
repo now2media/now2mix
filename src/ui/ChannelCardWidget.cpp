@@ -73,7 +73,8 @@ ChannelCardWidget::ChannelCardWidget(BroadcastEngine *engine, ChannelStrip *stri
             emit settingsRequested(m_channelId);
     });
     connect(ui->btnRemove, &QPushButton::clicked, this, [this]() {
-        if (m_engine && (m_engine->isChannelLockedByAnySequence(m_channelId) ||
+        if (m_engine && (m_engine->isChannelOnAir(m_channelId) ||
+                         m_engine->isChannelLockedByAnySequence(m_channelId) ||
                          (!m_engine->activeSequenceId().isEmpty() &&
                           m_engine->isSequenceLocked(m_engine->activeSequenceId())))) {
             return;
@@ -761,16 +762,19 @@ void ChannelCardWidget::refreshState() {
         ui->spineTitleArea->update();
     }
 
+    const bool onAirNow = m_engine->isChannelOnAir(m_channelId);
     const bool activeSeqLocked = !m_engine->activeSequenceId().isEmpty() &&
                                  m_engine->isSequenceLocked(m_engine->activeSequenceId());
     const bool lockedAnywhere = m_engine->isChannelLockedByAnySequence(m_channelId);
-    const bool blockDelete = activeSeqLocked || lockedAnywhere;
+    const bool blockDelete = onAirNow || activeSeqLocked || lockedAnywhere;
     if (ui->btnRemove->isEnabled() != !blockDelete) {
         ui->btnRemove->setEnabled(!blockDelete);
     }
-    ui->btnRemove->setToolTip(blockDelete
-                                  ? tr("Locked in Sequence (Unlock sequence to remove)")
-                                  : tr("Remove Input"));
+    ui->btnRemove->setToolTip(onAirNow
+                                  ? tr("Cannot remove while On Air (PGM)")
+                                  : (blockDelete
+                                         ? tr("Locked in Sequence (Unlock sequence to remove)")
+                                         : tr("Remove Input")));
 
     if (controllable) {
         if (ui->btnMediaLoop->isChecked() != m_strip->isMediaLoop()) {

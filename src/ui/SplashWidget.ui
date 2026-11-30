@@ -111,7 +111,7 @@
       <string notr="true">border: none; color: rgb(168, 92, 152); background: transparent;</string>
      </property>
      <property name="text">
-      <string>v0.1.1</string>
+      <string/>
      </property>
      <property name="alignment">
       <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
