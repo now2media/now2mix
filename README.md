@@ -14,6 +14,11 @@
 
 **now2mix** is a free, open-source live video production & broadcast switching application built with **Qt6 / OpenGL** and powered by the **[now2sdk](https://sdk.now2media.com)** broadcast engine for **Linux** and **Windows**.
 
+<img width="1960" height="1120" alt="now2mix" src="https://github.com/user-attachments/assets/9691b8c9-0a45-4c56-869a-68c8b1083a34" />
+
+<img width="2600" height="1448" alt="now2mix2" src="https://github.com/user-attachments/assets/e5ddbabb-40db-4d54-9efa-494e5c9874f9" />
+
+
 ![now2mix 3-Monitor Studio Setup](now2mix-image/13.png)
 
 ---
