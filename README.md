@@ -1,5 +1,28 @@
 🇬🇧 **English** | [🇹🇷 Türkçe Dokümantasyon](README.tr.md)
+<div align="center">
+  <h1>now2mix</h1>
+  <p><strong>Zero-Copy GPU Live Video Mixer & Broadcast Production Switcher for Linux and Windows</strong></p>
 
+  <p>
+    <a href="https://github.com/now2media/now2mix/releases"><img src="https://img.shields.io/github/v/release/now2media/now2mix?style=flat-square&color=blue" alt="Latest Release"></a>
+    <a href="https://github.com/now2media/now2mix/stargazers"><img src="https://img.shields.io/github/stars/now2media/now2mix?style=flat-square&color=gold" alt="GitHub Stars"></a>
+    <a href="https://github.com/now2media/now2mix/discussions"><img src="https://img.shields.io/github/discussions/now2media/now2mix?style=flat-square&color=green" alt="Discussions"></a>
+  </p>
+
+  <img src="assets/now2mix_preview.png" alt="now2mix Live Video Mixer Interface" width="100%">
+
+  <p>
+    <em>If you find <strong>now2mix</strong> useful for your broadcast or Linux video workflow, please consider giving it a ⭐ to help others discover the project!</em>
+  </p>
+
+  <p>
+    <a href="https://github.com/now2media/now2mix/releases">📥 Download Binaries</a> •
+    <a href="https://github.com/now2media/now2mix/discussions">💬 Join Discussions</a> •
+    <a href="https://sdk.now2media.com">⚡ Powered by now2sdk</a>
+  </p>
+</div>
+
+---
 <div align="center">
   <img src="logo-mix.png" alt="now2mix" width="220"/>
   <h3>Open-Source Live Broadcast Switcher, Compositor, Audio Console, Recorder & Multi-Streamer</h3>
