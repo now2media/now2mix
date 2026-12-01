@@ -8,9 +8,6 @@
     <a href="https://github.com/now2media/now2mix/stargazers"><img src="https://img.shields.io/github/stars/now2media/now2mix?style=flat-square&color=gold" alt="GitHub Stars"></a>
     <a href="https://github.com/now2media/now2mix/discussions"><img src="https://img.shields.io/github/discussions/now2media/now2mix?style=flat-square&color=green" alt="Discussions"></a>
   </p>
-
-  <img src="assets/now2mix_preview.png" alt="now2mix Live Video Mixer Interface" width="100%">
-
   <p>
     <em>If you find <strong>now2mix</strong> useful for your broadcast or Linux video workflow, please consider giving it a ⭐ to help others discover the project!</em>
   </p>
