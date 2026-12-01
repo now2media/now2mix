@@ -1,6 +1,5 @@
 🇬🇧 **English** | [🇹🇷 Türkçe Dokümantasyon](README.tr.md)
 <div align="center">
-  <h1>now2mix</h1>
   <p><strong>Zero-Copy GPU Live Video Mixer & Broadcast Production Switcher for Linux and Windows</strong></p>
 
   <p>
