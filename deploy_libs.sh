@@ -3,7 +3,7 @@ TARGET_DIR="$1"
 cd "$TARGET_DIR" || exit 1
 
 # Strip system libraries that must come from host
-rm -f libcairo* libgtk* libvulkan* libpango* libgdk* libglib* libgio* libgobject* libgraphene* libharfbuzz* libjson-glib* libavahi*
+rm -f ld-linux* libva* libvdpau* libcairo* libgtk* libvulkan* libpango* libgdk* libglib* libgio* libgobject* libgraphene* libharfbuzz* libjson-glib* libavahi*
 
 for file in *.so*; do
     if [ -f "$file" ] && [ ! -L "$file" ]; then

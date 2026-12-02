@@ -22,6 +22,7 @@ PACKAGE_NAMES=(
     "double-conversion"
     "libb2"
     "zstd"
+    "zlib"
     "pcre2"
     "md4c"
     "icu"
@@ -35,6 +36,7 @@ FALLBACK_PKGS=(
     "mingw-w64-x86_64-double-conversion-3.4.0-1-any.pkg.tar.zst"
     "mingw-w64-x86_64-libb2-0.98.1-3-any.pkg.tar.zst"
     "mingw-w64-x86_64-zstd-1.5.7-2-any.pkg.tar.zst"
+    "mingw-w64-x86_64-zlib-1.4-2-any.pkg.tar.zst"
     "mingw-w64-x86_64-pcre2-10.47-1-any.pkg.tar.zst"
     "mingw-w64-x86_64-md4c-0.6.0-1-any.pkg.tar.zst"
     "mingw-w64-x86_64-icu-78.3-4-any.pkg.tar.zst"
@@ -46,7 +48,7 @@ for idx in "${!PACKAGE_NAMES[@]}"; do
     pkg_base="${PACKAGE_NAMES[$idx]}"
     pkg=""
     if [ -n "$INDEX_HTML" ]; then
-        pkg="$(printf '%s\n' "$INDEX_HTML" | grep -oE "mingw-w64-x86_64-${pkg_base}-[^-\"<> ]+-[0-9]+-any\.pkg\.tar\.zst" | sort -V | tail -n 1 || true)"
+        pkg="$(printf '%s\n' "$INDEX_HTML" | grep -oE "mingw-w64-x86_64-${pkg_base}-[0-9][^-\"<> ]*-[0-9]+-any\.pkg\.tar\.zst" | sort -V | tail -n 1 || true)"
     fi
     if [ -z "$pkg" ]; then
         pkg="${FALLBACK_PKGS[$idx]}"

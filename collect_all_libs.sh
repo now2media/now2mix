@@ -11,7 +11,7 @@ fi
 mkdir -p "$DEST"
 
 # Blacklist of system/UI libraries we should NOT copy next to the binary
-BLACKLIST='(libc\.so|libm\.so|libdl\.so|libpthread\.so|librt\.so|libstdc\+\+\.so|libgcc_s\.so|libGL\.so|libEGL\.so|libdrm\.so|libX11|libxcb|libglib|libgio|libgobject|libgthread|libgmodule|libdbus|libasound|libpulse|libudev|libsystemd|libpam|libcap|libselinux|cairo|pango|gtk|gdk|harfbuzz|vulkan|avahi|json-glib|graphene|libc\+\+)'
+BLACKLIST='(ld-linux|libc\.so|libm\.so|libdl\.so|libpthread\.so|librt\.so|libstdc\+\+\.so|libgcc_s\.so|libGL\.so|libEGL\.so|libdrm\.so|libva\.so|libva-drm|libva-x11|libvdpau|libX11|libxcb|libglib|libgio|libgobject|libgthread|libgmodule|libdbus|libasound|libpulse|libudev|libsystemd|libpam|libcap|libselinux|cairo|pango|gtk|gdk|harfbuzz|vulkan|avahi|json-glib|graphene|libc\+\+)'
 
 PROCESSED_FILE=$(mktemp)
 
