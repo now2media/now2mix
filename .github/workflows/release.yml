@@ -80,6 +80,30 @@ jobs:
           cmake --build build -j"$(nproc)"
           rm -f build/now2mix/now2mix.desktop
 
+      - name: Verify Linux bundle dependencies
+        run: |
+          test -x build/now2mix/now2mix
+          test -x build/now2mix/now2mix.bin
+          if ls build/now2mix/ld-linux* >/dev/null 2>&1; then
+            echo "Error: ld-linux should not be bundled" >&2
+            exit 1
+          fi
+          BUNDLE_DIR="$(pwd)/build/now2mix"
+          for target in \
+            "$BUNDLE_DIR/now2mix.bin" \
+            "$BUNDLE_DIR/libnow2sdk.so" \
+            "$BUNDLE_DIR/libnow2sdk_qt.so" \
+            "$BUNDLE_DIR/platforms/libqxcb.so" \
+            "$BUNDLE_DIR/tls/libqopensslbackend.so"; do
+            [ -f "$target" ] || continue
+            MISSING="$(LD_LIBRARY_PATH="$BUNDLE_DIR" ldd "$target" | grep 'not found' || true)"
+            if [ -n "$MISSING" ]; then
+              echo "Missing shared libraries for $target:" >&2
+              echo "$MISSING" >&2
+              exit 1
+            fi
+          done
+
       - name: Package portable tar.gz and Linux distro packages
         run: |
           mkdir -p dist
@@ -154,6 +178,54 @@ jobs:
         run: |
           chmod +x build_win64.sh download_win_qt_deps.sh deploy_win_libs.sh
           ./build_win64.sh
+
+      - name: Verify Windows bundle DLLs
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, sys
+          d = "build_win64/now2mix"
+          sys_dlls = {
+              "kernel32.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "shell32.dll",
+              "ole32.dll", "oleaut32.dll", "ws2_32.dll", "shlwapi.dll", "version.dll",
+              "setupapi.dll", "avicap32.dll", "winmm.dll", "secur32.dll", "crypt32.dll",
+              "ncrypt.dll", "bcrypt.dll", "netapi32.dll", "imm32.dll", "d3d11.dll",
+              "d3d12.dll", "dxgi.dll", "opengl32.dll", "comctl32.dll", "comdlg32.dll",
+              "dwmapi.dll", "uxtheme.dll", "dnsapi.dll", "iphlpapi.dll", "mpr.dll",
+              "winhttp.dll", "wininet.dll", "usp10.dll", "ntdll.dll", "mswsock.dll",
+              "msvcrt.dll", "ucrtbase.dll", "msimg32.dll", "dwrite.dll", "rpcrt4.dll",
+              "userenv.dll", "authz.dll", "wtsapi32.dll", "netutils.dll", "powrprof.dll",
+              "mfplat.dll", "mf.dll", "mfreadwrite.dll", "evr.dll", "dxva2.dll",
+              "d3d9.dll", "glu32.dll", "strmiids.dll", "oleacc.dll", "cfgmgr32.dll",
+              "psapi.dll", "dbghelp.dll", "winspool.drv", "credui.dll", "ncryptsslp.dll",
+              "cryptui.dll", "sechost.dll", "shcore.dll", "d2d1.dll", "mscms.dll",
+              "uiautomationcore.dll", "avrt.dll"
+          }
+          present = set()
+          files = []
+          for root, _, fns in os.walk(d):
+              for fn in fns:
+                  if fn.lower().endswith((".dll", ".exe")):
+                      present.add(fn.lower())
+                      files.append(os.path.join(root, fn))
+          missing = {}
+          for f in files:
+              out = subprocess.run(["x86_64-w64-mingw32-objdump", "-p", f], capture_output=True, text=True).stdout
+              for line in out.splitlines():
+                  if "DLL Name:" in line:
+                      imp = line.split("DLL Name:", 1)[1].strip()
+                      il = imp.lower()
+                      if il.startswith(("api-ms-win", "ext-ms-")) or il in sys_dlls or il in present:
+                          continue
+                      missing.setdefault(imp, []).append(os.path.relpath(f, d))
+          if missing:
+              for k, v in sorted(missing.items()):
+                  print(f"MISSING DLL: {k} <- {v[:5]}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Verified {len(files)} Windows PE binaries with zero missing DLLs.")
+          PY
+
+      - name: Package Windows x64 zip
+        run: |
           mkdir -p dist
           (cd build_win64 && zip -rq ../dist/now2mix-win64.zip now2mix)
 
