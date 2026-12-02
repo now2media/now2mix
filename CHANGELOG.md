@@ -2,6 +2,10 @@
 
 All notable changes to now2mix are documented in this file.
 
+## [0.1.3]
+
+- Updated now2sdk to 0.2.3 for Linux and Windows builds.
+
 ## [0.1.2]
 
 ### Engine and Teardown Safety
