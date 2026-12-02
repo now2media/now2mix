@@ -1096,7 +1096,7 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
             continue;
         if (slot.displayWindow) {
             if (usesScope)
-                slot.displayWindow->showScopes(nullptr, slot.config.scopeTypeIndex,
+                slot.displayWindow->showScopes(nullptr, slot.config.scopeType,
                                                slot.config.scopeIntensity,
                                                slot.config.scopeGraticule);
             else
