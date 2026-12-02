@@ -189,6 +189,10 @@ public:
     bool isColorGradingEnabled() const { return m_colorGradingEnabled; }
     void setColorGradingEnabled(bool on);
     void syncColorMasterEnable();
+    QString colorMatchRefChannelId() const { return m_colorMatchRefChannelId; }
+    void setColorMatchRefChannelId(const QString &channelId) { m_colorMatchRefChannelId = channelId; }
+    void clearColorReference();
+    static void shutdownBackgroundWorkerPool();
 
     void setSolidColor(const QString &hex);
     bool isMirrored() const { return m_mirrorHoriz; }
@@ -327,7 +331,7 @@ private:
     friend class FirstFrameCueSink;
     void onFirstCueFrameDelivered();
     void initializeSource();
-    void stopAndDestroySource();
+    void stopAndDestroySource(std::unique_ptr<LColor> detachedColor = nullptr);
     void rebuildVideoFilter();
     void rebuildAudioFilter();
     void rebuildSceneComposition(const std::vector<ResolvedSceneSource> &resolvedSources, int animateDurationMs);
@@ -344,13 +348,14 @@ private:
     LStreamPlay *m_streamPlay = nullptr;
     LCharacter *m_character = nullptr;
     LSignal *m_signal = nullptr;
-    std::unique_ptr<FirstFrameCueSink> m_cueSink;
+    std::shared_ptr<FirstFrameCueSink> m_cueSink;
     std::atomic<int> m_cueFramesRemaining{0};
 
-    std::unique_ptr<LFilter> m_videoFilter;
-    std::unique_ptr<LFilter> m_audioFilter;
+    std::shared_ptr<LFilter> m_videoFilter;
+    std::shared_ptr<LFilter> m_audioFilter;
     std::unique_ptr<LColor> m_color;
     bool m_colorGradingEnabled = false;
+    QString m_colorMatchRefChannelId;
     bool m_mirrorHoriz = false;
     std::shared_ptr<std::mutex> m_sourceGate = std::make_shared<std::mutex>();
     std::shared_ptr<std::atomic<bool>> m_sourceAlive = std::make_shared<std::atomic<bool>>(true);

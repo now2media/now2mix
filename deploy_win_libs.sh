@@ -25,6 +25,9 @@ if [ -n "$ICON_FILE" ] && [ -f "$ICON_FILE" ]; then
         cp -rf "$SRC_ROOT/templates"/* "$DEST_DIR/templates/" 2>/dev/null || true
     fi
 fi
+if [ -f "$SCRIPT_DIR/LICENSE" ]; then
+    cp -f "$SCRIPT_DIR/LICENSE" "$DEST_DIR/LICENSE"
+fi
 
 # SDK DLLs
 cp -f "$SDK_DIR"/*.dll "$DEST_DIR/" 2>/dev/null || true

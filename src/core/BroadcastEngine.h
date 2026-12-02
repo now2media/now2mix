@@ -370,6 +370,7 @@ signals:
     void masterAudioChannelsChanged(int channels);
     void audioRoutingChanged(const QString &channelId);
     void audioPreviewStateChanged();
+    void projectAboutToReset();
     void channelAboutToBeRemoved(const QString &channelId);
     void channelsChanged();
     void sequencesChanged();
@@ -409,7 +410,9 @@ private:
     void onOverlayAnimTick();
     void syncSingleOutputMixer(int index, bool animateOverlays);
     void rebindChannelConsumers(ChannelStrip *strip);
-    void updateMultiviewLifecycle();
+    void updateMultiviewLifecycle(bool allowDestroy = true);
+    void clearColorReferencesTo(const QString &channelId);
+    void stopAutoTransitionAnim();
     void updateTallyAndAfv();
     bool isChannelInActiveOverlay(const ChannelStrip *strip) const;
     bool isChannelUsedByBus(const QString &busChannelId, const QString &targetChannelId) const;
@@ -436,7 +439,9 @@ private:
     bool m_autoTransitionPending = false;
     bool m_stingerMidpointSwapped = false;
     uint64_t m_transitionToken = 0;
+    uint64_t m_autoTransActiveToken = 0;
     QVariantAnimation *m_stingerAnim = nullptr;
+    QVariantAnimation *m_autoTransAnim = nullptr;
     QVariantAnimation *m_audioXfadeAnim = nullptr;
     bool m_transitionAudioActive = false;
     float m_transitionProgress = 0.0f;

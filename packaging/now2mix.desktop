@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Now2Mix
+Comment=Now2Mix Broadcast Live Production & Vision Mixer
+Exec=/usr/bin/now2mix %F
+Icon=now2mix
+Terminal=false
+Type=Application
+Categories=AudioVideo;Video;AudioVideoEditing;Qt;
+MimeType=application/x-now2mix-project;

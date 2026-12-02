@@ -57,20 +57,16 @@ static void crashSignalHandler(int sig) {
     else if (sig == SIGSYS)
       sigName = "SIGSYS";
 
-    char header[128];
-    int len =
-        snprintf(header, sizeof(header), "Signal: %s\nStack trace:\n", sigName);
-    if (write(fd, header, len) >= 0) {
-      void *array[32];
-      size_t size = backtrace(array, 32);
-      char **symbols = backtrace_symbols(array, size);
-      if (symbols) {
-        for (size_t i = 0; i < size; ++i) {
-          (void)write(fd, symbols[i], strlen(symbols[i]));
-          (void)write(fd, "\n", 1);
-        }
-        free(symbols);
-      }
+    size_t sigLen = 0;
+    while (sigName[sigLen] != '\0')
+      ++sigLen;
+    (void)write(fd, "Signal: ", 8);
+    (void)write(fd, sigName, sigLen);
+    (void)write(fd, "\nStack trace:\n", 14);
+    void *array[32];
+    int size = backtrace(array, 32);
+    if (size > 0) {
+      backtrace_symbols_fd(array, size, fd);
     }
     close(fd);
   }
@@ -128,14 +124,18 @@ public:
     case QStyle::SP_MessageBoxCritical:
     case QStyle::SP_MessageBoxQuestion:
     case QStyle::SP_TitleBarMenuButton: {
-      static const QIcon s_appIcon = buildSmoothAppIcon();
-      return s_appIcon;
+      if (m_appIcon.isNull())
+        m_appIcon = buildSmoothAppIcon();
+      return m_appIcon;
     }
     default:
       break;
     }
     return QProxyStyle::standardIcon(standardIcon, option, widget);
   }
+
+private:
+  mutable QIcon m_appIcon;
 };
 
 int main(int argc, char *argv[]) {
@@ -480,7 +480,12 @@ int main(int argc, char *argv[]) {
   const QStringList args = a.arguments();
   for (int i = 1; i < args.size(); ++i) {
     const QString &arg = args.at(i);
-    if (!arg.startsWith('-') && !arg.startsWith('/')) {
+#ifdef _WIN32
+    const bool isSwitch = arg.startsWith('-') || arg.startsWith('/');
+#else
+    const bool isSwitch = arg.startsWith('-');
+#endif
+    if (!isSwitch) {
       if (w.openFile(arg)) {
         break;
       }

@@ -22,6 +22,7 @@ public:
 
     QString channelId() const { return m_channelId; }
     ChannelStrip *strip() const { return m_strip; }
+    void detachStrip() { m_strip = nullptr; }
     void syncFromStrip();
     void updateLevels();
 

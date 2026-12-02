@@ -29,58 +29,89 @@
 
 namespace {
 
-void enqueueChannelBackgroundTask(std::function<void()> fn) {
-  struct BgWorkerPool {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::queue<std::function<void()>> tasks;
-    bool stopping = false;
-    std::vector<std::thread> workers;
+struct BgWorkerPool {
+  std::mutex mtx;
+  std::condition_variable cv;
+  std::queue<std::function<void()>> tasks;
+  bool stopping = false;
+  std::vector<std::thread> workers;
 
-    BgWorkerPool() {
-      for (int i = 0; i < 2; ++i) {
-        workers.emplace_back([this]() {
-          while (true) {
-            std::function<void()> job;
-            {
-              std::unique_lock<std::mutex> lk(mtx);
-              cv.wait(lk, [this]() { return stopping || !tasks.empty(); });
-              if (stopping && tasks.empty())
-                return;
-              job = std::move(tasks.front());
-              tasks.pop();
-            }
-            if (job)
-              job();
+  BgWorkerPool() {
+    for (int i = 0; i < 4; ++i) {
+      workers.emplace_back([this]() {
+        while (true) {
+          std::function<void()> job;
+          {
+            std::unique_lock<std::mutex> lk(mtx);
+            cv.wait(lk, [this]() { return stopping || !tasks.empty(); });
+            if (stopping && tasks.empty())
+              return;
+            job = std::move(tasks.front());
+            tasks.pop();
           }
-        });
-      }
+          if (job)
+            job();
+        }
+      });
     }
-
-    ~BgWorkerPool() {
-      {
-        std::lock_guard<std::mutex> lk(mtx);
-        stopping = true;
-      }
-      cv.notify_all();
-      for (auto &w : workers) {
-        if (w.joinable())
-          w.join();
-      }
-    }
-  };
-
-  static BgWorkerPool s_pool;
-  {
-    std::lock_guard<std::mutex> lk(s_pool.mtx);
-    if (s_pool.stopping)
-      return;
-    s_pool.tasks.push(std::move(fn));
   }
-  s_pool.cv.notify_one();
+
+  void shutdown() {
+    std::vector<std::thread> toJoin;
+    {
+      std::lock_guard<std::mutex> lk(mtx);
+      if (stopping && workers.empty())
+        return;
+      stopping = true;
+      toJoin.swap(workers);
+    }
+    cv.notify_all();
+    for (auto &w : toJoin) {
+      if (w.joinable())
+        w.join();
+    }
+  }
+
+  ~BgWorkerPool() { shutdown(); }
+};
+
+BgWorkerPool &bgPool() {
+  static BgWorkerPool s_pool;
+  return s_pool;
+}
+
+void enqueueChannelBackgroundTask(std::function<void()> fn) {
+  BgWorkerPool &pool = bgPool();
+  {
+    std::lock_guard<std::mutex> lk(pool.mtx);
+    if (pool.stopping)
+      return;
+    pool.tasks.push(std::move(fn));
+  }
+  pool.cv.notify_one();
+}
+
+videoFormatProps clampCgVideoFormat(const videoFormatProps &masterVf) {
+  videoFormatProps cgVf = masterVf;
+  const videoProps vp = getVideoProps(masterVf.setVideoFormat);
+  const int w = masterVf.width > 0 ? masterVf.width : vp.width;
+  const int h = masterVf.height > 0 ? masterVf.height : vp.height;
+  if (w > 1920 || h > 1080) {
+    cgVf.setVideoFormat = vF::Custom;
+    cgVf.width = 1920;
+    cgVf.height = 1080;
+    if (cgVf.fps <= 0.0 && vp.fps > 0.0) {
+      cgVf.fps = vp.fps;
+    }
+  }
+  return cgVf;
 }
 
 } // namespace
+
+void ChannelStrip::shutdownBackgroundWorkerPool() {
+  bgPool().shutdown();
+}
 
 static bool probeImageSize(const QString &filePath, int &outW, int &outH) {
   outW = 0;
@@ -340,24 +371,25 @@ audioFormatProps ChannelStrip::makeAudioFormatProps(aF_Type fmt) {
 class FirstFrameCueSink final : public LSink {
 public:
   explicit FirstFrameCueSink(ChannelStrip *owner) : m_owner(owner) {}
+  void detachOwner() { m_owner.store(nullptr); }
   void pushVideoFrame(AVFrame *) override {
-    if (m_owner) {
-      m_owner->onFirstCueFrameDelivered();
+    if (ChannelStrip *owner = m_owner.load()) {
+      owner->onFirstCueFrameDelivered();
     }
   }
   void pushAudioFrame(AVFrame *) override {}
 
 private:
-  ChannelStrip *m_owner = nullptr;
+  std::atomic<ChannelStrip *> m_owner{nullptr};
 };
 
 ChannelStrip::ChannelStrip(const QString &id, const InputCreationSpec &spec,
                            const videoFormatProps &masterVf,
                            const audioFormatProps &masterAf)
     : m_id(id), m_spec(spec), m_masterVf(masterVf), m_masterAf(masterAf),
-      m_cueSink(std::make_unique<FirstFrameCueSink>(this)),
-      m_videoFilter(std::make_unique<LFilter>(LFilter::Video)),
-      m_audioFilter(std::make_unique<LFilter>(LFilter::Audio)),
+      m_cueSink(std::make_shared<FirstFrameCueSink>(this)),
+      m_videoFilter(std::make_shared<LFilter>(LFilter::Video)),
+      m_audioFilter(std::make_shared<LFilter>(LFilter::Audio)),
       m_audioChannels(std::clamp(spec.audioChannels, 0, 16)),
       m_audioMode(spec.type == InputType::AudioInput ? AudioActiveMode::On
                                                      : AudioActiveMode::Apv) {
@@ -373,12 +405,14 @@ ChannelStrip::ChannelStrip(const QString &id, const InputCreationSpec &spec,
 }
 
 ChannelStrip::~ChannelStrip() {
+  clearColorReference();
+  std::unique_ptr<LColor> detachedColor;
   if (m_color) {
     m_color->setSource(nullptr);
-    m_color.reset();
+    detachedColor = std::move(m_color);
   }
   m_sceneMixer.reset();
-  stopAndDestroySource();
+  stopAndDestroySource(std::move(detachedColor));
 }
 
 void ChannelStrip::changeSource(const InputCreationSpec &newSpec) {
@@ -394,10 +428,12 @@ void ChannelStrip::changeSource(const InputCreationSpec &newSpec) {
     m_audioMode = AudioActiveMode::On;
   }
 
+  std::unique_ptr<LColor> detachedColor;
   if (m_color) {
     m_color->setSource(nullptr);
     if (!supportsColorAndKey()) {
-      m_color.reset();
+      clearColorReference();
+      detachedColor = std::move(m_color);
       m_colorGradingEnabled = false;
     }
   }
@@ -406,7 +442,7 @@ void ChannelStrip::changeSource(const InputCreationSpec &newSpec) {
     m_subLayers.clear();
     m_sceneLayerImagePaths.clear();
   }
-  stopAndDestroySource();
+  stopAndDestroySource(std::move(detachedColor));
   initializeSource();
   rebuildVideoFilter();
   rebuildAudioFilter();
@@ -841,12 +877,13 @@ void ChannelStrip::initializeSource() {
     break;
   }
   case InputType::Gfx: {
+    const videoFormatProps cgVf = clampCgVideoFormat(m_masterVf);
     m_character = new LCharacter();
-    m_character->setVideoFormat(m_masterVf);
+    m_character->setVideoFormat(cgVf);
     if (!m_spec.emptyGfx && !m_spec.filePath.isEmpty()) {
       m_gfxData.loadFromFile(m_spec.filePath);
     }
-    m_gfxData.applyToCharacter(m_character, m_masterVf, false);
+    m_gfxData.applyToCharacter(m_character, cgVf, false);
     if (!m_character->isPlaying()) {
       m_character->startPlayback();
     }
@@ -854,8 +891,9 @@ void ChannelStrip::initializeSource() {
     break;
   }
   case InputType::Cg: {
+    const videoFormatProps cgVf = clampCgVideoFormat(m_masterVf);
     m_character = new LCharacter();
-    m_character->setVideoFormat(m_masterVf);
+    m_character->setVideoFormat(cgVf);
     const videoProps vp = getVideoProps(m_masterVf.setVideoFormat);
     const int cw = m_masterVf.width > 0 ? m_masterVf.width : (vp.width > 0 ? vp.width : 1920);
     const int ch = m_masterVf.height > 0 ? m_masterVf.height : (vp.height > 0 ? vp.height : 1080);
@@ -874,7 +912,7 @@ void ChannelStrip::initializeSource() {
     m_cgTimerRunning = false;
     m_cgTimerBaseSec = m_cgData.primaryTimerInitialSeconds();
     m_lastCgDynamicStrings.clear();
-    m_cgData.applyToCharacter(m_character, m_masterVf, m_cgTimerBaseSec, false, false);
+    m_cgData.applyToCharacter(m_character, cgVf, m_cgTimerBaseSec, false, false);
     m_character->startPlayback();
     m_rawSource = m_character;
     break;
@@ -935,7 +973,14 @@ void ChannelStrip::initializeSource() {
   }
 }
 
-void ChannelStrip::stopAndDestroySource() {
+void ChannelStrip::clearColorReference() {
+  m_colorMatchRefChannelId.clear();
+  if (m_color) {
+    m_color->setReferenceSource(nullptr, false);
+  }
+}
+
+void ChannelStrip::stopAndDestroySource(std::unique_ptr<LColor> detachedColor) {
   m_cueFramesRemaining.store(0);
   if (m_sourceAlive) {
     *m_sourceAlive = false;
@@ -946,6 +991,21 @@ void ChannelStrip::stopAndDestroySource() {
   m_liveNeedsDiscoveryBind = std::make_shared<std::atomic<bool>>(false);
   m_discoveryTaskBusy = std::make_shared<std::atomic<bool>>(false);
 
+  if (m_cueSink) {
+    m_cueSink->detachOwner();
+  }
+  std::shared_ptr<FirstFrameCueSink> oldCueSink = std::move(m_cueSink);
+  std::shared_ptr<LFilter> oldVideoFilter = std::move(m_videoFilter);
+  std::shared_ptr<LFilter> oldAudioFilter = std::move(m_audioFilter);
+  m_cueSink = std::make_shared<FirstFrameCueSink>(this);
+  m_videoFilter = std::make_shared<LFilter>(LFilter::Video);
+  m_audioFilter = std::make_shared<LFilter>(LFilter::Audio);
+
+  std::shared_ptr<LColor> oldColor;
+  if (detachedColor) {
+    oldColor = std::shared_ptr<LColor>(std::move(detachedColor));
+  }
+
   LLive *oldLive = std::exchange(m_live, nullptr);
   LFile *oldFile = std::exchange(m_file, nullptr);
   LPlaylist *oldPlaylist = std::exchange(m_playlist, nullptr);
@@ -953,55 +1013,56 @@ void ChannelStrip::stopAndDestroySource() {
   LCharacter *oldChar = std::exchange(m_character, nullptr);
   LSignal *oldSig = std::exchange(m_signal, nullptr);
 
-  if (oldLive) {
-    oldLive->setVideoFilter(nullptr);
-    oldLive->setAudioFilter(nullptr);
-  }
-  if (oldFile) {
-    if (m_cueSink)
-      oldFile->removeSink(m_cueSink.get());
-    oldFile->setVideoFilter(nullptr);
-    oldFile->setAudioFilter(nullptr);
-  }
-  if (oldPlaylist) {
-    if (m_cueSink)
-      oldPlaylist->removeSink(m_cueSink.get());
-  }
   if (!isScene()) {
     m_rawSource = nullptr;
   }
 
   if (oldLive || oldFile || oldPlaylist || oldStream || oldChar || oldSig) {
     enqueueChannelBackgroundTask(
-        [oldGate, oldLive, oldFile, oldPlaylist, oldStream, oldChar, oldSig]() {
-          std::unique_lock<std::mutex> lk;
-          if (oldGate) {
-            lk = std::unique_lock<std::mutex>(*oldGate);
+        [oldGate, oldLive, oldFile, oldPlaylist, oldStream, oldChar, oldSig,
+         oldCueSink, oldVideoFilter, oldAudioFilter, oldColor]() mutable {
+          {
+            std::unique_lock<std::mutex> lk;
+            if (oldGate) {
+              lk = std::unique_lock<std::mutex>(*oldGate);
+            }
+            if (oldLive) {
+              oldLive->Stop();
+              oldLive->setVideoFilter(nullptr);
+              oldLive->setAudioFilter(nullptr);
+              delete oldLive;
+            }
+            if (oldFile) {
+              oldFile->stop();
+              if (oldCueSink)
+                oldFile->removeSink(oldCueSink.get());
+              oldFile->setVideoFilter(nullptr);
+              oldFile->setAudioFilter(nullptr);
+              delete oldFile;
+            }
+            if (oldPlaylist) {
+              oldPlaylist->stop();
+              if (oldCueSink)
+                oldPlaylist->removeSink(oldCueSink.get());
+              delete oldPlaylist;
+            }
+            if (oldStream) {
+              oldStream->stop();
+              delete oldStream;
+            }
+            if (oldChar) {
+              oldChar->shutdownPlayback();
+              delete oldChar;
+            }
+            if (oldSig) {
+              oldSig->Stop();
+              delete oldSig;
+            }
           }
-          if (oldLive) {
-            oldLive->Stop();
-            delete oldLive;
-          }
-          if (oldFile) {
-            oldFile->stop();
-            delete oldFile;
-          }
-          if (oldPlaylist) {
-            oldPlaylist->stop();
-            delete oldPlaylist;
-          }
-          if (oldStream) {
-            oldStream->stop();
-            delete oldStream;
-          }
-          if (oldChar) {
-            oldChar->shutdownPlayback();
-            delete oldChar;
-          }
-          if (oldSig) {
-            oldSig->Stop();
-            delete oldSig;
-          }
+          oldColor.reset();
+          oldCueSink.reset();
+          oldVideoFilter.reset();
+          oldAudioFilter.reset();
         });
   }
 }
@@ -1048,6 +1109,8 @@ void ChannelStrip::syncColorMasterEnable() {
 
 void ChannelStrip::setSolidColor(const QString &hex) {
   m_spec.solidColorHex = hex;
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (m_signal) {
     m_signal->setColor(hex.isEmpty() ? "#000000" : hex.toStdString());
   }
@@ -1154,7 +1217,7 @@ bool ChannelStrip::loadCgPackage(const QString &packagePath) {
   m_cgTimerRunning = false;
   m_cgTimerBaseSec = m_cgData.primaryTimerInitialSeconds();
   m_lastCgDynamicStrings.clear();
-  m_cgData.applyToCharacter(m_character, m_masterVf, m_cgTimerBaseSec, false, false);
+  m_cgData.applyToCharacter(m_character, clampCgVideoFormat(m_masterVf), m_cgTimerBaseSec, false, false);
   return true;
 }
 
@@ -1181,7 +1244,7 @@ void ChannelStrip::applyCgData(const CgProjectData &data, bool preservePlayhead)
   }
   m_lastCgDynamicStrings.clear();
   if (m_character) {
-    m_cgData.applyToCharacter(m_character, m_masterVf, currentCgTimerSeconds(), false, preservePlayhead);
+    m_cgData.applyToCharacter(m_character, clampCgVideoFormat(m_masterVf), currentCgTimerSeconds(), false, preservePlayhead);
   }
 }
 
@@ -1386,14 +1449,17 @@ LObject *ChannelStrip::outputObject() const {
 
 void ChannelStrip::updateMasterFormat(const videoFormatProps &vf,
                                       const audioFormatProps &af) {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   m_masterVf = vf;
   m_masterAf = af;
   if (m_character) {
-    m_character->setVideoFormat(vf);
+    const videoFormatProps cgVf = clampCgVideoFormat(vf);
+    m_character->setVideoFormat(cgVf);
     if (m_spec.type == InputType::Gfx) {
-      m_gfxData.applyToCharacter(m_character, vf, true);
+      m_gfxData.applyToCharacter(m_character, cgVf, true);
     } else if (m_spec.type == InputType::Cg) {
-      m_cgData.applyToCharacter(m_character, vf, currentCgTimerSeconds(), false, true);
+      m_cgData.applyToCharacter(m_character, cgVf, currentCgTimerSeconds(), false, true);
     }
   }
   if (m_signal) {
@@ -1625,6 +1691,8 @@ bool ChannelStrip::isMediaStopped() const {
 
 void ChannelStrip::setMediaLoop(bool loop) {
   m_spec.loop = loop;
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (m_file) {
     m_file->setProps("loop", loop ? "true" : "false");
   } else if (m_playlist) {
@@ -1661,6 +1729,8 @@ QString ChannelStrip::mediaTimeStatus() const {
 }
 
 void ChannelStrip::nextPlaylistItem() {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_playlist)
     return;
   int count = 0;
@@ -1684,6 +1754,8 @@ void ChannelStrip::nextPlaylistItem() {
 }
 
 void ChannelStrip::prevPlaylistItem() {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_playlist)
     return;
   int count = 0;
@@ -1707,6 +1779,8 @@ void ChannelStrip::prevPlaylistItem() {
 }
 
 void ChannelStrip::jumpToPlaylistItem(int index) {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_playlist || index < 0)
     return;
   int count = 0;
@@ -1737,6 +1811,8 @@ int ChannelStrip::currentPlaylistIndex() const {
 }
 
 void ChannelStrip::addPlaylistFiles(const QStringList &paths) {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_playlist || paths.isEmpty())
     return;
   for (const QString &p : paths) {
@@ -1749,6 +1825,8 @@ void ChannelStrip::addPlaylistFiles(const QStringList &paths) {
 }
 
 void ChannelStrip::removePlaylistItem(int index) {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_playlist || index < 0 || index >= m_spec.playlistFiles.size())
     return;
   m_playlist->playlistRemoveByIndex(index, 1);
@@ -1757,6 +1835,8 @@ void ChannelStrip::removePlaylistItem(int index) {
 
 void ChannelStrip::movePlaylistItem(int fromIndex, int delta) {
   const int toIndex = fromIndex + delta;
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_playlist || fromIndex < 0 || fromIndex >= m_spec.playlistFiles.size() ||
       toIndex < 0 || toIndex >= m_spec.playlistFiles.size() || delta == 0)
     return;
@@ -1765,6 +1845,8 @@ void ChannelStrip::movePlaylistItem(int fromIndex, int delta) {
 }
 
 void ChannelStrip::updateTally(bool onProgram, bool onPreview) {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (m_live && m_spec.type == InputType::NetworkCapture &&
       m_spec.networkSubMode == 0) {
     m_live->setTally(onProgram, onPreview);
@@ -1773,6 +1855,8 @@ void ChannelStrip::updateTally(bool onProgram, bool onPreview) {
 
 void ChannelStrip::setVtpStreamTier(const QString &tier) {
   m_spec.vtpTier = tier;
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (m_live) {
     m_live->setProps("vtp_tier", tier.toStdString());
   }
@@ -1881,6 +1965,8 @@ bool ChannelStrip::hasActiveAudioDsp() const {
 }
 
 void ChannelStrip::rebuildVideoFilter() {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_videoFilter)
     return;
   m_videoFilter->setProps("hflip", m_mirrorHoriz ? "true" : "false");
@@ -1906,6 +1992,8 @@ void ChannelStrip::setAudioChannelCount(int chCount) {
       (chCount <= 0) ? audioFormatProps{aF::Disabled, 0, 0, 0}
                      : makeAudioFormatProps(audioFormatForChannels(chCount));
 
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (m_live) {
     m_live->setAudioFormat(af);
   }
@@ -2050,6 +2138,8 @@ void ChannelStrip::setAudioDsp(const AudioDspConfig &dsp) {
 }
 
 void ChannelStrip::rebuildAudioFilter() {
+  const auto gate = m_sourceGate;
+  std::lock_guard<std::mutex> lk(*gate);
   if (!m_audioFilter)
     return;
 
@@ -2526,7 +2616,7 @@ void ChannelStrip::restoreSettingsFromJson(const QJsonObject &o) {
       m_cgTimerRunning = false;
       m_cgTimerBaseSec = o.value("cg_timer_sec").toInt(m_cgData.primaryTimerInitialSeconds());
       m_lastCgDynamicStrings.clear();
-      m_cgData.applyToCharacter(m_character, m_masterVf, m_cgTimerBaseSec, false, false);
+      m_cgData.applyToCharacter(m_character, clampCgVideoFormat(m_masterVf), m_cgTimerBaseSec, false, false);
       m_character->startPlayback();
     }
   }

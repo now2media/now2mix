@@ -137,7 +137,7 @@ bool AppUpdater::checkAtStartup(const QString &productCode,
   const QString osTag = QStringLiteral("linux");
 #endif
 
-  QUrl url(QStringLiteral("https://now2media.com/"));
+  QUrl url(QStringLiteral("https://my.now2media.com/api/releases.php"));
   QUrlQuery query;
   query.addQueryItem(QStringLiteral("action"), QStringLiteral("check"));
   query.addQueryItem(QStringLiteral("product_code"), productCode);
@@ -160,9 +160,6 @@ bool AppUpdater::checkAtStartup(const QString &productCode,
   timeoutTimer.setSingleShot(true);
 
   QNetworkReply *reply = nam.get(req);
-  QObject::connect(
-      reply, &QNetworkReply::sslErrors, reply,
-      qOverload<const QList<QSslError> &>(&QNetworkReply::ignoreSslErrors));
   QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
   QObject::connect(&timeoutTimer, &QTimer::timeout, [&]() {
     if (reply && reply->isRunning()) {

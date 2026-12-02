@@ -285,6 +285,7 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
             m_strip->setColorGradingEnabled(true);
         const QString refId = ui->comboMatchRefChannel->currentData().toString();
         ChannelStrip *ref = m_engine->findChannel(refId);
+        m_strip->setColorMatchRefChannelId(on && ref ? ref->id() : QString());
         c->setReferenceSource(on && ref ? ref->outputObject() : nullptr, on);
         syncColorPipelineAndNotify(prevActive);
         loadFromStrip();
@@ -598,6 +599,14 @@ void ChannelSettingsDialog::loadFromStrip() {
             }
         }
     }
+    const QString refMatchId = m_strip->colorMatchRefChannelId();
+    if (!refMatchId.isEmpty()) {
+        const int rIdx = ui->comboMatchRefChannel->findData(refMatchId);
+        if (rIdx >= 0) {
+            ui->comboMatchRefChannel->setCurrentIndex(rIdx);
+        }
+    }
+    ui->chkContinuousMatch->setChecked(!refMatchId.isEmpty());
 
     m_workingLayers = m_strip->subLayers();
     refreshSubLayerList();

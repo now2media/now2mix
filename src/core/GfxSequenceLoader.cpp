@@ -282,9 +282,22 @@ void GfxSequenceData::applyToCharacter(LCharacter *cg, const videoFormatProps &v
     if (!cg)
         return;
 
+    videoFormatProps clampedVf = vf;
+    const videoProps mvVp = getVideoProps(vf.setVideoFormat);
+    const int mvW = vf.width > 0 ? vf.width : mvVp.width;
+    const int mvH = vf.height > 0 ? vf.height : mvVp.height;
+    if (mvW > 1920 || mvH > 1080) {
+        clampedVf.setVideoFormat = vF::Custom;
+        clampedVf.width = 1920;
+        clampedVf.height = 1080;
+        if (clampedVf.fps <= 0.0 && mvVp.fps > 0.0) {
+            clampedVf.fps = mvVp.fps;
+        }
+    }
+
     const int oldFrame = preservePlayhead ? cg->getPlaybackFrame() : 0;
     cg->clear();
-    cg->setVideoFormat(vf);
+    cg->setVideoFormat(clampedVf);
 
     if (!m_loaded) {
         cg->forceUpdate();
@@ -648,17 +661,41 @@ bool GfxSequenceData::updateItemTextLive(LCharacter *cg, const QString &itemId, 
         const std::string sText = newText.toStdString();
         if (LCGItem *base = cg->getItem(sid)) {
             if (auto *ti = dynamic_cast<LCGTextItem *>(base)) {
-                ti->props.text = sText;
-                for (auto &bp : ti->bakedProps)
-                    bp.text = sText;
+                LCGTextProps propsCopy = ti->props;
+                propsCopy.text = sText;
+                cg->updateItem(sid, static_cast<int>(ti->x), static_cast<int>(ti->y),
+                               ti->w, ti->h, ti->alpha, ti->show, propsCopy);
+                if (!ti->bakedProps.empty()) {
+                    std::vector<LCGFrameState> statesCopy = ti->bakedStates;
+                    std::vector<LCGTextProps> bakedCopy = ti->bakedProps;
+                    for (auto &bp : bakedCopy)
+                        bp.text = sText;
+                    cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
+                }
             } else if (auto *tk = dynamic_cast<LCGTickerItem *>(base)) {
-                tk->tickerProps.text = sText;
-                for (auto &bp : tk->bakedProps)
-                    bp.text = sText;
+                LCGTickerProps propsCopy = tk->tickerProps;
+                propsCopy.text = sText;
+                cg->updateItem(sid, static_cast<int>(tk->x), static_cast<int>(tk->y),
+                               tk->w, tk->h, tk->alpha, tk->show, propsCopy);
+                if (!tk->bakedProps.empty()) {
+                    std::vector<LCGFrameState> statesCopy = tk->bakedStates;
+                    std::vector<LCGTickerProps> bakedCopy = tk->bakedProps;
+                    for (auto &bp : bakedCopy)
+                        bp.text = sText;
+                    cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
+                }
             } else if (auto *cr = dynamic_cast<LCGCrawlItem *>(base)) {
-                cr->crawlProps.text = sText;
-                for (auto &bp : cr->bakedProps)
-                    bp.text = sText;
+                LCGCrawlProps propsCopy = cr->crawlProps;
+                propsCopy.text = sText;
+                cg->updateItem(sid, static_cast<int>(cr->x), static_cast<int>(cr->y),
+                               cr->w, cr->h, cr->alpha, cr->show, propsCopy);
+                if (!cr->bakedProps.empty()) {
+                    std::vector<LCGFrameState> statesCopy = cr->bakedStates;
+                    std::vector<LCGCrawlProps> bakedCopy = cr->bakedProps;
+                    for (auto &bp : bakedCopy)
+                        bp.text = sText;
+                    cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
+                }
             }
             cg->forceUpdate();
         }
@@ -696,11 +733,17 @@ bool GfxSequenceData::updateItemImageLive(LCharacter *cg, const QString &itemId,
         const std::string sid = itemId.toStdString();
         const std::string sPath = newImagePath.toStdString();
         if (auto *im = dynamic_cast<LCGImageItem *>(cg->getItem(sid))) {
-            im->imageProps.path = sPath;
-            for (auto &bp : im->bakedProps)
-                bp.path = sPath;
+            LCGImageProps propsCopy = im->imageProps;
+            propsCopy.path = sPath;
             cg->updateItem(sid, static_cast<int>(im->x), static_cast<int>(im->y),
-                           im->w, im->h, im->alpha, im->show, im->imageProps);
+                           im->w, im->h, im->alpha, im->show, propsCopy);
+            if (!im->bakedProps.empty()) {
+                std::vector<LCGFrameState> statesCopy = im->bakedStates;
+                std::vector<LCGImageProps> bakedCopy = im->bakedProps;
+                for (auto &bp : bakedCopy)
+                    bp.path = sPath;
+                cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
+            }
             cg->forceUpdate();
         }
     }

@@ -261,6 +261,8 @@ AddInputDialog::AddInputDialog(QWidget *parent)
 }
 
 AddInputDialog::~AddInputDialog() {
+    if (m_alive)
+        *m_alive = false;
     delete ui;
 }
 
@@ -419,13 +421,14 @@ void AddInputDialog::onBrowseVideo() {
             ui->editInputName->setText(QFileInfo(p).completeBaseName());
 
         const uint64_t token = ++m_mediaProbeToken;
+        const auto alive = m_alive;
         QPointer<AddInputDialog> self(this);
-        std::thread([self, p, token]() {
+        std::thread([self, alive, p, token]() {
             const int probedCh = probeMediaFileAudioChannels(p);
-            if (!self)
+            if (!alive->load() || !qApp)
                 return;
-            QMetaObject::invokeMethod(self, [self, probedCh, token]() {
-                if (!self || self->m_mediaProbeToken != token || probedCh < 0)
+            QMetaObject::invokeMethod(qApp, [self, alive, probedCh, token]() {
+                if (!alive->load() || !self || self->m_mediaProbeToken != token || probedCh < 0)
                     return;
                 self->ui->comboVideoAudioChannels->setCurrentIndex(
                     channelCountToComboIndex(probedCh, true, self->ui->comboVideoAudioChannels->count()));
@@ -450,16 +453,19 @@ void AddInputDialog::onAddListFiles() {
     if (!validPaths.isEmpty()) {
         const int curMax = comboIndexToChannelCount(ui->comboListAudioChannels->currentIndex(), false);
         const uint64_t token = ++m_mediaProbeToken;
+        const auto alive = m_alive;
         QPointer<AddInputDialog> self(this);
-        std::thread([self, validPaths, curMax, token]() {
+        std::thread([self, alive, validPaths, curMax, token]() {
             int maxCh = curMax;
             for (const QString &p : validPaths) {
+                if (!alive->load())
+                    return;
                 maxCh = std::max(maxCh, probeMediaFileAudioChannels(p));
             }
-            if (!self)
+            if (!alive->load() || !qApp)
                 return;
-            QMetaObject::invokeMethod(self, [self, maxCh, token]() {
-                if (!self || self->m_mediaProbeToken != token || maxCh <= 0)
+            QMetaObject::invokeMethod(qApp, [self, alive, maxCh, token]() {
+                if (!alive->load() || !self || self->m_mediaProbeToken != token || maxCh <= 0)
                     return;
                 self->ui->comboListAudioChannels->setCurrentIndex(
                     channelCountToComboIndex(maxCh, false, self->ui->comboListAudioChannels->count()));
@@ -512,8 +518,9 @@ void AddInputDialog::populateCameraDevices() {
     ui->comboCamChannel->clear();
     ui->comboCamFormat->clear();
 
+    const auto alive = m_alive;
     QPointer<AddInputDialog> self(this);
-    std::thread([self, token]() {
+    std::thread([self, alive, token]() {
         std::vector<ProbedDeviceInfo> found;
         {
             LLive probe;
@@ -571,10 +578,10 @@ void AddInputDialog::populateCameraDevices() {
                     collectDevice(i);
             }
         }
-        if (!self)
+        if (!alive->load() || !qApp)
             return;
-        QMetaObject::invokeMethod(self, [self, token, found = std::move(found)]() mutable {
-            if (!self || self->m_camScanToken != token)
+        QMetaObject::invokeMethod(qApp, [self, alive, token, found = std::move(found)]() mutable {
+            if (!alive->load() || !self || self->m_camScanToken != token)
                 return;
             self->ui->btnRefreshCam->setEnabled(true);
             self->m_camDevices = std::move(found);
@@ -657,8 +664,9 @@ void AddInputDialog::populateNetworkSources() {
         QJsonObject ref;
     };
 
+    const auto alive = m_alive;
     QPointer<AddInputDialog> self(this);
-    std::thread([self, mode, token]() {
+    std::thread([self, alive, mode, token]() {
         std::vector<NetSourceEntry> entries;
         QStringList desktopFormats;
         {
@@ -706,10 +714,10 @@ void AddInputDialog::populateNetworkSources() {
                 }
             }
         }
-        if (!self)
+        if (!alive->load() || !qApp)
             return;
-        QMetaObject::invokeMethod(self, [self, token, mode, entries = std::move(entries), desktopFormats]() {
-            if (!self || self->m_netScanToken != token)
+        QMetaObject::invokeMethod(qApp, [self, alive, token, mode, entries = std::move(entries), desktopFormats]() {
+            if (!alive->load() || !self || self->m_netScanToken != token)
                 return;
             self->ui->btnRefreshNet->setEnabled(true);
             self->ui->comboNetSource->clear();
@@ -780,16 +788,17 @@ void AddInputDialog::updateImagePreview(const QString &path) {
     }
     const QSize targetSz = (ui->lblImagePreview->size() - QSize(8, 8)).expandedTo(QSize(160, 90));
     const uint64_t token = ++m_imgPreviewToken;
+    const auto alive = m_alive;
     QPointer<AddInputDialog> self(this);
-    std::thread([self, path, targetSz, token]() {
+    std::thread([self, alive, path, targetSz, token]() {
         QImage img(path);
         if (!img.isNull()) {
             img = img.scaled(targetSz, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         }
-        if (!self)
+        if (!alive->load() || !qApp)
             return;
-        QMetaObject::invokeMethod(self, [self, img, token]() {
-            if (!self || self->m_imgPreviewToken != token)
+        QMetaObject::invokeMethod(qApp, [self, alive, img, token]() {
+            if (!alive->load() || !self || self->m_imgPreviewToken != token)
                 return;
             if (!img.isNull()) {
                 self->ui->lblImagePreview->setText(QString());
@@ -811,8 +820,9 @@ void AddInputDialog::populateAudioDevices() {
     ui->comboAudioDevice->blockSignals(false);
     ui->comboAudioDeviceChannel->clear();
 
+    const auto alive = m_alive;
     QPointer<AddInputDialog> self(this);
-    std::thread([self, token]() {
+    std::thread([self, alive, token]() {
         std::vector<ProbedDeviceInfo> found;
         {
             LLive probe;
@@ -840,10 +850,10 @@ void AddInputDialog::populateAudioDevices() {
                 found.push_back(std::move(dev));
             }
         }
-        if (!self)
+        if (!alive->load() || !qApp)
             return;
-        QMetaObject::invokeMethod(self, [self, token, found = std::move(found)]() mutable {
-            if (!self || self->m_audScanToken != token)
+        QMetaObject::invokeMethod(qApp, [self, alive, token, found = std::move(found)]() mutable {
+            if (!alive->load() || !self || self->m_audScanToken != token)
                 return;
             self->m_audDevices = std::move(found);
             self->ui->comboAudioDevice->blockSignals(true);
@@ -899,13 +909,14 @@ void AddInputDialog::onBrowseAudioFile() {
             ui->editInputName->setText(QFileInfo(p).completeBaseName());
 
         const uint64_t token = ++m_mediaProbeToken;
+        const auto alive = m_alive;
         QPointer<AddInputDialog> self(this);
-        std::thread([self, p, token]() {
+        std::thread([self, alive, p, token]() {
             const int probedCh = probeMediaFileAudioChannels(p);
-            if (!self)
+            if (!alive->load() || !qApp)
                 return;
-            QMetaObject::invokeMethod(self, [self, probedCh, token]() {
-                if (!self || self->m_mediaProbeToken != token || probedCh <= 0)
+            QMetaObject::invokeMethod(qApp, [self, alive, probedCh, token]() {
+                if (!alive->load() || !self || self->m_mediaProbeToken != token || probedCh <= 0)
                     return;
                 self->ui->comboAudioInputChannels->setCurrentIndex(
                     channelCountToComboIndex(probedCh, false, self->ui->comboAudioInputChannels->count()));
@@ -920,13 +931,14 @@ void AddInputDialog::populateGfxTemplates() {
     ui->btnRefreshGfx->setEnabled(false);
     ui->lblGfxInfo->setText(tr("Scanning GFX templates..."));
 
+    const auto alive = m_alive;
     QPointer<AddInputDialog> self(this);
-    std::thread([self, token]() {
+    std::thread([self, alive, token]() {
         auto entries = GfxSequenceData::scanTemplates();
-        if (!self)
+        if (!alive->load() || !qApp)
             return;
-        QMetaObject::invokeMethod(self, [self, token, entries = std::move(entries)]() mutable {
-            if (!self || self->m_gfxScanToken != token)
+        QMetaObject::invokeMethod(qApp, [self, alive, token, entries = std::move(entries)]() mutable {
+            if (!alive->load() || !self || self->m_gfxScanToken != token)
                 return;
             self->ui->btnRefreshGfx->setEnabled(true);
             self->m_gfxEntries = std::move(entries);
@@ -1014,13 +1026,14 @@ void AddInputDialog::populateCgPackages() {
     const uint64_t token = ++m_cgScanToken;
     ui->btnRefreshCgPackages->setEnabled(false);
 
+    const auto alive = m_alive;
     QPointer<AddInputDialog> self(this);
-    std::thread([self, token]() {
+    std::thread([self, alive, token]() {
         auto entries = CgProjectData::scanPackages();
-        if (!self)
+        if (!alive->load() || !qApp)
             return;
-        QMetaObject::invokeMethod(self, [self, token, entries = std::move(entries)]() mutable {
-            if (!self || self->m_cgScanToken != token)
+        QMetaObject::invokeMethod(qApp, [self, alive, token, entries = std::move(entries)]() mutable {
+            if (!alive->load() || !self || self->m_cgScanToken != token)
                 return;
             self->ui->btnRefreshCgPackages->setEnabled(true);
             self->m_cgEntries = std::move(entries);
@@ -1140,6 +1153,14 @@ void AddInputDialog::onAcceptClicked() {
         QMessageBox::warning(this, tr("Playlist Input"), tr("Please add at least one video file."));
         return;
     }
+    if (cat == 2 && (!ui->comboCamDevice->currentData().isValid() || ui->comboCamDevice->currentData().toInt() < 0)) {
+        QMessageBox::warning(this, tr("Camera / Capture Input"), tr("Please wait for device scan to complete and select a valid capture device."));
+        return;
+    }
+    if (cat == 3 && ui->comboNetSource->currentData().toJsonObject().isEmpty()) {
+        QMessageBox::warning(this, tr("Network Input"), tr("Please wait for source scan to complete and select a valid network/desktop source."));
+        return;
+    }
     if (cat == 4 && ui->editStreamUrl->text().trimmed().isEmpty()) {
         QMessageBox::warning(this, tr("Stream Input"), tr("Please enter a stream URL."));
         return;
@@ -1148,9 +1169,16 @@ void AddInputDialog::onAcceptClicked() {
         QMessageBox::warning(this, tr("Image Input"), tr("Please select an image file."));
         return;
     }
-    if (cat == 6 && ui->comboAudioInputMode->currentIndex() == 1 && ui->editAudioFile->text().trimmed().isEmpty()) {
-        QMessageBox::warning(this, tr("Audio Input"), tr("Please select an audio file."));
-        return;
+    if (cat == 6) {
+        if (ui->comboAudioInputMode->currentIndex() == 1 && ui->editAudioFile->text().trimmed().isEmpty()) {
+            QMessageBox::warning(this, tr("Audio Input"), tr("Please select an audio file."));
+            return;
+        }
+        if (ui->comboAudioInputMode->currentIndex() == 0 &&
+            (!ui->comboAudioDevice->currentData().isValid() || ui->comboAudioDevice->currentData().toInt() < 0)) {
+            QMessageBox::warning(this, tr("Audio Input"), tr("Please wait for audio device scan to complete and select a valid device."));
+            return;
+        }
     }
     if (cat == 7 && !ui->chkEmptyGfx->isChecked() && m_selectedGfxPath.isEmpty()) {
         QMessageBox::warning(this, tr("GFX Input"), tr("Please select a GFX template or check 'Create Empty GFX'."));

@@ -5,16 +5,19 @@
 #include "LObject.h"
 #include "LSwitcher.h"
 
+#include <QApplication>
 #include <QCollator>
 #include <QDateTime>
 #include <QDir>
 #include <QEasingCurve>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMetaObject>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QScreen>
@@ -23,7 +26,25 @@
 #include <QVariantAnimation>
 #include <algorithm>
 #include <cmath>
+#include <thread>
 #include <vector>
+
+static bool startStreamWithEventPump(LStream *stream) {
+    if (!stream)
+        return false;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QEventLoop loop;
+    bool ok = false;
+    std::thread worker([stream, &ok, &loop]() {
+        ok = stream->Start();
+        QMetaObject::invokeMethod(&loop, "quit", Qt::QueuedConnection);
+    });
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+    if (worker.joinable())
+        worker.join();
+    QApplication::restoreOverrideCursor();
+    return ok;
+}
 
 static void computeMultiviewGridDimensions(size_t videoCount,
                                            MultiviewOrientation orientation,
@@ -180,6 +201,7 @@ static QString resolveStingerSequencePath(const QString &rawInputPath) {
 BroadcastEngine::BroadcastEngine(QObject *parent)
     : QObject(parent),
       m_stingerAnim(new QVariantAnimation(this)),
+      m_autoTransAnim(new QVariantAnimation(this)),
       m_audioXfadeAnim(new QVariantAnimation(this)),
       m_switcher(std::make_unique<LSwitcher>()),
       m_mainAudioMixer(std::make_unique<LAudioMixer>()),
@@ -190,6 +212,37 @@ BroadcastEngine::BroadcastEngine(QObject *parent)
 
     m_overlayAnimTimer->setTimerType(Qt::PreciseTimer);
     connect(m_overlayAnimTimer, &QTimer::timeout, this, &BroadcastEngine::onOverlayAnimTick);
+
+    m_autoTransAnim->setEasingCurve(QEasingCurve::InOutSine);
+    connect(m_autoTransAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &val) {
+        if (!m_switcher || !m_autoTransitionPending)
+            return;
+        const float p = std::clamp(val.toFloat(), 0.0f, 1.0f);
+        m_switcher->setTransition(p);
+        if (m_transitionAudioActive) {
+            m_transitionProgress = p;
+            applyTransitionAudioCrossfade();
+        }
+    });
+    connect(m_autoTransAnim, &QVariantAnimation::finished, this, [this]() {
+        if (m_transitionToken != m_autoTransActiveToken || !m_switcher)
+            return;
+        m_switcher->setCutTransition();
+        m_switcher->setTransition(0.0f);
+        m_autoTransitionPending = false;
+        const QString oldPgm = m_programChannelId;
+        std::swap(m_programChannelId, m_previewChannelId);
+        if (ChannelStrip *leaving = findChannel(oldPgm)) {
+            if (leaving->autoPauseOffProgram() && oldPgm != m_programChannelId) {
+                if (leaving->isAnimatedGraphic())
+                    leaving->playGfxOut();
+                else
+                    leaving->pauseMedia();
+            }
+        }
+        resetTransitionAudioState();
+        updateTallyAndAfv();
+    });
 
     m_audioXfadeAnim->setEasingCurve(QEasingCurve::Linear);
     connect(m_audioXfadeAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &val) {
@@ -298,6 +351,8 @@ BroadcastEngine::BroadcastEngine(QObject *parent)
 }
 
 BroadcastEngine::~BroadcastEngine() {
+    ++m_transitionToken;
+    stopAutoTransitionAnim();
     if (m_stingerAnim) {
         m_stingerAnim->stop();
     }
@@ -329,11 +384,14 @@ BroadcastEngine::~BroadcastEngine() {
     }
     m_soloPreviewChannelId.clear();
     for (const auto &ch : m_channels) {
+        ch->clearColorReference();
+        ch->clearSubLayers();
         if (m_mainAudioMixer) {
             m_mainAudioMixer->removeTrack(ch->id().toStdString());
         }
     }
     m_channels.clear();
+    ChannelStrip::shutdownBackgroundWorkerPool();
     m_mainAudioMixer.reset();
     m_switcher.reset();
 }
@@ -587,6 +645,7 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
 
     // Detach UI card preview before destroying channel
     emit channelAboutToBeRemoved(channelId);
+    clearColorReferencesTo(channelId);
 
     // Remove from scene layers
     for (const auto &other : m_channels) {
@@ -653,15 +712,45 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
             out.directChannelId.clear();
         }
     }
+    bool extActiveChanged = false;
     for (auto &slot : m_extOutputs) {
+        bool detachedDirect = false;
         if (slot.config.directChannelId == channelId) {
             slot.config.directChannelId.clear();
             if (slot.config.outputBusIndex == EXT_BUS_DIRECT_CHANNEL) {
                 slot.config.outputBusIndex = 0;
+                detachedDirect = true;
             }
         }
         if (slot.config.scopeSourceId == channelId) {
             slot.config.scopeSourceId = QStringLiteral("__pgm__");
+        }
+        if (slot.active && detachedDirect) {
+            if (slot.output) {
+                slot.output->setSource(resolveExternalOutputSourceObject(slot.config));
+            }
+            if (slot.srtStream) {
+                slot.srtStream->Stop();
+                slot.srtStream->streamObject(resolveExternalOutputSourceObject(slot.config));
+                if (!startStreamWithEventPump(slot.srtStream.get())) {
+                    slot.srtStream.reset();
+                    slot.active = false;
+                    extActiveChanged = true;
+                }
+            }
+        }
+    }
+    if (extActiveChanged) {
+        bool anyStillActive = false;
+        for (const auto &s : m_extOutputs) {
+            if (s.active) {
+                anyStillActive = true;
+                break;
+            }
+        }
+        if (m_isExtOutputActive != anyStillActive) {
+            m_isExtOutputActive = anyStillActive;
+            emit externalOutputStateChanged(m_isExtOutputActive);
         }
     }
 
@@ -892,12 +981,42 @@ bool BroadcastEngine::reorderChannelInActiveView(const QString &draggedChannelId
     return false;
 }
 
+void BroadcastEngine::clearColorReferencesTo(const QString &channelId) {
+    if (channelId.isEmpty())
+        return;
+    for (const auto &ch : m_channels) {
+        if (ch && ch->colorMatchRefChannelId() == channelId) {
+            ch->clearColorReference();
+        }
+    }
+}
+
+void BroadcastEngine::stopAutoTransitionAnim() {
+    if (m_autoTransAnim && m_autoTransAnim->state() == QAbstractAnimation::Running) {
+        m_autoTransAnim->stop();
+    }
+}
+
 bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputCreationSpec &newSpec) {
     ChannelStrip *strip = findChannel(channelId);
     if (!strip)
         return false;
 
     emit channelAboutToBeRemoved(channelId);
+    clearColorReferencesTo(channelId);
+
+    if (m_programChannelId == channelId || m_previewChannelId == channelId) {
+        ++m_transitionToken;
+        stopAutoTransitionAnim();
+        if (m_stingerAnim && m_stingerAnim->state() == QAbstractAnimation::Running) {
+            m_stingerAnim->stop();
+        }
+        if (m_switcher) {
+            m_switcher->setTransition(0.0f);
+        }
+        resetTransitionAudioState();
+        m_autoTransitionPending = false;
+    }
 
     const bool wasSolo = (m_soloPreviewChannelId == channelId);
     if (m_mainAudioMixer) {
@@ -908,6 +1027,89 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
         m_switcher->setProgram(nullptr);
     if (m_previewChannelId == channelId && m_switcher)
         m_switcher->setPreview(nullptr);
+
+    // Detach overlays, other scenes, direct output buses, multiview, and active external outputs BEFORE deleting old source
+    std::array<std::pair<QString, QString>, MAX_OVERLAYS> savedOverlays;
+    bool hadOverlayRef = false;
+    for (int i = 0; i < MAX_OVERLAYS; ++i) {
+        auto &s = m_overlays[i];
+        if (s.sourceId == channelId || s.keySourceId == channelId) {
+            savedOverlays[i] = {s.sourceId, s.keySourceId};
+            s.fillObject = nullptr;
+            s.keyObject = nullptr;
+            hadOverlayRef = true;
+        }
+    }
+    if (hadOverlayRef) {
+        syncAllOutputs(false);
+    }
+
+    for (const auto &other : m_channels) {
+        if (other && other.get() != strip && other->isScene() && !other->subLayers().empty()) {
+            std::vector<SceneSubLayer> kept;
+            bool refsTarget = false;
+            for (const auto &sl : other->subLayers()) {
+                if (sl.sourceChannelId == channelId)
+                    refsTarget = true;
+                else
+                    kept.push_back(sl);
+            }
+            if (refsTarget) {
+                other->setSubLayers(kept, resolvedLayerSourcesFor(other.get()), 0);
+            }
+        }
+    }
+
+    for (auto &out : m_outputs) {
+        if (out.active && out.mixer &&
+            out.baseMode == OutputVideoSource::DirectChannel &&
+            out.directChannelId == channelId) {
+            out.mixer->removeLayer("base");
+        }
+    }
+
+    if (m_multiview) {
+        m_multiview->setPVWSource(nullptr);
+        m_multiview->setPGMSource(nullptr);
+        size_t videoCount = 0;
+        for (const auto &chPtr : m_channels) {
+            if (chPtr && chPtr->hasVideo())
+                ++videoCount;
+        }
+        int mvBase = 2, mvRows = 2, mvCols = 4;
+        computeMultiviewGridDimensions(videoCount, m_mvOrientation, mvBase, mvRows, mvCols);
+        for (int r = 1; r <= mvRows; ++r) {
+            for (int c = 1; c <= mvCols; ++c) {
+                m_multiview->removeGridPos(r, c);
+            }
+        }
+    }
+
+    std::vector<size_t> extSrtToRestart;
+    for (size_t i = 0; i < m_extOutputs.size(); ++i) {
+        auto &slot = m_extOutputs[i];
+        if (!slot.active)
+            continue;
+        const bool usesDirect = (slot.config.outputBusIndex == EXT_BUS_DIRECT_CHANNEL && slot.config.directChannelId == channelId);
+        const bool usesScope = (slot.config.outputBusIndex == EXT_BUS_SCOPES && slot.config.scopeSourceId == channelId);
+        if (!usesDirect && !usesScope)
+            continue;
+        if (slot.displayWindow) {
+            if (usesScope)
+                slot.displayWindow->showScopes(nullptr, slot.config.scopeTypeIndex,
+                                               slot.config.scopeIntensity,
+                                               slot.config.scopeGraticule);
+            else
+                slot.displayWindow->showVideoSource(nullptr);
+        }
+        if (slot.output && usesDirect) {
+            slot.output->setSource(nullptr);
+        }
+        if (slot.srtStream && usesDirect) {
+            slot.srtStream->Stop();
+            extSrtToRestart.push_back(i);
+        }
+    }
 
     strip->changeSource(newSpec);
     refreshChannelSceneLayers(strip, 0);
@@ -923,10 +1125,11 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
         setSoloPreviewChannelId(QString());
     }
 
-    // Re-sync any overlays or scenes pointing to this channel
+    // Re-sync overlays and scenes pointing to this channel
     for (int i = 0; i < MAX_OVERLAYS; ++i) {
         const auto &s = m_overlays[i];
-        if (s.sourceId == channelId || s.keySourceId == channelId) {
+        if (!savedOverlays[i].first.isEmpty() || !savedOverlays[i].second.isEmpty() ||
+            s.sourceId == channelId || s.keySourceId == channelId) {
             assignOverlay(i, s.sourceId, s.keySourceId, s.rateMs);
         }
     }
@@ -954,6 +1157,47 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
     }
 
     refreshOutputRouting();
+
+    // Rebind active Hardware/NDI/VTP/SRT direct-channel external outputs
+    bool extActiveChanged = false;
+    for (size_t i = 0; i < m_extOutputs.size(); ++i) {
+        auto &slot = m_extOutputs[i];
+        if (!slot.active)
+            continue;
+        if (slot.config.outputBusIndex == EXT_BUS_DIRECT_CHANNEL && slot.config.directChannelId == channelId) {
+            LObject *newSrc = resolveExternalOutputSourceObject(slot.config);
+            if (slot.output) {
+                slot.output->setSource(newSrc);
+            }
+        }
+    }
+    for (size_t idx : extSrtToRestart) {
+        if (idx >= m_extOutputs.size())
+            continue;
+        auto &slot = m_extOutputs[idx];
+        if (!slot.active || !slot.srtStream)
+            continue;
+        slot.srtStream->streamObject(resolveExternalOutputSourceObject(slot.config));
+        if (!startStreamWithEventPump(slot.srtStream.get())) {
+            slot.srtStream.reset();
+            slot.active = false;
+            extActiveChanged = true;
+        }
+    }
+    if (extActiveChanged) {
+        bool anyStillActive = false;
+        for (const auto &s : m_extOutputs) {
+            if (s.active) {
+                anyStillActive = true;
+                break;
+            }
+        }
+        if (m_isExtOutputActive != anyStillActive) {
+            m_isExtOutputActive = anyStillActive;
+            emit externalOutputStateChanged(m_isExtOutputActive);
+        }
+    }
+
     rebuildMultiviewLayout();
     updateTallyAndAfv();
     emit channelsChanged();
@@ -1039,12 +1283,14 @@ void BroadcastEngine::setPreviewChannel(const QString &channelId) {
     ChannelStrip *ch = findChannel(channelId);
     if (ch && !ch->hasVideo())
         return;
+    stopAutoTransitionAnim();
     if (m_stingerAnim && m_stingerAnim->state() == QAbstractAnimation::Running) {
         m_stingerAnim->stop();
-        if (m_switcher)
-            m_switcher->setTransition(0.0f);
     }
+    if (m_switcher)
+        m_switcher->setTransition(0.0f);
     ++m_transitionToken;
+    resetTransitionAudioState();
     m_autoTransitionPending = false;
     m_previewChannelId = ch ? channelId : QString();
     if (m_switcher) {
@@ -1080,11 +1326,12 @@ void BroadcastEngine::setProgramChannel(const QString &channelId, bool triggerAu
     ChannelStrip *ch = findChannel(channelId);
     if (ch && !ch->hasVideo())
         return;
+    stopAutoTransitionAnim();
     if (m_stingerAnim && m_stingerAnim->state() == QAbstractAnimation::Running) {
         m_stingerAnim->stop();
-        if (m_switcher)
-            m_switcher->setTransition(0.0f);
     }
+    if (m_switcher)
+        m_switcher->setTransition(0.0f);
     ++m_transitionToken;
     resetTransitionAudioState();
     m_autoTransitionPending = false;
@@ -1103,6 +1350,7 @@ void BroadcastEngine::setProgramChannel(const QString &channelId, bool triggerAu
 void BroadcastEngine::triggerCut() {
     if (!m_switcher)
         return;
+    stopAutoTransitionAnim();
     if (m_stingerAnim && m_stingerAnim->state() == QAbstractAnimation::Running) {
         m_stingerAnim->stop();
     }
@@ -1165,36 +1413,20 @@ void BroadcastEngine::triggerAutoTransition(double durationMs) {
         return;
     }
 
-    m_switcher->setAutoTransition(dur);
-    if (m_transitionAudioActive && m_audioXfadeAnim) {
-        m_audioXfadeAnim->stop();
-        m_audioXfadeAnim->setStartValue(0.0);
-        m_audioXfadeAnim->setEndValue(1.0);
-        m_audioXfadeAnim->setDuration(std::max(40, static_cast<int>(std::lround(dur))));
-        m_audioXfadeAnim->start();
-    }
-
-    // LSwitcher::setAutoTransition() swaps SubA/SubB internally upon completion
-    QTimer::singleShot(static_cast<int>(dur) + 40, this, [this, token]() {
-        if (m_transitionToken != token)
-            return;
-        m_autoTransitionPending = false;
-        const QString oldPgm = m_programChannelId;
-        std::swap(m_programChannelId, m_previewChannelId);
-        if (ChannelStrip *leaving = findChannel(oldPgm)) {
-            if (leaving->autoPauseOffProgram() && oldPgm != m_programChannelId) {
-                if (leaving->isAnimatedGraphic())
-                    leaving->playGfxOut();
-                else
-                    leaving->pauseMedia();
-            }
-        }
-        resetTransitionAudioState();
-        updateTallyAndAfv();
-    });
+    m_autoTransActiveToken = token;
+    m_autoTransAnim->stop();
+    m_autoTransAnim->setStartValue(0.0);
+    m_autoTransAnim->setEndValue(1.0);
+    m_autoTransAnim->setDuration(std::max(40, static_cast<int>(std::lround(dur))));
+    m_autoTransAnim->start();
 }
 
 void BroadcastEngine::setTBarProgress(float progress01) {
+    stopAutoTransitionAnim();
+    if (m_autoTransitionPending) {
+        ++m_transitionToken;
+        m_autoTransitionPending = false;
+    }
     const float p = std::clamp(progress01, 0.0f, 1.0f);
     if (m_switcher) {
         m_switcher->setTransition(p);
@@ -1372,6 +1604,7 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
     if (smoothFade && unassignAfterOff && slot.onAir && slot.rateMs > 0) {
         slot.onAir = false;
         syncAllOutputs(true);
+        updateTallyAndAfv();
         m_pendingOverlayOut[overlayIndex] = {true, false, true, 0, slot.rateMs + 50};
         if (m_overlayAnimTimer && !m_overlayAnimTimer->isActive()) {
             m_overlayAnimTimer->start(20);
@@ -1430,6 +1663,7 @@ void BroadcastEngine::onOverlayAnimTick() {
             if (fs && fs->isAnimatedGraphic()) {
                 fs->parkGfxPreview();
             }
+            updateTallyAndAfv();
             emit dskStateChanged(i, false);
         } else {
             anyActive = true;
@@ -1589,11 +1823,12 @@ void BroadcastEngine::syncSingleOutputMixer(int index, bool animateOverlays) {
 }
 
 void BroadcastEngine::refreshOutputRouting() {
-    updateMultiviewLifecycle();
+    updateMultiviewLifecycle(false);
     for (int i = 0; i < NUM_OUTPUT_BUSES; ++i) {
         syncSingleOutputMixer(i, false);
     }
     syncAllActiveDisplayOutputs();
+    updateMultiviewLifecycle(true);
 }
 
 void BroadcastEngine::syncAllOutputs(bool animateOverlays) {
@@ -2522,7 +2757,7 @@ bool BroadcastEngine::startStreamSlot(int streamIndex, QString &outError) {
             slot.streamer->setStreamClonePath(clonePath.toStdString());
         }
         slot.streamer->streamObject(outMix);
-        return slot.streamer->Start();
+        return startStreamWithEventPump(slot.streamer.get());
     };
 
     bool started = tryStartWithCodec(primaryCodec, cfg.advancedEnabled);
@@ -2785,7 +3020,10 @@ bool BroadcastEngine::updateExternalOutput(int index, const ExternalOutputConfig
         slot.config.id = prevId;
 
     if (slot.active) {
-        updateMultiviewLifecycle();
+        updateMultiviewLifecycle(false);
+        const bool sourceChanged =
+            (prev.outputBusIndex != slot.config.outputBusIndex) ||
+            (prev.directChannelId != slot.config.directChannelId);
         if (slot.config.type == ExternalOutputType::Display && slot.displayWindow) {
             const bool reposition =
                 (prev.displayScreenIndex != slot.config.displayScreenIndex) ||
@@ -2795,11 +3033,28 @@ bool BroadcastEngine::updateExternalOutput(int index, const ExternalOutputConfig
                 (prev.outputBusIndex != slot.config.outputBusIndex) ||
                 (prev.scopeSourceId != slot.config.scopeSourceId);
             syncDisplayOutputSlot(slot, reposition);
-        } else if (slot.output && prev.outputBusIndex != slot.config.outputBusIndex) {
+        } else if (slot.output && sourceChanged) {
             slot.output->setSource(resolveExternalOutputSourceObject(slot.config));
-        } else if (slot.srtStream && prev.outputBusIndex != slot.config.outputBusIndex) {
+        } else if (slot.srtStream && sourceChanged) {
+            slot.srtStream->Stop();
             slot.srtStream->streamObject(resolveExternalOutputSourceObject(slot.config));
+            if (!startStreamWithEventPump(slot.srtStream.get())) {
+                slot.srtStream.reset();
+                slot.active = false;
+                bool anyStillActive = false;
+                for (const auto &s : m_extOutputs) {
+                    if (s.active) {
+                        anyStillActive = true;
+                        break;
+                    }
+                }
+                if (m_isExtOutputActive != anyStillActive) {
+                    m_isExtOutputActive = anyStillActive;
+                    emit externalOutputStateChanged(m_isExtOutputActive);
+                }
+            }
         }
+        updateMultiviewLifecycle(true);
     }
     return true;
 }
@@ -3041,7 +3296,7 @@ bool BroadcastEngine::startExternalOutputSlot(int index, QString &outError) {
         const QString slotId = cfg.id;
         connect(slot.displayWindow.get(), &DisplayOutputWindow::closedByUser, this, [this, slotId]() {
             stopExternalOutputById(slotId);
-        });
+        }, Qt::QueuedConnection);
         connect(slot.displayWindow.get(), &DisplayOutputWindow::displayPlacementChanged, this,
                 [this, slotId](const QString &scrName, int scrIdx, bool fs) {
                     for (auto &s : m_extOutputs) {
@@ -3122,7 +3377,7 @@ bool BroadcastEngine::startExternalOutputSlot(int index, QString &outError) {
                 slot.srtStream->setProps("srt_passphrase", cfg.srtPassphrase.trimmed().toStdString());
             }
             slot.srtStream->streamObject(outSource);
-            return slot.srtStream->Start();
+            return startStreamWithEventPump(slot.srtStream.get());
         };
 
         bool srtStarted = tryStartSrt(primaryCodec);
@@ -3365,7 +3620,7 @@ void BroadcastEngine::setMultiviewWindowOpen(bool open) {
     updateMultiviewLifecycle();
 }
 
-void BroadcastEngine::updateMultiviewLifecycle() {
+void BroadcastEngine::updateMultiviewLifecycle(bool allowDestroy) {
     bool needed = m_multiviewWindowOpen;
     if (!needed) {
         for (const auto &out : m_outputs) {
@@ -3386,7 +3641,7 @@ void BroadcastEngine::updateMultiviewLifecycle() {
 
     if (needed && !m_multiview) {
         ensureMultiview();
-    } else if (!needed && m_multiview) {
+    } else if (!needed && allowDestroy && m_multiview) {
         m_multiview.reset();
     }
 }
@@ -3434,15 +3689,26 @@ void BroadcastEngine::rebuildMultiviewLayout() {
 }
 
 void BroadcastEngine::newProject() {
+    if (m_overlayAnimTimer) {
+        m_overlayAnimTimer->stop();
+    }
+    stopAutoTransitionAnim();
+    if (m_stingerAnim) {
+        m_stingerAnim->stop();
+    }
     stopRecording();
     stopStreaming();
     stopAllExternalOutputs();
     m_extOutputs.clear();
     m_nextExtOutputNum = 1;
 
-    if (m_stingerAnim) {
-        m_stingerAnim->stop();
+    emit projectAboutToReset();
+    for (const auto &ch : m_channels) {
+        if (ch) {
+            emit channelAboutToBeRemoved(ch->id());
+        }
     }
+
     resetTransitionAudioState();
     m_currentProjectPath.clear();
     m_stingerPath.clear();
@@ -3452,6 +3718,7 @@ void BroadcastEngine::newProject() {
     m_previewChannelId.clear();
     m_programChannelId.clear();
     if (m_switcher) {
+        m_switcher->setTransition(0.0f);
         m_switcher->setProgram(nullptr);
         m_switcher->setPreview(nullptr);
     }
@@ -3467,8 +3734,19 @@ void BroadcastEngine::newProject() {
         emit dskStateChanged(i, false);
     }
 
+    for (auto &out : m_outputs) {
+        out.baseMode = OutputVideoSource::ProgramClean;
+        out.directChannelId.clear();
+    }
+    syncAllOutputs(false);
+    m_multiview.reset();
+
     m_soloPreviewChannelId.clear();
     for (const auto &ch : m_channels) {
+        if (!ch)
+            continue;
+        ch->clearColorReference();
+        ch->clearSubLayers();
         if (m_mainAudioMixer) {
             m_mainAudioMixer->removeTrack(ch->id().toStdString());
         }
@@ -3480,6 +3758,29 @@ void BroadcastEngine::newProject() {
     m_activeSequenceId.clear();
     m_nextSequenceNumber = 1;
     m_uiChannelOrder.clear();
+
+    QString moviesDir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+    if (moviesDir.isEmpty()) {
+        moviesDir = QDir::homePath() + "/Videos";
+    }
+    for (int r = 0; r < NUM_RECORDERS; ++r) {
+        m_recorders[r].config = RecordingConfig{};
+        m_recorders[r].config.enabled = (r == 0);
+        m_recorders[r].config.outputBusIndex = std::min(r, NUM_OUTPUT_BUSES - 1);
+        m_recorders[r].config.folderPath = moviesDir;
+        m_recorders[r].config.filePrefix = QString("now2mix_rec%1").arg(r + 1);
+    }
+    const QString defStreamCodec = defaultStreamVideoCodec();
+    for (int s = 0; s < NUM_STREAMERS; ++s) {
+        m_streamers[s].config = StreamConfig{};
+        m_streamers[s].config.enabled = (s == 0);
+        m_streamers[s].config.outputBusIndex = 0;
+        m_streamers[s].config.platformId = QStringLiteral("youtube");
+        m_streamers[s].config.serverRegionId = QStringLiteral("yt_rtmp");
+        m_streamers[s].config.url = QStringLiteral("rtmp://a.rtmp.youtube.com/live2");
+        m_streamers[s].config.videoCodec = defStreamCodec;
+    }
+
     if (m_mainAudioMixer) {
         m_mainAudioMixer->setMasterGain(100);
         m_mainAudioMixer->setMasterMute(false);
@@ -3493,17 +3794,6 @@ void BroadcastEngine::newProject() {
     emit audioPreviewStateChanged();
     emit sequencesChanged();
     emit channelsChanged();
-    if (m_multiview) {
-        m_multiview->setPVWSource(presetPreviewSource());
-        m_multiview->setPGMSource(programDirtySource());
-    }
-    if (ChannelStrip *pvwStrip = findChannel(m_previewChannelId)) {
-        if (LObject *pvwObj = pvwStrip->outputObject()) {
-            if (!pvwStrip->isMediaControllable() || pvwStrip->isMediaPlaying()) {
-                pvwObj->setSinksPaused(false);
-            }
-        }
-    }
     emit tallyChanged();
 }
 

@@ -3,6 +3,7 @@
 
 #include <QDialog>
 #include <QStringList>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -97,6 +98,8 @@ private:
     bool m_audPopulated = false;
     bool m_gfxPopulated = false;
     bool m_cgPopulated = false;
+    std::shared_ptr<std::atomic<bool>> m_alive =
+        std::make_shared<std::atomic<bool>>(true);
 };
 
 #endif // ADDINPUTDIALOG_H

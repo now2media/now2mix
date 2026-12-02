@@ -3,7 +3,10 @@
 
 #include <QMainWindow>
 #include <array>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 QT_BEGIN_NAMESPACE
@@ -87,6 +90,7 @@ private slots:
 private:
     void bindSignals();
     void initializePreviews();
+    void detachAllChannelViews();
     void switchWorkspaceTab(int index);
     void rebuildChannelViews();
     void relayoutChannelGrid();
@@ -103,6 +107,8 @@ private:
     void balanceBottomBarWings();
     void scheduleAutoSave();
     void flushAutoSave(bool onlyIfDirty = true);
+    void shutdownAutoSaveWorker();
+    void ensureAutoSaveWorker();
     void restoreAutoSavedSession();
     void syncTransitionControlsFromEngine();
     void openAddInputForCategory(InputType type);
@@ -147,6 +153,16 @@ private:
     bool m_restoringSession = false;
     bool m_isClosing = false;
     int m_autoSaveCheckTick = 0;
+
+    std::mutex m_fileWriteMtx;
+    std::mutex m_autoSaveMtx;
+    std::condition_variable m_autoSaveCv;
+    std::thread m_autoSaveThread;
+    bool m_autoSaveStopping = false;
+    bool m_autoSavePending = false;
+    QString m_pendingAutoSaveSessionPath;
+    QString m_pendingAutoSaveProjectPath;
+    QByteArray m_pendingAutoSaveBytes;
 };
 
 #endif // MAINWINDOW_H

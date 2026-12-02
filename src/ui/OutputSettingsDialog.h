@@ -148,6 +148,9 @@ private:
     std::vector<ProbedExtHwDevice> m_extHwDevices;
     std::shared_ptr<std::atomic<uint64_t>> m_extHwScanToken =
         std::make_shared<std::atomic<uint64_t>>(0);
+    std::shared_ptr<std::atomic<bool>> m_alive =
+        std::make_shared<std::atomic<bool>>(true);
+    bool m_extHwScanning = false;
 };
 
 #endif // OUTPUTSETTINGSDIALOG_H

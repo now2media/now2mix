@@ -169,9 +169,13 @@ MainWindow::MainWindow(QWidget *parent)
 }
 
 MainWindow::~MainWindow() {
+    if (m_autoSaveTimer) {
+        m_autoSaveTimer->stop();
+    }
     if (m_telemetryTimer) {
         m_telemetryTimer->stop();
     }
+    shutdownAutoSaveWorker();
     m_audioSettingsDialog.reset();
     m_subMixerDialog.reset();
     m_multiviewDialog.reset();
@@ -184,10 +188,12 @@ MainWindow::~MainWindow() {
     m_audioStrips.clear();
 
     if (m_pstPreview) {
+        m_pstPreview->previewObject(nullptr);
         m_pstPreview->clear();
         m_pstPreview.reset();
     }
     if (m_pgmPreview) {
+        m_pgmPreview->previewObject(nullptr);
         m_pgmPreview->clear();
         m_pgmPreview.reset();
     }
@@ -485,6 +491,9 @@ void MainWindow::bindSignals() {
             strip->syncFromStrip();
         }
         scheduleAutoSave();
+    });
+    connect(m_engine.get(), &BroadcastEngine::projectAboutToReset, this, [this]() {
+        detachAllChannelViews();
     });
     connect(m_engine.get(), &BroadcastEngine::channelAboutToBeRemoved, this, [this](const QString &channelId) {
         if (m_engine && m_pstPreview && m_boundPstObject) {
@@ -847,6 +856,18 @@ void MainWindow::updateMonitorAspectRatio(bool updateSplitterBounds) {
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
+    if (m_engine && (m_engine->isRecording() || m_engine->isStreaming())) {
+        const auto ans = QMessageBox::question(
+            this,
+            tr("Active Broadcast / Recording"),
+            tr("Recording or live streaming is currently active. Closing now will stop them. Continue?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No);
+        if (ans != QMessageBox::Yes) {
+            event->ignore();
+            return;
+        }
+    }
     if (m_autoSaveTimer) {
         m_autoSaveTimer->stop();
     }
@@ -854,6 +875,7 @@ void MainWindow::closeEvent(QCloseEvent *event) {
         m_telemetryTimer->stop();
     }
     flushAutoSave(false);
+    shutdownAutoSaveWorker();
     m_isClosing = true;
     if (m_audioSettingsDialog) {
         m_audioSettingsDialog->close();
@@ -867,13 +889,65 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     if (m_engine) {
         m_engine->stopAllExternalOutputs();
     }
+    for (ChannelCardWidget *card : m_channelCards) {
+        if (card) {
+            card->detachPreview();
+        }
+    }
     if (m_pstPreview) {
+        m_pstPreview->previewObject(nullptr);
         m_pstPreview->clear();
+        m_boundPstObject = nullptr;
     }
     if (m_pgmPreview) {
+        m_pgmPreview->previewObject(nullptr);
         m_pgmPreview->clear();
     }
     event->accept();
+}
+
+void MainWindow::detachAllChannelViews() {
+    if (m_pstPreview) {
+        m_boundPstObject = nullptr;
+        m_pstPreview->previewObject(nullptr);
+        m_pstPreview->clear();
+    }
+    if (m_subMixerDialog) {
+        m_subMixerDialog->close();
+        m_subMixerDialog.reset();
+    }
+    for (ChannelCardWidget *card : m_channelCards) {
+        if (card) {
+            card->detachPreview();
+            card->setParent(ui->channelsScrollContents);
+            delete card;
+        }
+    }
+    m_channelCards.clear();
+    if (m_channelsTrailingSpacer) {
+        ui->channelsRowsLayout->removeItem(m_channelsTrailingSpacer);
+        delete m_channelsTrailingSpacer;
+        m_channelsTrailingSpacer = nullptr;
+    }
+    for (QWidget *rowW : m_gridRowWidgets) {
+        ui->channelsRowsLayout->removeWidget(rowW);
+        delete rowW;
+    }
+    m_gridRowWidgets.clear();
+    for (AudioStripWidget *strip : m_audioStrips) {
+        if (strip) {
+            strip->detachStrip();
+            ui->audioStripsHorizontalLayout->removeWidget(strip);
+            delete strip;
+        }
+    }
+    m_audioStrips.clear();
+    if (m_audioTrailingSpacer) {
+        ui->audioStripsHorizontalLayout->removeItem(m_audioTrailingSpacer);
+        delete m_audioTrailingSpacer;
+        m_audioTrailingSpacer = nullptr;
+    }
+    m_lastGridSignature.clear();
 }
 
 void MainWindow::rebuildChannelViews() {
@@ -1821,7 +1895,16 @@ void MainWindow::onSaveProject() {
         onSaveProjectAs();
         return;
     }
-    if (m_engine->saveProject(m_engine->currentProjectPath())) {
+    bool saved = false;
+    {
+        std::lock_guard<std::mutex> writeLk(m_fileWriteMtx);
+        {
+            std::lock_guard<std::mutex> qLk(m_autoSaveMtx);
+            m_autoSavePending = false;
+        }
+        saved = m_engine->saveProject(m_engine->currentProjectPath());
+    }
+    if (saved) {
         updateWindowTitle();
         flushAutoSave(false);
         statusBar()->showMessage(tr("Project saved."), 3000);
@@ -1843,7 +1926,16 @@ void MainWindow::onSaveProjectAs() {
     if (!filePath.endsWith(".n2mix", Qt::CaseInsensitive)) {
         filePath += ".n2mix";
     }
-    if (m_engine->saveProject(filePath)) {
+    bool saved = false;
+    {
+        std::lock_guard<std::mutex> writeLk(m_fileWriteMtx);
+        {
+            std::lock_guard<std::mutex> qLk(m_autoSaveMtx);
+            m_autoSavePending = false;
+        }
+        saved = m_engine->saveProject(filePath);
+    }
+    if (saved) {
         updateWindowTitle();
         flushAutoSave(false);
         statusBar()->showMessage(tr("Saved: %1").arg(QFileInfo(filePath).fileName()), 3000);
@@ -3175,6 +3267,59 @@ void MainWindow::scheduleAutoSave() {
     }
 }
 
+static void writeProjectBytesSafe(const QString &path, const QByteArray &data) {
+    if (path.isEmpty())
+        return;
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile sf(path);
+    if (sf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (sf.write(data) == data.size()) {
+            sf.commit();
+        }
+    }
+}
+
+void MainWindow::ensureAutoSaveWorker() {
+    if (m_autoSaveThread.joinable())
+        return;
+    m_autoSaveStopping = false;
+    m_autoSaveThread = std::thread([this]() {
+        while (true) {
+            QString sessionPath;
+            QString projectPath;
+            QByteArray bytes;
+            {
+                std::unique_lock<std::mutex> lk(m_autoSaveMtx);
+                m_autoSaveCv.wait(lk, [this]() {
+                    return m_autoSaveStopping || m_autoSavePending;
+                });
+                if (m_autoSaveStopping && !m_autoSavePending)
+                    return;
+                m_autoSavePending = false;
+                sessionPath = std::move(m_pendingAutoSaveSessionPath);
+                projectPath = std::move(m_pendingAutoSaveProjectPath);
+                bytes = std::move(m_pendingAutoSaveBytes);
+            }
+            std::lock_guard<std::mutex> writeLk(m_fileWriteMtx);
+            writeProjectBytesSafe(sessionPath, bytes);
+            if (!projectPath.isEmpty()) {
+                writeProjectBytesSafe(projectPath, bytes);
+            }
+        }
+    });
+}
+
+void MainWindow::shutdownAutoSaveWorker() {
+    {
+        std::lock_guard<std::mutex> lk(m_autoSaveMtx);
+        m_autoSaveStopping = true;
+    }
+    m_autoSaveCv.notify_all();
+    if (m_autoSaveThread.joinable()) {
+        m_autoSaveThread.join();
+    }
+}
+
 void MainWindow::flushAutoSave(bool onlyIfDirty) {
     if (!m_engine || m_restoringSession || m_isClosing)
         return;
@@ -3192,30 +3337,28 @@ void MainWindow::flushAutoSave(bool onlyIfDirty) {
     const QString sessionPath = autoSaveSessionPath();
     const QString projectPath = m_engine->currentProjectPath();
 
-    static std::mutex s_autoSaveWriteMtx;
-    auto writeAll = [sessionPath, projectPath, bytes]() {
-        std::lock_guard<std::mutex> lk(s_autoSaveWriteMtx);
-        auto writeSafe = [](const QString &path, const QByteArray &data) {
-            if (path.isEmpty())
-                return;
-            QDir().mkpath(QFileInfo(path).absolutePath());
-            QSaveFile sf(path);
-            if (sf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-                if (sf.write(data) == data.size()) {
-                    sf.commit();
-                }
-            }
-        };
-        writeSafe(sessionPath, bytes);
-        if (!projectPath.isEmpty()) {
-            writeSafe(projectPath, bytes);
-        }
-    };
-
     if (!onlyIfDirty) {
-        writeAll();
+        {
+            std::lock_guard<std::mutex> lk(m_autoSaveMtx);
+            m_autoSavePending = false;
+        }
+        std::lock_guard<std::mutex> writeLk(m_fileWriteMtx);
+        writeProjectBytesSafe(sessionPath, bytes);
+        if (!projectPath.isEmpty()) {
+            writeProjectBytesSafe(projectPath, bytes);
+        }
     } else {
-        std::thread(std::move(writeAll)).detach();
+        ensureAutoSaveWorker();
+        {
+            std::lock_guard<std::mutex> lk(m_autoSaveMtx);
+            if (m_autoSaveStopping)
+                return;
+            m_pendingAutoSaveSessionPath = sessionPath;
+            m_pendingAutoSaveProjectPath = projectPath;
+            m_pendingAutoSaveBytes = bytes;
+            m_autoSavePending = true;
+        }
+        m_autoSaveCv.notify_one();
     }
 }
 

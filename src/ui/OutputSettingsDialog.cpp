@@ -6,6 +6,7 @@
 #include "LStream.h"
 #include "ui_OutputSettingsDialog.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -15,6 +16,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
+#include <QPixmapCache>
 #include <QPointer>
 #include <QRadialGradient>
 #include <QRegularExpression>
@@ -26,53 +28,54 @@
 namespace {
 // state: 0=off, 1=ready, 2=rec, 3=stream, 4=output
 static QIcon makeSlotLedIcon(int state) {
-    static QIcon cached[5];
     const int idx = std::clamp(state, 0, 4);
-    if (!cached[idx].isNull())
-        return cached[idx];
+    const QString cacheKey = QStringLiteral("now2mix_slot_led_%1").arg(idx);
+    QPixmap pm;
+    if (!QPixmapCache::find(cacheKey, &pm)) {
+        pm = QPixmap(14, 14);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing, true);
 
-    QPixmap pm(14, 14);
-    pm.fill(Qt::transparent);
-    QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing, true);
-
-    if (idx == 0) {
-        p.setPen(QPen(QColor(0x47, 0x50, 0x66), 1.2));
-        p.setBrush(QColor(0x1e, 0x22, 0x2e));
-        p.drawEllipse(QRectF(3.0, 3.0, 8.0, 8.0));
-    } else {
-        QColor halo, core, spec;
-        if (idx == 1) {
-            halo = QColor(34, 197, 94, 70);
-            core = QColor(0x22, 0xc5, 0x5e);
-            spec = QColor(0xbb, 0xf7, 0xd0);
-        } else if (idx == 2) {
-            halo = QColor(239, 68, 68, 95);
-            core = QColor(0xef, 0x44, 0x44);
-            spec = QColor(0xfe, 0xca, 0xca);
-        } else if (idx == 3) {
-            halo = QColor(56, 189, 248, 95);
-            core = QColor(0x0e, 0xa5, 0xe9);
-            spec = QColor(0xba, 0xe6, 0xfd);
+        if (idx == 0) {
+            p.setPen(QPen(QColor(0x47, 0x50, 0x66), 1.2));
+            p.setBrush(QColor(0x1e, 0x22, 0x2e));
+            p.drawEllipse(QRectF(3.0, 3.0, 8.0, 8.0));
         } else {
-            halo = QColor(74, 222, 128, 110);
-            core = QColor(0x4a, 0xde, 0x80);
-            spec = QColor(0xdc, 0xfc, 0xe7);
+            QColor halo, core, spec;
+            if (idx == 1) {
+                halo = QColor(34, 197, 94, 70);
+                core = QColor(0x22, 0xc5, 0x5e);
+                spec = QColor(0xbb, 0xf7, 0xd0);
+            } else if (idx == 2) {
+                halo = QColor(239, 68, 68, 95);
+                core = QColor(0xef, 0x44, 0x44);
+                spec = QColor(0xfe, 0xca, 0xca);
+            } else if (idx == 3) {
+                halo = QColor(56, 189, 248, 95);
+                core = QColor(0x0e, 0xa5, 0xe9);
+                spec = QColor(0xba, 0xe6, 0xfd);
+            } else {
+                halo = QColor(74, 222, 128, 110);
+                core = QColor(0x4a, 0xde, 0x80);
+                spec = QColor(0xdc, 0xfc, 0xe7);
+            }
+
+            p.setPen(Qt::NoPen);
+            p.setBrush(halo);
+            p.drawEllipse(QRectF(0.5, 0.5, 13.0, 13.0));
+
+            QRadialGradient grad(QPointF(5.6, 5.2), 4.6);
+            grad.setColorAt(0.0, spec);
+            grad.setColorAt(0.45, core);
+            grad.setColorAt(1.0, core.darker(145));
+            p.setBrush(grad);
+            p.setPen(QPen(core.lighter(120), 0.7));
+            p.drawEllipse(QRectF(2.5, 2.5, 9.0, 9.0));
         }
-
-        p.setPen(Qt::NoPen);
-        p.setBrush(halo);
-        p.drawEllipse(QRectF(0.5, 0.5, 13.0, 13.0));
-
-        QRadialGradient grad(QPointF(5.6, 5.2), 4.6);
-        grad.setColorAt(0.0, spec);
-        grad.setColorAt(0.45, core);
-        grad.setColorAt(1.0, core.darker(145));
-        p.setBrush(grad);
-        p.setPen(QPen(core.lighter(120), 0.7));
-        p.drawEllipse(QRectF(2.5, 2.5, 9.0, 9.0));
+        p.end();
+        QPixmapCache::insert(cacheKey, pm);
     }
-    p.end();
 
     QIcon icon;
     icon.addPixmap(pm, QIcon::Normal, QIcon::Off);
@@ -81,7 +84,6 @@ static QIcon makeSlotLedIcon(int state) {
     icon.addPixmap(pm, QIcon::Selected, QIcon::On);
     icon.addPixmap(pm, QIcon::Active, QIcon::Off);
     icon.addPixmap(pm, QIcon::Active, QIcon::On);
-    cached[idx] = icon;
     return icon;
 }
 
@@ -121,6 +123,10 @@ OutputSettingsDialog::OutputSettingsDialog(BroadcastEngine *engine, int initialT
 }
 
 OutputSettingsDialog::~OutputSettingsDialog() {
+    if (m_alive)
+        *m_alive = false;
+    if (m_extHwScanToken)
+        ++(*m_extHwScanToken);
     if (m_statsTimer)
         m_statsTimer->stop();
     delete ui;
@@ -1311,6 +1317,7 @@ void OutputSettingsDialog::initExternalTab() {
 }
 
 void OutputSettingsDialog::populateExtDevices() {
+    m_extHwScanning = true;
     m_loadingExtUi = true;
     ui->comboExtDevice->blockSignals(true);
     ui->comboExtDevice->clear();
@@ -1326,16 +1333,17 @@ void OutputSettingsDialog::populateExtDevices() {
 
     const uint64_t token = ++(*m_extHwScanToken);
     const auto tokenPtr = m_extHwScanToken;
+    const auto alive = m_alive;
     QPointer<OutputSettingsDialog> self(this);
 
-    std::thread([self, token, tokenPtr]() {
+    std::thread([self, alive, token, tokenPtr]() {
         std::vector<ProbedExtHwDevice> devices;
         LOutput probe;
         int totalCount = 0;
         probe.DeviceGetCount(totalCount);
         const int dlCount = std::max(0, totalCount - 2);
         for (int i = 0; i < dlCount; ++i) {
-            if (tokenPtr->load() != token)
+            if (!alive->load() || tokenPtr->load() != token)
                 return;
             ProbedExtHwDevice dev;
             dev.index = i;
@@ -1346,7 +1354,7 @@ void OutputSettingsDialog::populateExtDevices() {
             int chCount = 0;
             probe.DeviceChannelGetCount(i, chCount);
             for (int c = 0; c < chCount; ++c) {
-                if (tokenPtr->load() != token)
+                if (!alive->load() || tokenPtr->load() != token)
                     return;
                 ProbedExtHwChannel ch;
                 std::string cn, cd;
@@ -1366,14 +1374,15 @@ void OutputSettingsDialog::populateExtDevices() {
             devices.push_back(std::move(dev));
         }
 
-        if (!self || tokenPtr->load() != token)
+        if (!alive->load() || tokenPtr->load() != token || !qApp)
             return;
 
         QMetaObject::invokeMethod(
-            self,
-            [self, token, tokenPtr, devices = std::move(devices)]() mutable {
-                if (!self || tokenPtr->load() != token)
+            qApp,
+            [self, alive, token, tokenPtr, devices = std::move(devices)]() mutable {
+                if (!alive->load() || !self || tokenPtr->load() != token)
                     return;
+                self->m_extHwScanning = false;
                 self->m_extHwDevices = std::move(devices);
                 self->m_loadingExtUi = true;
                 self->ui->comboExtDevice->blockSignals(true);
@@ -1871,9 +1880,12 @@ void OutputSettingsDialog::saveExtSlotFromUi(int index) {
                 QStringLiteral("none"), QStringLiteral("internal"),
                 QStringLiteral("external"), QStringLiteral("fill"), QStringLiteral("key")
             };
-            cfg.deviceIndex = std::max(0, ui->comboExtDevice->currentData().toInt());
-            cfg.channelIndex = std::max(0, ui->comboExtChannel->currentIndex());
-            cfg.formatIndex = std::max(0, ui->comboExtFormat->currentIndex());
+            const int selDev = ui->comboExtDevice->currentData().toInt();
+            if (!m_extHwScanning && selDev >= 0) {
+                cfg.deviceIndex = selDev;
+                cfg.channelIndex = std::max(0, ui->comboExtChannel->currentIndex());
+                cfg.formatIndex = std::max(0, ui->comboExtFormat->currentIndex());
+            }
             cfg.keyingMode = kKeys.value(ui->comboExtKeying->currentIndex(), QStringLiteral("none"));
             break;
         }

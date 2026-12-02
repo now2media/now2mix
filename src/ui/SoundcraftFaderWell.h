@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
+#include <QPixmapCache>
 #include <QString>
 #include <QSvgRenderer>
 #include <QWheelEvent>
@@ -306,7 +307,7 @@ protected:
         const qreal ratio = static_cast<qreal>(m_value) / 100.0;
         const qreal centerY = topPad + (1.0 - ratio) * travel;
         const QRectF capTarget(faderCenterX - kCapW / 2.0, centerY - kCapH / 2.0, kCapW, kCapH);
-        const QPixmap &capPm = cachedCapPixmap(m_masterRedCap, devicePixelRatioF(), kCapW, kCapH);
+        const QPixmap capPm = cachedCapPixmap(m_masterRedCap, devicePixelRatioF(), kCapW, kCapH);
         p.drawPixmap(capTarget.toRect(), capPm);
     }
 
@@ -315,30 +316,28 @@ private:
     static constexpr int kCapW = 30;
     static constexpr int kCapH = 48;
 
-    static const QPixmap &cachedCapPixmap(bool redCap, qreal dpr, int w, int h) {
-        static QPixmap sSilverPm;
-        static qreal sSilverDpr = 0.0;
-        static QPixmap sRedPm;
-        static qreal sRedDpr = 0.0;
-
-        QPixmap &slot = redCap ? sRedPm : sSilverPm;
-        qreal &slotDpr = redCap ? sRedDpr : sSilverDpr;
+    static QPixmap cachedCapPixmap(bool redCap, qreal dpr, int w, int h) {
         const qreal effDpr = std::max(1.0, dpr);
-
-        if (slot.isNull() || std::abs(slotDpr - effDpr) > 0.05) {
-            slotDpr = effDpr;
+        const int dprKey = qRound(effDpr * 100.0);
+        const QString cacheKey = QStringLiteral("now2mix_fader_cap_%1_%2_%3x%4")
+                                     .arg(redCap ? 1 : 0)
+                                     .arg(dprKey)
+                                     .arg(w)
+                                     .arg(h);
+        QPixmap pm;
+        if (!QPixmapCache::find(cacheKey, &pm)) {
             QSvgRenderer renderer(redCap ? QStringLiteral(":/icons/fader_cap_red.svg")
                                          : QStringLiteral(":/icons/fader_cap_silver.svg"));
-            QPixmap pm(qRound(w * effDpr), qRound(h * effDpr));
+            pm = QPixmap(qRound(w * effDpr), qRound(h * effDpr));
             pm.fill(Qt::transparent);
             QPainter ptr(&pm);
             ptr.setRenderHint(QPainter::Antialiasing, true);
             renderer.render(&ptr, QRectF(0, 0, pm.width(), pm.height()));
             ptr.end();
             pm.setDevicePixelRatio(effDpr);
-            slot = pm;
+            QPixmapCache::insert(cacheKey, pm);
         }
-        return slot;
+        return pm;
     }
 
     void updateValueFromY(int mouseY) {

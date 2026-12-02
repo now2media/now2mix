@@ -23,6 +23,19 @@ namespace {
 static constexpr const char *kN2McgMagic = "N2MCGPK1";
 static constexpr quint32 kN2McgVersion = 1;
 
+static bool isSafeRelativeAssetKey(const QString &key) {
+    if (key.isEmpty() || QDir::isAbsolutePath(key) || key.contains(QLatin1Char(':')))
+        return false;
+    if (key.contains(QLatin1Char('\\')) || key.contains(QLatin1Char('\0')))
+        return false;
+    const QStringList parts = key.split(QLatin1Char('/'), Qt::KeepEmptyParts);
+    for (const QString &seg : parts) {
+        if (seg.isEmpty() || seg == QLatin1String(".") || seg == QLatin1String(".."))
+            return false;
+    }
+    return true;
+}
+
 static double easeOutCubic(double t) {
     const double u = 1.0 - std::clamp(t, 0.0, 1.0);
     return 1.0 - (u * u * u);
@@ -489,15 +502,18 @@ void CgProjectData::ensureCacheExtracted() {
     }
 
     QDir rootDir(m_cacheDir);
+    const QString cleanRoot = QDir::cleanPath(rootDir.absolutePath()) + QLatin1Char('/');
     rootDir.mkpath(QStringLiteral("assets"));
 
     for (auto it = m_embeddedAssets.constBegin(); it != m_embeddedAssets.constEnd(); ++it) {
         const QString relKey = it.key();
         const QByteArray &data = it.value();
-        if (relKey.isEmpty() || data.isEmpty())
+        if (!isSafeRelativeAssetKey(relKey) || data.isEmpty())
             continue;
 
-        const QString outPath = rootDir.filePath(relKey);
+        const QString outPath = QDir::cleanPath(rootDir.filePath(relKey));
+        if (!outPath.startsWith(cleanRoot))
+            continue;
         QDir().mkpath(QFileInfo(outPath).absolutePath());
 
         QFileInfo existing(outPath);
@@ -649,7 +665,7 @@ bool CgProjectData::deserializeFromPackageBytes(const QByteArray &pkgBytes, cons
         ds >> key >> raw;
         if (ds.status() != QDataStream::Ok)
             return false;
-        if (!key.isEmpty() && !raw.isEmpty()) {
+        if (isSafeRelativeAssetKey(key) && !raw.isEmpty()) {
             loadedAssets.insert(key, raw);
         }
     }
@@ -1042,9 +1058,17 @@ bool CgProjectData::updateLiveTextInCharacter(LCharacter *cg, const QString &ite
         if (auto *ti = dynamic_cast<LCGTextItem *>(base)) {
             if (ti->props.text == sText)
                 return false;
-            ti->props.text = sText;
-            for (auto &bp : ti->bakedProps) {
-                bp.text = sText;
+            LCGTextProps propsCopy = ti->props;
+            propsCopy.text = sText;
+            cg->updateItem(sid, static_cast<int>(ti->x), static_cast<int>(ti->y),
+                           ti->w, ti->h, ti->alpha, ti->show, propsCopy);
+            if (!ti->bakedProps.empty()) {
+                std::vector<LCGFrameState> statesCopy = ti->bakedStates;
+                std::vector<LCGTextProps> bakedCopy = ti->bakedProps;
+                for (auto &bp : bakedCopy) {
+                    bp.text = sText;
+                }
+                cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
             }
             cg->forceUpdate();
             return true;
@@ -1052,9 +1076,17 @@ bool CgProjectData::updateLiveTextInCharacter(LCharacter *cg, const QString &ite
         if (auto *cr = dynamic_cast<LCGCrawlItem *>(base)) {
             if (cr->crawlProps.text == sText)
                 return false;
-            cr->crawlProps.text = sText;
-            for (auto &bp : cr->bakedProps) {
-                bp.text = sText;
+            LCGCrawlProps propsCopy = cr->crawlProps;
+            propsCopy.text = sText;
+            cg->updateItem(sid, static_cast<int>(cr->x), static_cast<int>(cr->y),
+                           cr->w, cr->h, cr->alpha, cr->show, propsCopy);
+            if (!cr->bakedProps.empty()) {
+                std::vector<LCGFrameState> statesCopy = cr->bakedStates;
+                std::vector<LCGCrawlProps> bakedCopy = cr->bakedProps;
+                for (auto &bp : bakedCopy) {
+                    bp.text = sText;
+                }
+                cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
             }
             cg->forceUpdate();
             return true;

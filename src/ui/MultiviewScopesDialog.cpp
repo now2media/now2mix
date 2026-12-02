@@ -64,6 +64,31 @@ MultiviewScopesDialog::MultiviewScopesDialog(BroadcastEngine *engine, QWidget *p
 
     if (m_engine) {
         connect(m_engine, &BroadcastEngine::channelsChanged, this, &MultiviewScopesDialog::refreshScopeSources);
+        connect(m_engine, &BroadcastEngine::channelAboutToBeRemoved, this, [this](const QString &channelId) {
+            if (!m_scope)
+                return;
+            const QString key = ui->comboScopeSource->currentData().toString();
+            if (key == channelId || key == QLatin1String("__pvw__") || key == QLatin1String("__pgm__")) {
+                m_scope->setSource(nullptr);
+            }
+        });
+        connect(m_engine, &BroadcastEngine::projectAboutToReset, this, [this]() {
+            if (m_scope) {
+                m_scope->setSource(nullptr);
+            }
+            if (m_mvPreview) {
+                m_mvPreview->previewObject(nullptr);
+                m_mvPreview->clear();
+            }
+        });
+        connect(m_engine, &BroadcastEngine::tallyChanged, this, [this]() {
+            if (!isVisible() || !m_initialized)
+                return;
+            const QString key = ui->comboScopeSource->currentData().toString();
+            if (key == QLatin1String("__pvw__")) {
+                onScopeSourceChanged(ui->comboScopeSource->currentIndex());
+            }
+        });
     }
 }
 
@@ -155,7 +180,7 @@ void MultiviewScopesDialog::refreshScopeSources() {
 }
 
 void MultiviewScopesDialog::onScopeSourceChanged(int index) {
-    if (!m_scope || !m_initialized || !m_engine || index < 0)
+    if (!isVisible() || !m_scope || !m_initialized || !m_engine || index < 0)
         return;
     const QString key = ui->comboScopeSource->itemData(index).toString();
     if (key == QLatin1String("__pgm__")) {

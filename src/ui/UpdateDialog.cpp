@@ -1,6 +1,7 @@
 #include "UpdateDialog.h"
 #include "ui_UpdateDialog.h"
 
+#include <QCloseEvent>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -10,10 +11,11 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageBox>
+#include <QPointer>
 #include <QProcess>
 #include <QSettings>
-#include <QSslError>
 #include <QUrl>
+#include <filesystem>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -56,13 +58,28 @@ UpdateDialog::UpdateDialog(const AppUpdateInfo &info, QWidget *parent)
 }
 
 UpdateDialog::~UpdateDialog() {
+    if (m_alive)
+        *m_alive = false;
     if (m_reply) {
         m_reply->abort();
+    }
+    if (m_applyThread.joinable()) {
+        m_applyThread.join();
     }
     delete ui;
 }
 
+void UpdateDialog::closeEvent(QCloseEvent *event) {
+    if (m_applyingUpdate.load()) {
+        event->ignore();
+        return;
+    }
+    QDialog::closeEvent(event);
+}
+
 void UpdateDialog::onLaterClicked() {
+    if (m_applyingUpdate.load())
+        return;
     if (m_reply) {
         m_reply->abort();
         return;
@@ -138,9 +155,6 @@ void UpdateDialog::startDirectFallbackUpdate() {
     req.setRawHeader("Cache-Control", "no-cache, no-store");
     m_reply = m_nam->get(req);
 
-    connect(m_reply, &QNetworkReply::sslErrors, m_reply,
-            qOverload<const QList<QSslError> &>(&QNetworkReply::ignoreSslErrors));
-
     connect(m_reply, &QNetworkReply::readyRead, this, [this]() {
         if (m_tempFile && m_reply) {
             m_tempFile->write(m_reply->readAll());
@@ -173,7 +187,7 @@ void UpdateDialog::startDirectFallbackUpdate() {
         if (err != QNetworkReply::NoError) {
             QFile::remove(tmpPath);
             ui->btnUpdateNow->setEnabled(true);
-            ui->btnSkipVersion->setEnabled(true);
+            ui->btnSkipVersion->setEnabled(!m_info.isMandatory);
             ui->btnLater->setText(m_info.isMandatory ? QStringLiteral("Exit") : QStringLiteral("Later"));
             ui->frameProgress->setVisible(false);
             if (err != QNetworkReply::OperationCanceledError) {
@@ -182,39 +196,79 @@ void UpdateDialog::startDirectFallbackUpdate() {
             return;
         }
 
-        if (!m_info.sha256.isEmpty()) {
-            ui->lblDownloadStatus->setText(QStringLiteral("Verifying SHA-256 checksum..."));
-            qApp->processEvents();
-            QFile hf(tmpPath);
-            if (hf.open(QIODevice::ReadOnly)) {
-                QCryptographicHash h(QCryptographicHash::Sha256);
-                h.addData(&hf);
-                hf.close();
-                if (QString::fromLatin1(h.result().toHex()).toLower() != m_info.sha256.toLower()) {
-                    QFile::remove(tmpPath);
-                    ui->btnUpdateNow->setEnabled(true);
-                    QMessageBox::critical(this, QStringLiteral("Checksum Error"), QStringLiteral("Downloaded package failed SHA-256 verification."));
-                    return;
+        if (m_applyThread.joinable()) {
+            m_applyThread.join();
+        }
+
+        m_applyingUpdate = true;
+        ui->btnLater->setEnabled(false);
+        ui->progressBar->setValue(96);
+        ui->lblDownloadStatus->setText(
+            m_info.sha256.isEmpty()
+                ? QStringLiteral("Applying update...")
+                : QStringLiteral("Verifying checksum and applying update..."));
+
+        const AppUpdateInfo infoCopy = m_info;
+        const QString appDir = QCoreApplication::applicationDirPath();
+        const QString appFilePath = QCoreApplication::applicationFilePath();
+        const auto alive = m_alive;
+        QPointer<UpdateDialog> self(this);
+
+        m_applyThread = std::thread([self, alive, infoCopy, tmpPath, appDir, appFilePath]() {
+            QString failTitle = QStringLiteral("Update Error");
+            QString failErr;
+            QString relaunchExe;
+            bool ok = true;
+
+            if (!infoCopy.sha256.isEmpty()) {
+                QFile hf(tmpPath);
+                if (!hf.open(QIODevice::ReadOnly)) {
+                    ok = false;
+                    failTitle = QStringLiteral("Checksum Error");
+                    failErr = QStringLiteral("Cannot open downloaded package for SHA-256 verification.");
+                } else {
+                    QCryptographicHash h(QCryptographicHash::Sha256);
+                    h.addData(&hf);
+                    hf.close();
+                    if (QString::fromLatin1(h.result().toHex()).toLower() != infoCopy.sha256.toLower()) {
+                        ok = false;
+                        failTitle = QStringLiteral("Checksum Error");
+                        failErr = QStringLiteral("Downloaded package failed SHA-256 verification.");
+                    }
                 }
             }
-        }
 
-        ui->progressBar->setValue(96);
-        ui->lblDownloadStatus->setText(QStringLiteral("Applying update..."));
-        qApp->processEvents();
+            if (ok) {
+                ok = applyStandaloneUpdateArchive(infoCopy, tmpPath, appDir, appFilePath, &failErr, &relaunchExe);
+            }
+            QFile::remove(tmpPath);
 
-        QString applyErr;
-        bool ok = applyStandaloneUpdateArchive(tmpPath, &applyErr);
-        QFile::remove(tmpPath);
+            if (!alive->load() || !qApp)
+                return;
 
-        if (!ok) {
-            ui->btnUpdateNow->setEnabled(true);
-            QMessageBox::critical(this, QStringLiteral("Update Error"), applyErr);
-            return;
-        }
-
-        m_shouldExitApp = true;
-        accept();
+            QMetaObject::invokeMethod(
+                qApp,
+                [self, alive, ok, failTitle, failErr, relaunchExe, appDir]() {
+                    if (!alive->load() || !self)
+                        return;
+                    self->m_applyingUpdate = false;
+                    self->ui->btnLater->setEnabled(true);
+                    if (!ok) {
+                        self->ui->btnUpdateNow->setEnabled(true);
+                        self->ui->btnSkipVersion->setEnabled(!self->m_info.isMandatory);
+                        self->ui->btnLater->setText(self->m_info.isMandatory ? QStringLiteral("Exit") : QStringLiteral("Later"));
+                        self->ui->frameProgress->setVisible(false);
+                        QMessageBox::critical(self, failTitle, failErr);
+                        return;
+                    }
+                    if (!relaunchExe.isEmpty()) {
+                        QProcess::startDetached(relaunchExe, {}, appDir);
+                    }
+                    self->m_shouldExitApp = true;
+                    self->accept();
+                },
+                Qt::QueuedConnection);
+        });
     });
 }
 
@@ -222,10 +276,26 @@ static bool copyTreeWithWinRename(const QString &srcDir, const QString &dstDir) 
     QDir s(srcDir);
     if (!s.exists()) return false;
     QDir().mkpath(dstDir);
-    const QFileInfoList items = s.entryInfoList(QDir::NoDotAndDotDot | QDir::AllEntries | QDir::Hidden);
+    const QFileInfoList items = s.entryInfoList(QDir::NoDotAndDotDot | QDir::AllEntries | QDir::Hidden | QDir::System);
     for (const QFileInfo &fi : items) {
         const QString target = dstDir + QLatin1Char('/') + fi.fileName();
-        if (fi.isDir() && !fi.isSymLink()) {
+        if (fi.isSymLink()) {
+#ifndef _WIN32
+            std::error_code ec;
+            const auto linkTarget = std::filesystem::read_symlink(fi.absoluteFilePath().toStdString(), ec);
+            if (ec)
+                return false;
+            std::filesystem::remove(target.toStdString(), ec);
+            ec.clear();
+            std::filesystem::create_symlink(linkTarget, target.toStdString(), ec);
+            if (ec)
+                return false;
+#else
+            QFile::remove(target);
+            if (!QFile::link(fi.symLinkTarget(), target))
+                return false;
+#endif
+        } else if (fi.isDir()) {
             if (!copyTreeWithWinRename(fi.absoluteFilePath(), target)) return false;
         } else {
             if (QFile::exists(target) && !QFile::remove(target)) {
@@ -240,8 +310,12 @@ static bool copyTreeWithWinRename(const QString &srcDir, const QString &dstDir) 
     return true;
 }
 
-bool UpdateDialog::applyStandaloneUpdateArchive(const QString &archivePath, QString *errorOut) {
-    const QString appDir = QCoreApplication::applicationDirPath();
+bool UpdateDialog::applyStandaloneUpdateArchive(const AppUpdateInfo &info,
+                                                const QString &archivePath,
+                                                const QString &appDir,
+                                                const QString &appFilePath,
+                                                QString *errorOut,
+                                                QString *relaunchExeOut) {
     const QString tempExtract = QDir::tempPath() + QStringLiteral("/now2_sa_ext_%1").arg(QDateTime::currentMSecsSinceEpoch());
     QDir().mkpath(tempExtract);
 
@@ -252,7 +326,11 @@ bool UpdateDialog::applyStandaloneUpdateArchive(const QString &archivePath, QStr
         tarProc.start(QStringLiteral("tar.exe"),
                       {QStringLiteral("-xf"), QDir::toNativeSeparators(archivePath),
                        QStringLiteral("-C"), QDir::toNativeSeparators(tempExtract)});
-        if (tarProc.waitForFinished(300000) && tarProc.exitCode() == 0) extracted = true;
+        if (tarProc.waitForFinished(300000) &&
+            tarProc.exitStatus() == QProcess::NormalExit &&
+            tarProc.exitCode() == 0) {
+            extracted = true;
+        }
     }
     if (!extracted) {
         QProcess ps;
@@ -261,12 +339,20 @@ bool UpdateDialog::applyStandaloneUpdateArchive(const QString &archivePath, QStr
                                      QDir::toNativeSeparators(tempExtract).replace('\'', QStringLiteral("''")));
         ps.start(QStringLiteral("powershell.exe"),
                  {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"), QStringLiteral("-Command"), cmd});
-        if (ps.waitForFinished(300000) && ps.exitCode() == 0) extracted = true;
+        if (ps.waitForFinished(300000) &&
+            ps.exitStatus() == QProcess::NormalExit &&
+            ps.exitCode() == 0) {
+            extracted = true;
+        }
     }
 #else
     QProcess tarProc;
     tarProc.start(QStringLiteral("tar"), {QStringLiteral("-xzf"), archivePath, QStringLiteral("-C"), tempExtract});
-    if (tarProc.waitForFinished(300000) && tarProc.exitCode() == 0) extracted = true;
+    if (tarProc.waitForFinished(300000) &&
+        tarProc.exitStatus() == QProcess::NormalExit &&
+        tarProc.exitCode() == 0) {
+        extracted = true;
+    }
 #endif
 
     if (!extracted) {
@@ -283,10 +369,10 @@ bool UpdateDialog::applyStandaloneUpdateArchive(const QString &archivePath, QStr
 
     {
         QJsonObject mfObj;
-        mfObj[QStringLiteral("app_id")]            = m_info.appId;
-        mfObj[QStringLiteral("product_code")]      = m_info.productCode;
-        mfObj[QStringLiteral("installed_version")] = m_info.latestVersion;
-        mfObj[QStringLiteral("major_version")]     = m_info.majorVersion;
+        mfObj[QStringLiteral("app_id")]            = info.appId;
+        mfObj[QStringLiteral("product_code")]      = info.productCode;
+        mfObj[QStringLiteral("installed_version")] = info.latestVersion;
+        mfObj[QStringLiteral("major_version")]     = info.majorVersion;
         mfObj[QStringLiteral("installed_at")]      = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
         QFile mf(contentDir + QStringLiteral("/now2_manifest.json"));
         if (mf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -302,8 +388,10 @@ bool UpdateDialog::applyStandaloneUpdateArchive(const QString &archivePath, QStr
         if (errorOut) *errorOut = QStringLiteral("Could not write updated files to ") + appDir;
         return false;
     }
-    const QString exePath = appDir + QLatin1Char('/') + m_info.appId + QStringLiteral(".exe");
-    QProcess::startDetached(QFile::exists(exePath) ? exePath : QCoreApplication::applicationFilePath(), {}, appDir);
+    const QString exePath = appDir + QLatin1Char('/') + info.appId + QStringLiteral(".exe");
+    if (relaunchExeOut) {
+        *relaunchExeOut = QFile::exists(exePath) ? exePath : appFilePath;
+    }
     return true;
 #else
     QFileInfo dirInfo(appDir);
@@ -312,19 +400,25 @@ bool UpdateDialog::applyStandaloneUpdateArchive(const QString &archivePath, QStr
         ok = copyTreeWithWinRename(contentDir, appDir);
     } else {
         QProcess pk;
-        const QString script = QStringLiteral("cp -a --no-preserve=ownership \"$1/.\" \"$2/\" && chmod -R +x \"$2\"");
+        const QString script = QStringLiteral("cp -a --remove-destination --no-preserve=ownership \"$1/.\" \"$2/\"");
         QStringList args = {QStringLiteral("-c"), script, QStringLiteral("sh"), contentDir, appDir};
         if (geteuid() == 0) pk.start(QStringLiteral("sh"), args);
         else pk.start(QStringLiteral("pkexec"), QStringList{QStringLiteral("sh")} + args);
-        if (pk.waitForFinished(-1) && pk.exitCode() == 0) ok = true;
+        if (pk.waitForFinished(-1) &&
+            pk.exitStatus() == QProcess::NormalExit &&
+            pk.exitCode() == 0) {
+            ok = true;
+        }
     }
     QDir(tempExtract).removeRecursively();
     if (!ok) {
         if (errorOut) *errorOut = QStringLiteral("Administrator permission required to update ") + appDir;
         return false;
     }
-    const QString wrapperPath = appDir + QLatin1Char('/') + m_info.appId;
-    QProcess::startDetached(QFile::exists(wrapperPath) ? wrapperPath : QCoreApplication::applicationFilePath(), {}, appDir);
+    const QString wrapperPath = appDir + QLatin1Char('/') + info.appId;
+    if (relaunchExeOut) {
+        *relaunchExeOut = QFile::exists(wrapperPath) ? wrapperPath : appFilePath;
+    }
     return true;
 #endif
 }

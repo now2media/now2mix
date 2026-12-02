@@ -1,0 +1,49 @@
+name: "now2mix"
+arch: "amd64"
+platform: "linux"
+version: "${VERSION}"
+release: "1"
+section: "video"
+priority: "optional"
+maintainer: "now2media <support@now2media.com>"
+description: "Open-source live broadcast switcher, compositor, audio console, recorder, and multi-streamer"
+homepage: "https://github.com/now2media/now2mix"
+license: "GPL-3.0-or-later"
+contents:
+  - src: build/now2mix
+    dst: /opt/now2mix
+    type: tree
+  - src: /opt/now2mix/now2mix
+    dst: /usr/bin/now2mix
+    type: symlink
+  - src: packaging/now2mix.desktop
+    dst: /usr/share/applications/now2mix.desktop
+  - src: icon-mix.png
+    dst: /usr/share/icons/hicolor/256x256/apps/now2mix.png
+  - src: mimetypes/application-x-now2mix-project.png
+    dst: /usr/share/icons/hicolor/256x256/mimetypes/application-x-now2mix-project.png
+  - src: mimetypes/application-x-now2mix-project.svg
+    dst: /usr/share/icons/hicolor/scalable/mimetypes/application-x-now2mix-project.svg
+  - src: now2mix.xml
+    dst: /usr/share/mime/packages/now2mix.xml
+  - src: LICENSE
+    dst: /usr/share/licenses/now2mix/LICENSE
+scripts:
+  postinstall: packaging/postinstall.sh
+  postremove: packaging/postremove.sh
+overrides:
+  deb:
+    depends:
+      - libx11-6
+      - libxcb1
+      - libgl1
+  rpm:
+    depends:
+      - libX11
+      - libxcb
+      - mesa-libGL
+  archlinux:
+    depends:
+      - libx11
+      - libxcb
+      - libglvnd
