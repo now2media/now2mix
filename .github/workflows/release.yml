@@ -28,7 +28,7 @@ jobs:
           pacman -Syu --noconfirm
           pacman -S --noconfirm --needed \
             cmake ninja gcc qt6-base qt6-svg qt6-wayland xcb-util-cursor \
-            libva libvdpau alsa-lib libpulse jack2 \
+            libva libvdpau alsa-lib libpulse jack2 cairo avahi \
             patchelf curl tar zstd file binutils
 
       - name: Read version from CMakeLists.txt
