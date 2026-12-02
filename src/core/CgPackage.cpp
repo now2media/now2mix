@@ -188,6 +188,7 @@ CgProjectData::CgProjectData() {
 void CgProjectData::clear() {
     m_items.clear();
     m_embeddedAssets.clear();
+    m_bakedStatesByItem.clear();
     m_previewImage = QImage();
     m_packagePath.clear();
     m_name = QStringLiteral("Empty CG");
@@ -811,6 +812,7 @@ void CgProjectData::applyToCharacter(LCharacter *cg,
     cleanVf.fps = outFps;
 
     cg->clear();
+    m_bakedStatesByItem.clear();
     cg->setVideoFormat(cleanVf);
 
     if (m_items.empty()) {
@@ -974,6 +976,8 @@ void CgProjectData::applyToCharacter(LCharacter *cg,
         const int x0 = states[0].x;
         const int y0 = states[0].y;
 
+        m_bakedStatesByItem[sid] = states;
+
         switch (it.type) {
         case CgItemType::Box: {
             LCGRectProps rp;
@@ -1062,13 +1066,13 @@ bool CgProjectData::updateLiveTextInCharacter(LCharacter *cg, const QString &ite
             propsCopy.text = sText;
             cg->updateItem(sid, static_cast<int>(ti->x), static_cast<int>(ti->y),
                            ti->w, ti->h, ti->alpha, ti->show, propsCopy);
-            if (!ti->bakedProps.empty()) {
-                std::vector<LCGFrameState> statesCopy = ti->bakedStates;
+            auto stIt = m_bakedStatesByItem.find(sid);
+            if (!ti->bakedProps.empty() && stIt != m_bakedStatesByItem.end() && !stIt->second.empty()) {
                 std::vector<LCGTextProps> bakedCopy = ti->bakedProps;
                 for (auto &bp : bakedCopy) {
                     bp.text = sText;
                 }
-                cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
+                cg->setItemBakedFrames(sid, stIt->second, bakedCopy);
             }
             cg->forceUpdate();
             return true;
@@ -1080,13 +1084,13 @@ bool CgProjectData::updateLiveTextInCharacter(LCharacter *cg, const QString &ite
             propsCopy.text = sText;
             cg->updateItem(sid, static_cast<int>(cr->x), static_cast<int>(cr->y),
                            cr->w, cr->h, cr->alpha, cr->show, propsCopy);
-            if (!cr->bakedProps.empty()) {
-                std::vector<LCGFrameState> statesCopy = cr->bakedStates;
+            auto stIt = m_bakedStatesByItem.find(sid);
+            if (!cr->bakedProps.empty() && stIt != m_bakedStatesByItem.end() && !stIt->second.empty()) {
                 std::vector<LCGCrawlProps> bakedCopy = cr->bakedProps;
                 for (auto &bp : bakedCopy) {
                     bp.text = sText;
                 }
-                cg->setItemBakedFrames(sid, statesCopy, bakedCopy);
+                cg->setItemBakedFrames(sid, stIt->second, bakedCopy);
             }
             cg->forceUpdate();
             return true;

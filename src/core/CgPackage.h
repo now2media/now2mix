@@ -7,10 +7,11 @@
 #include <QMap>
 #include <QRectF>
 #include <QString>
+#include <string>
+#include <unordered_map>
 #include <vector>
+#include "LCharacter.h"
 #include "LFormat.h"
-
-class LCharacter;
 
 enum class CgItemType {
     Box = 0,
@@ -186,6 +187,7 @@ private:
     int m_animDurationMs = 450;
     std::vector<CgLayerItem> m_items;
     QMap<QString, QByteArray> m_embeddedAssets;
+    mutable std::unordered_map<std::string, std::vector<LCGFrameState>> m_bakedStatesByItem;
 };
 
 #endif // CGPACKAGE_H

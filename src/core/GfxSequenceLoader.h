@@ -3,10 +3,11 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <string>
+#include <unordered_map>
 #include <vector>
+#include "LCharacter.h"
 #include "LFormat.h"
-
-class LCharacter;
 
 struct GfxTemplateEntry {
     QString name;
@@ -78,6 +79,7 @@ private:
 
     QJsonObject m_root;
     std::vector<GfxEditableItem> m_editableItems;
+    mutable std::unordered_map<std::string, std::vector<LCGFrameState>> m_bakedStatesByItem;
 };
 
 #endif // GFXSEQUENCELOADER_H

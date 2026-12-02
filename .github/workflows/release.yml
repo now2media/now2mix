@@ -25,8 +25,7 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          pacman -Sy --noconfirm archlinux-keyring
-          pacman -Su --noconfirm
+          pacman -Syu --noconfirm
           pacman -S --noconfirm --needed \
             cmake ninja gcc qt6-base qt6-svg qt6-wayland xcb-util-cursor \
             patchelf curl tar zstd file binutils
@@ -108,10 +107,9 @@ jobs:
 
       - name: Install MinGW cross-build dependencies
         run: |
-          pacman -Sy --noconfirm archlinux-keyring
-          pacman -Su --noconfirm
+          pacman -Syu --noconfirm
           pacman -S --noconfirm --needed \
-            cmake make mingw-w64-gcc mingw-w64-pkg-config qt6-base qt6-svg \
+            cmake make mingw-w64-gcc qt6-base qt6-svg \
             curl wget unzip zip zstd tar python binutils
 
       - name: Configure SDK license
