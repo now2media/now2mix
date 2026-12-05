@@ -40,6 +40,16 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
       m_sceneFrameReader(std::make_unique<LFrame>()),
       m_sceneFrameTimer(new QTimer(this)) {
     ui->setupUi(this);
+    setWindowFlags((windowFlags() & ~(Qt::WindowMinimizeButtonHint |
+                                      Qt::WindowMaximizeButtonHint |
+                                      Qt::WindowFullscreenButtonHint |
+                                      Qt::WindowContextHelpButtonHint)) |
+                   Qt::CustomizeWindowHint |
+                   Qt::WindowTitleHint |
+                   Qt::WindowCloseButtonHint |
+                   Qt::MSWindowsFixedSizeDialogHint);
+    setSizeGripEnabled(false);
+    setFixedSize(size().expandedTo(minimumSizeHint()));
 
     if (m_strip) {
         setWindowTitle(tr("Input Settings - %1").arg(m_strip->name()));
@@ -107,6 +117,12 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
     connect(ui->chkMirrorHoriz, &QCheckBox::toggled, this, [this](bool on) {
         if (!m_loadingUi && m_strip) {
             m_strip->setMirrored(on);
+            emit channelModified();
+        }
+    });
+    connect(ui->chkDeinterlace, &QCheckBox::toggled, this, [this](bool on) {
+        if (!m_loadingUi && m_strip) {
+            m_strip->setDeinterlace(on);
             emit channelModified();
         }
     });
@@ -244,28 +260,18 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
         if (!c)
             return;
         const bool keepChroma = c->isChromaKeyEnabled();
-        float cr = 0.0f, cg = 1.0f, cb = 0.0f;
-        c->getChromaKeyColor(cr, cg, cb);
-        const float cSim = c->getChromaKeySimilarity();
-        const float cSmooth = c->getChromaKeySmoothness();
-        const float cSpill = c->getChromaKeySpill();
+        LChromaKeyProps ckProps;
+        c->getProps(ckProps);
         const bool keepLuma = c->isLumaKeyEnabled();
-        float lMin = 0.0f, lMax = 0.10f;
-        c->getLumaKeyRange(lMin, lMax);
-        const float lSoft = c->getLumaKeySoftness();
-        const bool lInv = c->isLumaKeyInvert();
+        LLumaKeyProps lkProps;
+        c->getProps(lkProps);
 
         c->applyPreset(static_cast<LColor::Preset>(idx));
 
-        c->setChromaKeyEnabled(keepChroma);
-        c->setChromaKeyColor(cr, cg, cb);
-        c->setChromaKeySimilarity(cSim);
-        c->setChromaKeySmoothness(cSmooth);
-        c->setChromaKeySpill(cSpill);
-        c->setLumaKeyEnabled(keepLuma);
-        c->setLumaKeyRange(lMin, lMax);
-        c->setLumaKeySoftness(lSoft);
-        c->setLumaKeyInvert(lInv);
+        c->setProps("chroma_key", keepChroma);
+        c->updateProps(ckProps);
+        c->setProps("luma_key", keepLuma);
+        c->updateProps(lkProps);
 
         syncColorPipelineAndNotify(prevActive);
         loadFromStrip();
@@ -428,6 +434,20 @@ void ChannelSettingsDialog::showEvent(QShowEvent *event) {
     requestSceneCanvasRepaint();
 }
 
+void ChannelSettingsDialog::changeEvent(QEvent *event) {
+    QDialog::changeEvent(event);
+    if (!event || event->type() != QEvent::WindowStateChange || m_revertingWindowState)
+        return;
+    const Qt::WindowStates st = windowState();
+    if (st & (Qt::WindowMaximized | Qt::WindowFullScreen)) {
+        m_revertingWindowState = true;
+        QTimer::singleShot(0, this, [this]() {
+            setWindowState(windowState() & ~(Qt::WindowMaximized | Qt::WindowFullScreen));
+            m_revertingWindowState = false;
+        });
+    }
+}
+
 void ChannelSettingsDialog::bindSliderSpinPair(QSlider *slider, QSpinBox *spin, const std::function<void()> &onChange) {
     connect(slider, &QSlider::valueChanged, this, [this, spin, onChange](int val) {
         if (spin->value() != val) {
@@ -507,7 +527,11 @@ void ChannelSettingsDialog::updateSectionVisibility() {
     ui->groupVtpTier->setVisible(isVtp);
     ui->groupMatteColor->setVisible(isMatte);
     ui->groupTransitionFlags->setVisible(hasTransFlags);
-    ui->groupGeneralVideo->setVisible(m_strip->supportsMirror() && !isAudioOnly && m_strip->type() != InputType::MatteBars);
+    const bool showMirror = m_strip->supportsMirror();
+    const bool showDeint = m_strip->supportsDeinterlace();
+    ui->chkMirrorHoriz->setVisible(showMirror);
+    ui->chkDeinterlace->setVisible(showDeint);
+    ui->groupGeneralVideo->setVisible((showMirror || showDeint) && !isAudioOnly && m_strip->type() != InputType::MatteBars);
     ui->groupGeneralAudio->setVisible(m_strip->hasAudio());
 }
 
@@ -525,6 +549,7 @@ void ChannelSettingsDialog::loadFromStrip() {
     ui->chkAutoRestartOnPgm->setChecked(m_strip->autoRestartOnProgram());
     ui->chkAutoPauseOffPgm->setChecked(m_strip->autoPauseOffProgram());
     ui->chkMirrorHoriz->setChecked(m_strip->isMirrored());
+    ui->chkDeinterlace->setChecked(m_strip->isDeinterlaced());
 
     updateMatteColorButton();
 
@@ -1495,13 +1520,15 @@ void ChannelSettingsDialog::onApplyChromaKey() {
     if (!c)
         return;
     const QColor rgb = m_chromaColor.toRgb();
-    c->setChromaKeyEnabled(enable);
-    c->setChromaKeyColor(static_cast<float>(rgb.red()) / 255.0f,
-                         static_cast<float>(rgb.green()) / 255.0f,
-                         static_cast<float>(rgb.blue()) / 255.0f);
-    c->setChromaKeySimilarity(static_cast<float>(ui->spinChromaSimilarity->value()) / 100.0f);
-    c->setChromaKeySmoothness(static_cast<float>(ui->spinChromaSmoothness->value()) / 100.0f);
-    c->setChromaKeySpill(static_cast<float>(ui->spinChromaSpill->value()) / 100.0f);
+    LChromaKeyProps ck;
+    ck.r = static_cast<float>(rgb.red()) / 255.0f;
+    ck.g = static_cast<float>(rgb.green()) / 255.0f;
+    ck.b = static_cast<float>(rgb.blue()) / 255.0f;
+    ck.similarity = static_cast<float>(ui->spinChromaSimilarity->value()) / 100.0f;
+    ck.smoothness = static_cast<float>(ui->spinChromaSmoothness->value()) / 100.0f;
+    ck.spill = static_cast<float>(ui->spinChromaSpill->value()) / 100.0f;
+    c->updateProps(ck);
+    c->setProps("chroma_key", enable);
     syncColorPipelineAndNotify(prevActive);
 }
 
@@ -1516,12 +1543,15 @@ void ChannelSettingsDialog::onApplyLumaKey() {
     LColor *c = m_strip->ensureColorProcessor();
     if (!c)
         return;
-    c->setLumaKeyEnabled(enable);
     const float lmin = static_cast<float>(ui->spinLumaMin->value()) / 100.0f;
     const float lmax = std::max(lmin + 0.01f, static_cast<float>(ui->spinLumaMax->value()) / 100.0f);
-    c->setLumaKeyRange(lmin, lmax);
-    c->setLumaKeySoftness(static_cast<float>(ui->spinLumaSoftness->value()) / 100.0f);
-    c->setLumaKeyInvert(ui->chkLumaInvert->isChecked());
+    LLumaKeyProps lk;
+    lk.minLuma = lmin;
+    lk.maxLuma = lmax;
+    lk.softness = static_cast<float>(ui->spinLumaSoftness->value()) / 100.0f;
+    lk.invert = ui->chkLumaInvert->isChecked();
+    c->updateProps(lk);
+    c->setProps("luma_key", enable);
     syncColorPipelineAndNotify(prevActive);
 }
 

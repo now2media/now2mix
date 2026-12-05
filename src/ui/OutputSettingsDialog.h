@@ -18,6 +18,7 @@ enum class ExternalOutputType;
 class BroadcastEngine;
 class QCheckBox;
 class QComboBox;
+class QEvent;
 class QGroupBox;
 class QLineEdit;
 class QPushButton;
@@ -34,6 +35,9 @@ public:
     void setCurrentTab(int tabIndex);
     void selectStreamSubTab(int streamIndex);
     static QString streamPlatformShortName(const QString &platformId);
+
+protected:
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void onApplyMasterFormat();
@@ -151,6 +155,7 @@ private:
     std::shared_ptr<std::atomic<bool>> m_alive =
         std::make_shared<std::atomic<bool>>(true);
     bool m_extHwScanning = false;
+    bool m_revertingWindowState = false;
 };
 
 #endif // OUTPUTSETTINGSDIALOG_H

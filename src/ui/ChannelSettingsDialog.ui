@@ -353,13 +353,20 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          <item>
           <widget class="QGroupBox" name="groupGeneralVideo">
            <property name="title">
-            <string>Source Orientation</string>
+            <string>Source Video Processing</string>
            </property>
            <layout class="QHBoxLayout" name="genVideoRow">
             <item>
              <widget class="QCheckBox" name="chkMirrorHoriz">
               <property name="text">
                <string>Horizontal Mirror (Flip Input)</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QCheckBox" name="chkDeinterlace">
+              <property name="text">
+               <string>Deinterlace Interlaced Input</string>
               </property>
              </widget>
             </item>

@@ -61,7 +61,7 @@ jobs:
 
       - name: Download and extract Linux now2sdk
         env:
-          SDK_URL: ${{ secrets.NOW2SDK_LINUX_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.3-linux.tar.gz' }}
+          SDK_URL: ${{ secrets.NOW2SDK_LINUX_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.4-linux.tar.gz' }}
         run: |
           curl -fsSL --retry 3 --retry-delay 5 -o /tmp/now2sdk-linux.tar.gz "$SDK_URL"
           rm -rf /tmp/sdk_extract SDK/*
@@ -161,7 +161,7 @@ jobs:
 
       - name: Download and extract Windows now2sdk
         env:
-          WIN_SDK_URL: ${{ secrets.NOW2SDK_WIN_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.3-win64.zip' }}
+          WIN_SDK_URL: ${{ secrets.NOW2SDK_WIN_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.4-win64.zip' }}
         run: |
           curl -fsSL --retry 3 --retry-delay 5 -o /tmp/now2sdk-win64.zip "$WIN_SDK_URL"
           rm -rf /tmp/win_sdk_extract win_SDK/*

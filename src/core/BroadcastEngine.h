@@ -5,7 +5,9 @@
 #include <QString>
 #include <QStringList>
 #include <array>
+#include <atomic>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <vector>
@@ -22,6 +24,7 @@ class DisplayOutputWindow;
 class LSwitcher;
 class LAudioMixer;
 class LObject;
+class LSink;
 class QTimer;
 class QVariantAnimation;
 
@@ -390,6 +393,15 @@ private:
         int maxDurationMs = 0;
     };
 
+    struct PendingOverlayIn {
+        bool active = false;
+        int elapsedMs = 0;
+        int maxWaitMs = 150;
+        LObject *watchedSource = nullptr;
+        std::shared_ptr<LSink> readySink;
+        std::function<void()> cancelSink;
+    };
+
     struct OutputMixerEntry {
         QString name;
         OutputVideoSource baseMode = OutputVideoSource::ProgramClean;
@@ -408,8 +420,11 @@ private:
     };
 
     void onOverlayAnimTick();
+    void clearPendingOverlayIn(int overlayIndex);
+    void completePendingOverlayIn(int overlayIndex);
     void syncSingleOutputMixer(int index, bool animateOverlays);
     void rebindChannelConsumers(ChannelStrip *strip);
+    bool restartExtSrtSlotById(const QString &slotId);
     void updateMultiviewLifecycle(bool allowDestroy = true);
     void clearColorReferencesTo(const QString &channelId);
     void stopAutoTransitionAnim();
@@ -454,6 +469,7 @@ private:
     QString m_soloPreviewChannelId;
 
     std::array<OverlaySlot, MAX_OVERLAYS> m_overlays{};
+    std::array<PendingOverlayIn, MAX_OVERLAYS> m_pendingOverlayIn{};
     std::array<PendingOverlayOut, MAX_OVERLAYS> m_pendingOverlayOut{};
     QTimer *m_overlayAnimTimer = nullptr;
     std::array<OutputMixerEntry, NUM_OUTPUT_BUSES> m_outputs{};

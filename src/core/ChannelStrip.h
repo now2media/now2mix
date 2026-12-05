@@ -23,7 +23,7 @@ class LPlaylist;
 class LStreamPlay;
 class LCharacter;
 class LSignal;
-class LFilter;
+class LAudioFilter;
 class LColor;
 class LMixer;
 class FirstFrameCueSink;
@@ -170,7 +170,8 @@ public:
                m_spec.type == InputType::Image;
     }
     bool supportsMirror() const { return m_live != nullptr || m_file != nullptr; }
-    bool supportsAudioDsp() const { return m_live != nullptr || m_file != nullptr; }
+    bool supportsDeinterlace() const { return m_live != nullptr || m_file != nullptr; }
+    bool supportsAudioDsp() const { return hasAudio(); }
 
     const InputCreationSpec &spec() const { return m_spec; }
     void changeSource(const InputCreationSpec &newSpec);
@@ -197,8 +198,11 @@ public:
     void setSolidColor(const QString &hex);
     bool isMirrored() const { return m_mirrorHoriz; }
     void setMirrored(bool mirror);
+    bool isDeinterlaced() const { return m_spec.deinterlace; }
+    void setDeinterlace(bool deinterlace);
 
     LObject *rawSource() const { return m_rawSource; }
+    LObject *audioSource() const;
     LObject *outputObject() const;
 
     void updateMasterFormat(const videoFormatProps &vf, const audioFormatProps &af);
@@ -244,6 +248,7 @@ public:
     bool loadGfxFile(const QString &gfxsPath);
     void playGfxIn();
     void playGfxOut();
+    bool hasGfxInAnimation() const;
     bool hasGfxOutAnimation() const;
     int graphicOutDurationMs(double masterFps) const;
     bool isGfxPlaybackFinished() const;
@@ -319,7 +324,7 @@ public:
     void clearAudioRoutesForSource(int srcCh);
     void resetDefaultAudioRoutes(int masterChannels = 2);
 
-    // FFmpeg Audio DSP (Noise Gate, Compressor, EQ via LFilter)
+    // Audio DSP (Noise Gate, Compressor, EQ via LAudioFilter)
     const AudioDspConfig &audioDsp() const { return m_audioDsp; }
     void setAudioDsp(const AudioDspConfig &dsp);
 
@@ -331,8 +336,8 @@ private:
     friend class FirstFrameCueSink;
     void onFirstCueFrameDelivered();
     void initializeSource();
-    void stopAndDestroySource(std::unique_ptr<LColor> detachedColor = nullptr);
-    void rebuildVideoFilter();
+    void stopAndDestroySource(std::unique_ptr<LColor> detachedColor = nullptr,
+                              std::shared_ptr<LAudioFilter> detachedAudioFilter = nullptr);
     void rebuildAudioFilter();
     void rebuildSceneComposition(const std::vector<ResolvedSceneSource> &resolvedSources, int animateDurationMs);
 
@@ -351,8 +356,7 @@ private:
     std::shared_ptr<FirstFrameCueSink> m_cueSink;
     std::atomic<int> m_cueFramesRemaining{0};
 
-    std::shared_ptr<LFilter> m_videoFilter;
-    std::shared_ptr<LFilter> m_audioFilter;
+    std::shared_ptr<LAudioFilter> m_audioFilter;
     std::unique_ptr<LColor> m_color;
     bool m_colorGradingEnabled = false;
     QString m_colorMatchRefChannelId;

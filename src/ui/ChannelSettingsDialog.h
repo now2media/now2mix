@@ -49,6 +49,7 @@ signals:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void onApplyName();
@@ -141,6 +142,7 @@ private:
     float m_snapCanvasY = 0.0f;
 
     QColor m_chromaColor{0, 255, 0};
+    bool m_revertingWindowState = false;
 };
 
 #endif // CHANNELSETTINGSDIALOG_H

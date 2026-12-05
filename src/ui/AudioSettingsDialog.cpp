@@ -5,6 +5,7 @@
 #include "ui_AudioSettingsDialog.h"
 
 #include <QCheckBox>
+#include <QEvent>
 #include <QHeaderView>
 #include <QProgressBar>
 #include <QPushButton>
@@ -21,6 +22,16 @@ AudioSettingsDialog::AudioSettingsDialog(BroadcastEngine *engine, ChannelStrip *
       m_channelId(strip ? strip->id() : QString()),
       m_meterTimer(new QTimer(this)) {
     ui->setupUi(this);
+    setWindowFlags((windowFlags() & ~(Qt::WindowMinimizeButtonHint |
+                                      Qt::WindowMaximizeButtonHint |
+                                      Qt::WindowFullscreenButtonHint |
+                                      Qt::WindowContextHelpButtonHint)) |
+                   Qt::CustomizeWindowHint |
+                   Qt::WindowTitleHint |
+                   Qt::WindowCloseButtonHint |
+                   Qt::MSWindowsFixedSizeDialogHint);
+    setSizeGripEnabled(false);
+    setFixedSize(size().expandedTo(minimumSizeHint()));
 
     if (m_strip) {
         setWindowTitle(tr("Audio Matrix & Settings - %1").arg(m_strip->name()));
@@ -95,6 +106,20 @@ AudioSettingsDialog::~AudioSettingsDialog() {
     if (m_meterTimer)
         m_meterTimer->stop();
     delete ui;
+}
+
+void AudioSettingsDialog::changeEvent(QEvent *event) {
+    QDialog::changeEvent(event);
+    if (!event || event->type() != QEvent::WindowStateChange || m_revertingWindowState)
+        return;
+    const Qt::WindowStates st = windowState();
+    if (st & (Qt::WindowMaximized | Qt::WindowFullScreen)) {
+        m_revertingWindowState = true;
+        QTimer::singleShot(0, this, [this]() {
+            setWindowState(windowState() & ~(Qt::WindowMaximized | Qt::WindowFullScreen));
+            m_revertingWindowState = false;
+        });
+    }
 }
 
 int AudioSettingsDialog::destinationChannelCount() const {

@@ -13,6 +13,7 @@ QT_END_NAMESPACE
 class BroadcastEngine;
 class ChannelStrip;
 class QCheckBox;
+class QEvent;
 class QProgressBar;
 class QSlider;
 class QTableWidgetItem;
@@ -30,6 +31,9 @@ public:
 
 signals:
     void audioModified();
+
+protected:
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void onChannelCountChanged(int comboIdx);
@@ -54,6 +58,7 @@ private:
     QTimer *m_meterTimer = nullptr;
     bool m_buildingMatrix = false;
     bool m_updatingFromUi = false;
+    bool m_revertingWindowState = false;
 };
 
 #endif // AUDIOSETTINGSDIALOG_H

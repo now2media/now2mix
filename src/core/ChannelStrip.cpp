@@ -1,9 +1,9 @@
 #include "ChannelStrip.h"
 
+#include "LAudioFilter.h"
 #include "LCharacter.h"
 #include "LColor.h"
 #include "LFile.h"
-#include "LFilter.h"
 #include "LLive.h"
 #include "LMixer.h"
 #include "LPlaylist.h"
@@ -371,16 +371,21 @@ audioFormatProps ChannelStrip::makeAudioFormatProps(aF_Type fmt) {
 class FirstFrameCueSink final : public LSink {
 public:
   explicit FirstFrameCueSink(ChannelStrip *owner) : m_owner(owner) {}
-  void detachOwner() { m_owner.store(nullptr); }
+  void detachOwner() {
+    std::lock_guard<std::mutex> lk(m_mutex);
+    m_owner = nullptr;
+  }
   void pushVideoFrame(AVFrame *) override {
-    if (ChannelStrip *owner = m_owner.load()) {
-      owner->onFirstCueFrameDelivered();
+    std::lock_guard<std::mutex> lk(m_mutex);
+    if (m_owner) {
+      m_owner->onFirstCueFrameDelivered();
     }
   }
   void pushAudioFrame(AVFrame *) override {}
 
 private:
-  std::atomic<ChannelStrip *> m_owner{nullptr};
+  std::mutex m_mutex;
+  ChannelStrip *m_owner = nullptr;
 };
 
 ChannelStrip::ChannelStrip(const QString &id, const InputCreationSpec &spec,
@@ -388,8 +393,7 @@ ChannelStrip::ChannelStrip(const QString &id, const InputCreationSpec &spec,
                            const audioFormatProps &masterAf)
     : m_id(id), m_spec(spec), m_masterVf(masterVf), m_masterAf(masterAf),
       m_cueSink(std::make_shared<FirstFrameCueSink>(this)),
-      m_videoFilter(std::make_shared<LFilter>(LFilter::Video)),
-      m_audioFilter(std::make_shared<LFilter>(LFilter::Audio)),
+      m_audioFilter(std::make_shared<LAudioFilter>()),
       m_audioChannels(std::clamp(spec.audioChannels, 0, 16)),
       m_audioMode(spec.type == InputType::AudioInput ? AudioActiveMode::On
                                                      : AudioActiveMode::Apv) {
@@ -411,8 +415,13 @@ ChannelStrip::~ChannelStrip() {
     m_color->setSource(nullptr);
     detachedColor = std::move(m_color);
   }
+  std::shared_ptr<LAudioFilter> detachedAudioFilter;
+  if (m_audioFilter) {
+    m_audioFilter->setSource(nullptr);
+    detachedAudioFilter = std::move(m_audioFilter);
+  }
   m_sceneMixer.reset();
-  stopAndDestroySource(std::move(detachedColor));
+  stopAndDestroySource(std::move(detachedColor), std::move(detachedAudioFilter));
 }
 
 void ChannelStrip::changeSource(const InputCreationSpec &newSpec) {
@@ -437,25 +446,26 @@ void ChannelStrip::changeSource(const InputCreationSpec &newSpec) {
       m_colorGradingEnabled = false;
     }
   }
+  std::shared_ptr<LAudioFilter> detachedAudioFilter;
+  if (m_audioFilter) {
+    m_audioFilter->setSource(nullptr);
+    detachedAudioFilter = std::move(m_audioFilter);
+  }
+  m_audioFilter = std::make_shared<LAudioFilter>();
   if (!isScene()) {
     m_sceneMixer.reset();
     m_subLayers.clear();
     m_sceneLayerImagePaths.clear();
   }
-  stopAndDestroySource(std::move(detachedColor));
+  stopAndDestroySource(std::move(detachedColor), std::move(detachedAudioFilter));
   initializeSource();
-  rebuildVideoFilter();
-  rebuildAudioFilter();
-  if (supportsColorAndKey()) {
-    ensureColorProcessor();
-  }
-  if (m_color) {
-    m_color->setSource(m_rawSource);
-    syncColorMasterEnable();
-  }
+  setMirrored(m_mirrorHoriz);
+  setDeinterlace(m_spec.deinterlace);
 }
 
 void ChannelStrip::onFirstCueFrameDelivered() {
+  if (m_cueFramesRemaining.load() <= 0)
+    return;
   if (m_file && !m_file->isRunning())
     return;
   if (m_playlist) {
@@ -487,6 +497,10 @@ void ChannelStrip::onFirstCueFrameDelivered() {
 }
 
 void ChannelStrip::refreshPausedPreviewFrame() {
+  const auto gate = m_sourceGate;
+  std::unique_lock<std::mutex> lk(*gate, std::try_to_lock);
+  if (!lk.owns_lock())
+    return;
   if (m_file) {
     if (!m_file->isRunning()) {
       if (m_color)
@@ -518,8 +532,6 @@ void ChannelStrip::initializeSource() {
       (m_audioChannels <= 0)
           ? audioFormatProps{aF::Disabled, 0, 0, 0}
           : makeAudioFormatProps(audioFormatForChannels(m_audioChannels));
-  LFilter *activeVidFilter = m_mirrorHoriz ? m_videoFilter.get() : nullptr;
-  LFilter *activeAudFilter = hasActiveAudioDsp() ? m_audioFilter.get() : nullptr;
 
   switch (m_spec.type) {
   case InputType::Video: {
@@ -527,12 +539,11 @@ void ChannelStrip::initializeSource() {
     m_file->setAudioFormat(srcAudio);
     m_file->setProps("loop", m_spec.loop ? "true" : "false");
     m_file->setProps("last_frame", "true");
-    m_file->setProps("deinterlace", m_spec.deinterlace ? "true" : "false");
+    m_file->setProps("deinterlace", m_spec.deinterlace);
+    m_file->setProps("hflip", m_mirrorHoriz);
     if (m_spec.audioTrackIndex > 0) {
       m_file->setProps("audio_track", std::to_string(m_spec.audioTrackIndex));
     }
-    m_file->setVideoFilter(activeVidFilter);
-    m_file->setAudioFilter(activeAudFilter);
     if (m_cueSink) {
       m_file->addSink(m_cueSink.get());
     }
@@ -628,14 +639,13 @@ void ChannelStrip::initializeSource() {
     m_live->setProps("test", "false");
 
     if (!isNet) {
-      m_live->setProps("gpu", !m_mirrorHoriz ? "true" : "false");
+      m_live->setProps("gpu", "true");
     }
     m_live->setProps("timecode", "true");
     m_live->setProps("timecodeSource", "0");
-    m_live->setProps("deinterlace", m_spec.deinterlace ? "true" : "false");
+    m_live->setProps("deinterlace", m_spec.deinterlace);
+    m_live->setProps("hflip", m_mirrorHoriz);
     m_live->setAudioFormat(srcAudio);
-    m_live->setVideoFilter(activeVidFilter);
-    m_live->setAudioFilter(activeAudFilter);
     if (isVtp) {
       m_live->setProps("vtp_tier", m_spec.vtpTier.toStdString());
       m_live->setProps("vtp_transport", m_spec.vtpTransport.toStdString());
@@ -804,7 +814,6 @@ void ChannelStrip::initializeSource() {
       m_file->setVideoFormat(disabledVf);
       m_file->setAudioFormat(srcAudio);
       m_file->setProps("loop", m_spec.loop ? "true" : "false");
-      m_file->setAudioFilter(activeAudFilter);
       if (!m_spec.filePath.isEmpty()) {
         LFile *filePtr = m_file;
         const QString filePath = m_spec.filePath;
@@ -836,7 +845,6 @@ void ChannelStrip::initializeSource() {
       m_live->setProps("test", "false");
       m_live->setVideoFormat(disabledVf);
       m_live->setAudioFormat(srcAudio);
-      m_live->setAudioFilter(activeAudFilter);
 
       LLive *livePtr = m_live;
       const InputCreationSpec specCopy = m_spec;
@@ -971,6 +979,10 @@ void ChannelStrip::initializeSource() {
     m_color->setSource(m_rawSource);
     syncColorMasterEnable();
   }
+  if (m_audioFilter && hasAudio() && m_rawSource) {
+    m_audioFilter->setSource(m_rawSource);
+    rebuildAudioFilter();
+  }
 }
 
 void ChannelStrip::clearColorReference() {
@@ -980,7 +992,9 @@ void ChannelStrip::clearColorReference() {
   }
 }
 
-void ChannelStrip::stopAndDestroySource(std::unique_ptr<LColor> detachedColor) {
+void ChannelStrip::stopAndDestroySource(
+    std::unique_ptr<LColor> detachedColor,
+    std::shared_ptr<LAudioFilter> detachedAudioFilter) {
   m_cueFramesRemaining.store(0);
   if (m_sourceAlive) {
     *m_sourceAlive = false;
@@ -994,12 +1008,12 @@ void ChannelStrip::stopAndDestroySource(std::unique_ptr<LColor> detachedColor) {
   if (m_cueSink) {
     m_cueSink->detachOwner();
   }
+  if (m_audioFilter) {
+    m_audioFilter->setSource(nullptr);
+  }
   std::shared_ptr<FirstFrameCueSink> oldCueSink = std::move(m_cueSink);
-  std::shared_ptr<LFilter> oldVideoFilter = std::move(m_videoFilter);
-  std::shared_ptr<LFilter> oldAudioFilter = std::move(m_audioFilter);
+  std::shared_ptr<LAudioFilter> oldAudioFilter = std::move(detachedAudioFilter);
   m_cueSink = std::make_shared<FirstFrameCueSink>(this);
-  m_videoFilter = std::make_shared<LFilter>(LFilter::Video);
-  m_audioFilter = std::make_shared<LFilter>(LFilter::Audio);
 
   std::shared_ptr<LColor> oldColor;
   if (detachedColor) {
@@ -1020,7 +1034,7 @@ void ChannelStrip::stopAndDestroySource(std::unique_ptr<LColor> detachedColor) {
   if (oldLive || oldFile || oldPlaylist || oldStream || oldChar || oldSig) {
     enqueueChannelBackgroundTask(
         [oldGate, oldLive, oldFile, oldPlaylist, oldStream, oldChar, oldSig,
-         oldCueSink, oldVideoFilter, oldAudioFilter, oldColor]() mutable {
+         oldCueSink, oldAudioFilter, oldColor]() mutable {
           {
             std::unique_lock<std::mutex> lk;
             if (oldGate) {
@@ -1028,16 +1042,12 @@ void ChannelStrip::stopAndDestroySource(std::unique_ptr<LColor> detachedColor) {
             }
             if (oldLive) {
               oldLive->Stop();
-              oldLive->setVideoFilter(nullptr);
-              oldLive->setAudioFilter(nullptr);
               delete oldLive;
             }
             if (oldFile) {
               oldFile->stop();
               if (oldCueSink)
                 oldFile->removeSink(oldCueSink.get());
-              oldFile->setVideoFilter(nullptr);
-              oldFile->setAudioFilter(nullptr);
               delete oldFile;
             }
             if (oldPlaylist) {
@@ -1061,7 +1071,6 @@ void ChannelStrip::stopAndDestroySource(std::unique_ptr<LColor> detachedColor) {
           }
           oldColor.reset();
           oldCueSink.reset();
-          oldVideoFilter.reset();
           oldAudioFilter.reset();
         });
   }
@@ -1073,7 +1082,7 @@ LColor *ChannelStrip::ensureColorProcessor() {
   if (!m_color) {
     m_color = std::make_unique<LColor>();
     m_color->setEnabled(false);
-    m_color->setProps("grading_enabled", m_colorGradingEnabled ? "1" : "0");
+    m_color->setProps("grading", m_colorGradingEnabled);
     if (m_rawSource) {
       m_color->setSource(m_rawSource);
     }
@@ -1100,7 +1109,7 @@ void ChannelStrip::syncColorMasterEnable() {
   } else if (m_spec.type == InputType::Image) {
     static_cast<LSink *>(m_color.get())->setPaused(true);
   }
-  m_color->setProps("grading_enabled", m_colorGradingEnabled ? "1" : "0");
+  m_color->setProps("grading", m_colorGradingEnabled);
   const bool needGpuShader = m_colorGradingEnabled ||
                              m_color->isChromaKeyEnabled() ||
                              m_color->isLumaKeyEnabled();
@@ -1118,7 +1127,22 @@ void ChannelStrip::setSolidColor(const QString &hex) {
 
 void ChannelStrip::setMirrored(bool mirror) {
   m_mirrorHoriz = mirror;
-  rebuildVideoFilter();
+  if (m_file) {
+    m_file->setProps("hflip", mirror);
+  }
+  if (m_live) {
+    m_live->setProps("hflip", mirror);
+  }
+}
+
+void ChannelStrip::setDeinterlace(bool deinterlace) {
+  m_spec.deinterlace = deinterlace;
+  if (m_file) {
+    m_file->setProps("deinterlace", deinterlace);
+  }
+  if (m_live) {
+    m_live->setProps("deinterlace", deinterlace);
+  }
 }
 
 bool ChannelStrip::loadGfxFile(const QString &gfxsPath) {
@@ -1159,6 +1183,21 @@ void ChannelStrip::playGfxOut() {
 
   m_character->stopPlayback();
   m_character->forceUpdate();
+}
+
+bool ChannelStrip::hasGfxInAnimation() const {
+  if (!m_character)
+    return false;
+  if (m_spec.type == InputType::Gfx) {
+    return m_gfxData.isLoaded() &&
+           m_gfxData.totalFrames() > 1 &&
+           m_gfxData.inStopFrame() > 0;
+  }
+  if (m_spec.type == InputType::Cg) {
+    return !m_cgData.items().empty() &&
+           m_cgData.animPreset() != CgAnimPreset::None;
+  }
+  return false;
 }
 
 bool ChannelStrip::hasGfxOutAnimation() const {
@@ -1440,6 +1479,10 @@ bool ChannelStrip::isMediaControllable() const {
           m_spec.audioInputSubMode == 1);
 }
 
+LObject *ChannelStrip::audioSource() const {
+  return m_audioFilter ? static_cast<LObject *>(m_audioFilter.get()) : m_rawSource;
+}
+
 LObject *ChannelStrip::outputObject() const {
   if (m_color) {
     return m_color.get();
@@ -1701,6 +1744,10 @@ void ChannelStrip::setMediaLoop(bool loop) {
 }
 
 QString ChannelStrip::mediaTimeStatus() const {
+  const auto gate = m_sourceGate;
+  std::unique_lock<std::mutex> lk(*gate, std::try_to_lock);
+  if (!lk.owns_lock())
+    return QString();
   if (m_file) {
     const bool stopped = isMediaStopped();
     const double posSec = !m_file->isRunning() ? 0.0 : (m_file->getPos() / 1000.0);
@@ -1802,6 +1849,10 @@ void ChannelStrip::jumpToPlaylistItem(int index) {
 }
 
 int ChannelStrip::currentPlaylistIndex() const {
+  const auto gate = m_sourceGate;
+  std::unique_lock<std::mutex> lk(*gate, std::try_to_lock);
+  if (!lk.owns_lock())
+    return -1;
   if (!m_playlist)
     return -1;
   int curIdx = -1, nextIdx = -1;
@@ -1845,12 +1896,26 @@ void ChannelStrip::movePlaylistItem(int fromIndex, int delta) {
 }
 
 void ChannelStrip::updateTally(bool onProgram, bool onPreview) {
+  if (m_spec.type != InputType::NetworkCapture || m_spec.networkSubMode != 0)
+    return;
   const auto gate = m_sourceGate;
-  std::lock_guard<std::mutex> lk(*gate);
-  if (m_live && m_spec.type == InputType::NetworkCapture &&
-      m_spec.networkSubMode == 0) {
-    m_live->setTally(onProgram, onPreview);
+  const auto alive = m_sourceAlive;
+  std::unique_lock<std::mutex> lk(*gate, std::try_to_lock);
+  if (lk.owns_lock()) {
+    if (m_live) {
+      m_live->setTally(onProgram, onPreview);
+    }
+    return;
   }
+  LLive *livePtr = m_live;
+  if (!livePtr)
+    return;
+  enqueueChannelBackgroundTask([gate, alive, livePtr, onProgram, onPreview]() {
+    std::lock_guard<std::mutex> taskLk(*gate);
+    if (alive && !alive->load())
+      return;
+    livePtr->setTally(onProgram, onPreview);
+  });
 }
 
 void ChannelStrip::setVtpStreamTier(const QString &tier) {
@@ -1964,24 +2029,6 @@ bool ChannelStrip::hasActiveAudioDsp() const {
            m_audioDsp.midDb != 0 || m_audioDsp.trebleDb != 0));
 }
 
-void ChannelStrip::rebuildVideoFilter() {
-  const auto gate = m_sourceGate;
-  std::lock_guard<std::mutex> lk(*gate);
-  if (!m_videoFilter)
-    return;
-  m_videoFilter->setProps("hflip", m_mirrorHoriz ? "true" : "false");
-  LFilter *vf = m_mirrorHoriz ? m_videoFilter.get() : nullptr;
-  if (m_file) {
-    m_file->setVideoFilter(vf);
-  }
-  if (m_live) {
-    if (m_spec.type == InputType::Camera) {
-      m_live->setProps("gpu", m_mirrorHoriz ? "false" : "true");
-    }
-    m_live->setVideoFilter(vf);
-  }
-}
-
 void ChannelStrip::setAudioChannelCount(int chCount) {
   if (m_audioChannels == chCount)
     return;
@@ -1992,19 +2039,35 @@ void ChannelStrip::setAudioChannelCount(int chCount) {
       (chCount <= 0) ? audioFormatProps{aF::Disabled, 0, 0, 0}
                      : makeAudioFormatProps(audioFormatForChannels(chCount));
 
-  const auto gate = m_sourceGate;
-  std::lock_guard<std::mutex> lk(*gate);
-  if (m_live) {
-    m_live->setAudioFormat(af);
+  bool needsFilterRebuild = false;
+  {
+    const auto gate = m_sourceGate;
+    std::lock_guard<std::mutex> lk(*gate);
+    if (m_live) {
+      m_live->setAudioFormat(af);
+    }
+    if (m_file) {
+      m_file->setAudioFormat(af);
+    }
+    if (m_playlist) {
+      m_playlist->setAudioFormat(af);
+    }
+    if (m_streamPlay) {
+      m_streamPlay->setAudioFormat(af);
+    }
+    if (m_audioFilter) {
+      if (chCount > 0 && m_rawSource) {
+        if (m_audioFilter->getSource() != m_rawSource) {
+          m_audioFilter->setSource(m_rawSource);
+          needsFilterRebuild = true;
+        }
+      } else if (chCount <= 0) {
+        m_audioFilter->setSource(nullptr);
+      }
+    }
   }
-  if (m_file) {
-    m_file->setAudioFormat(af);
-  }
-  if (m_playlist) {
-    m_playlist->setAudioFormat(af);
-  }
-  if (m_streamPlay) {
-    m_streamPlay->setAudioFormat(af);
+  if (needsFilterRebuild) {
+    rebuildAudioFilter();
   }
 }
 
@@ -2138,69 +2201,27 @@ void ChannelStrip::setAudioDsp(const AudioDspConfig &dsp) {
 }
 
 void ChannelStrip::rebuildAudioFilter() {
-  const auto gate = m_sourceGate;
-  std::lock_guard<std::mutex> lk(*gate);
   if (!m_audioFilter)
     return;
 
-  if (m_audioDsp.gateEnabled) {
-    const double lin =
-        std::pow(10.0, static_cast<double>(m_audioDsp.gateThresholdDb) / 20.0);
-    m_audioFilter->setProps(
-        "agate", QString("threshold=%1").arg(lin, 0, 'f', 5).toStdString());
-  } else {
-    m_audioFilter->setProps("agate", "");
-  }
+  LNoiseGateProps gateProps;
+  gateProps.thresholdDb = static_cast<float>(m_audioDsp.gateThresholdDb);
+  m_audioFilter->updateFilter(gateProps);
+  m_audioFilter->setProps("noise_gate", m_audioDsp.gateEnabled);
 
-  if (m_audioDsp.compEnabled) {
-    const double lin =
-        std::pow(10.0, static_cast<double>(m_audioDsp.compThresholdDb) / 20.0);
-    m_audioFilter->setProps("acompressor",
-                            QString("threshold=%1:ratio=%2")
-                                .arg(lin, 0, 'f', 5)
-                                .arg(std::max(1, m_audioDsp.compRatio))
-                                .toStdString());
-  } else {
-    m_audioFilter->setProps("acompressor", "");
-  }
+  LCompressorProps compProps;
+  compProps.thresholdDb = static_cast<float>(m_audioDsp.compThresholdDb);
+  compProps.ratio = static_cast<float>(std::max(1, m_audioDsp.compRatio));
+  m_audioFilter->updateFilter(compProps);
+  m_audioFilter->setProps("compressor", m_audioDsp.compEnabled);
 
-  if (m_audioDsp.eqEnabled && m_audioDsp.highpassHz > 0) {
-    m_audioFilter->setProps(
-        "highpass", QString("f=%1").arg(m_audioDsp.highpassHz).toStdString());
-  } else {
-    m_audioFilter->setProps("highpass", "");
-  }
-
-  if (m_audioDsp.eqEnabled && m_audioDsp.bassDb != 0) {
-    m_audioFilter->setProps(
-        "lowshelf", QString("f=120:g=%1").arg(m_audioDsp.bassDb).toStdString());
-  } else {
-    m_audioFilter->setProps("lowshelf", "");
-  }
-
-  if (m_audioDsp.eqEnabled && m_audioDsp.midDb != 0) {
-    m_audioFilter->setProps(
-        "equalizer",
-        QString("f=1000:t=q:w=1.0:g=%1").arg(m_audioDsp.midDb).toStdString());
-  } else {
-    m_audioFilter->setProps("equalizer", "");
-  }
-
-  if (m_audioDsp.eqEnabled && m_audioDsp.trebleDb != 0) {
-    m_audioFilter->setProps(
-        "highshelf",
-        QString("f=6000:g=%1").arg(m_audioDsp.trebleDb).toStdString());
-  } else {
-    m_audioFilter->setProps("highshelf", "");
-  }
-
-  LFilter *af = hasActiveAudioDsp() ? m_audioFilter.get() : nullptr;
-  if (m_file) {
-    m_file->setAudioFilter(af);
-  }
-  if (m_live) {
-    m_live->setAudioFilter(af);
-  }
+  LEqProps eqProps;
+  eqProps.highpassHz = static_cast<float>(std::max(0, m_audioDsp.highpassHz));
+  eqProps.lowDb = static_cast<float>(m_audioDsp.bassDb);
+  eqProps.midDb = static_cast<float>(m_audioDsp.midDb);
+  eqProps.highDb = static_cast<float>(m_audioDsp.trebleDb);
+  m_audioFilter->updateFilter(eqProps);
+  m_audioFilter->setProps("eq", m_audioDsp.eqEnabled);
 }
 
 void ChannelStrip::setSubLayers(
@@ -2279,10 +2300,12 @@ void ChannelStrip::rebuildSceneComposition(
 
       LLayerItem *existing = m_sceneMixer->getLayer(lid);
       auto pathIt = m_sceneLayerImagePaths.find(lid);
+      const std::string newBorderColor = sl.borderColor.toStdString();
       const bool sameLoadedImage =
           (existing != nullptr && existing->pObj == nullptr &&
            pathIt != m_sceneLayerImagePaths.end() &&
-           pathIt->second == effImagePath);
+           pathIt->second == effImagePath &&
+           existing->borderColor == newBorderColor);
 
       if (!sameLoadedImage) {
         if (existing) {
@@ -2291,7 +2314,7 @@ void ChannelStrip::rebuildSceneComposition(
         LLayerItem *item = m_sceneMixer->addImage(
             lid, effImagePath.toStdString(), zIdx, sl.posX, mixerPosY, sl.alpha,
             sl.width, sl.height, cropPxT, cropPxB, cropPxL, cropPxR,
-            sl.borderSize, sl.borderColor.toStdString());
+            sl.borderSize, newBorderColor);
         if (item) {
           item->refCanvasW = static_cast<int>(baseW);
           item->refCanvasH = static_cast<int>(baseH);
@@ -2301,7 +2324,6 @@ void ChannelStrip::rebuildSceneComposition(
       } else {
         existing->zIndex = zIdx;
         existing->borderSize = sl.borderSize;
-        existing->borderColor = sl.borderColor.toStdString();
         existing->refCanvasW = static_cast<int>(baseW);
         existing->refCanvasH = static_cast<int>(baseH);
         m_sceneMixer->setLayerBorderRadius(lid, sl.borderRadius);
@@ -2338,15 +2360,15 @@ void ChannelStrip::rebuildSceneComposition(
     const float cropPxB = std::clamp(sl.cropBottom, 0.0f, 0.9f) * lSrcH;
     const float mixerPosY = baseH - sl.posY - sl.height;
 
+    const std::string newBorderColor = sl.borderColor.toStdString();
     LLayerItem *existing = m_sceneMixer->getLayer(lid);
-    if (existing && existing->pObj != srcObj) {
+    if (existing && (existing->pObj != srcObj || existing->borderColor != newBorderColor)) {
       m_sceneMixer->removeLayer(lid);
       existing = nullptr;
     }
     if (existing && animateDurationMs > 0) {
       existing->zIndex = zIdx;
       existing->borderSize = sl.borderSize;
-      existing->borderColor = sl.borderColor.toStdString();
       m_sceneMixer->setLayerBorderRadius(lid, sl.borderRadius);
       m_sceneMixer->updateLayer(lid, sl.posX, mixerPosY, sl.width, sl.height,
                                 sl.alpha, cropPxT, cropPxB, cropPxL, cropPxR,
@@ -2355,7 +2377,7 @@ void ChannelStrip::rebuildSceneComposition(
       LLayerItem *item = m_sceneMixer->addLayer(
           lid, srcObj, zIdx, sl.posX, mixerPosY, sl.alpha, sl.width, sl.height,
           cropPxT, cropPxB, cropPxL, cropPxR, sl.borderSize,
-          sl.borderColor.toStdString(), false, 0);
+          newBorderColor, false, 0);
       if (item) {
         item->refCanvasW = static_cast<int>(baseW);
         item->refCanvasH = static_cast<int>(baseH);
@@ -2604,7 +2626,8 @@ void ChannelStrip::restoreSettingsFromJson(const QJsonObject &o) {
   m_mirrorHoriz = o.value("mirror").toBool(false);
   m_cardCollapsed = o.value("card_collapsed").toBool(false);
   m_cardMinimized = o.value("card_minimized").toBool(false);
-  rebuildVideoFilter();
+  setMirrored(m_mirrorHoriz);
+  setDeinterlace(m_spec.deinterlace);
 
   if (m_spec.type == InputType::Gfx && o.contains("gfx_state") && m_character) {
     m_gfxData.loadFromJson(o.value("gfx_state").toObject(), m_spec.filePath);
@@ -2716,61 +2739,59 @@ void ChannelStrip::restoreSettingsFromJson(const QJsonObject &o) {
   if (!col.isEmpty() && supportsColorAndKey()) {
     if (LColor *c = ensureColorProcessor()) {
       m_colorGradingEnabled = col.value("enabled").toBool(false);
-      c->setBrightness(
-          static_cast<float>(col.value("brightness").toDouble(0.0)));
-      c->setContrast(static_cast<float>(col.value("contrast").toDouble(1.0)));
-      c->setSaturation(
-          static_cast<float>(col.value("saturation").toDouble(1.0)));
-      c->setGamma(static_cast<float>(col.value("gamma").toDouble(1.0)));
-      c->setExposure(static_cast<float>(col.value("exposure").toDouble(0.0)));
-      c->setTemperature(
-          static_cast<float>(col.value("temperature").toDouble(0.0)));
-      c->setTint(static_cast<float>(col.value("tint").toDouble(0.0)));
-      c->setHue(static_cast<float>(col.value("hue").toDouble(0.0)));
-      c->setLift(static_cast<float>(col.value("lift_r").toDouble(0.0)),
-                 static_cast<float>(col.value("lift_g").toDouble(0.0)),
-                 static_cast<float>(col.value("lift_b").toDouble(0.0)));
-      c->setGammaRGB(static_cast<float>(col.value("gamma_r").toDouble(1.0)),
-                     static_cast<float>(col.value("gamma_g").toDouble(1.0)),
-                     static_cast<float>(col.value("gamma_b").toDouble(1.0)));
-      c->setRed(static_cast<float>(col.value("red").toDouble(1.0)));
-      c->setGreen(static_cast<float>(col.value("green").toDouble(1.0)));
-      c->setBlue(static_cast<float>(col.value("blue").toDouble(1.0)));
+
+      LColorGradingProps gp;
+      gp.brightness = static_cast<float>(col.value("brightness").toDouble(0.0));
+      gp.contrast = static_cast<float>(col.value("contrast").toDouble(1.0));
+      gp.saturation = static_cast<float>(col.value("saturation").toDouble(1.0));
+      gp.gamma = static_cast<float>(col.value("gamma").toDouble(1.0));
+      gp.exposure = static_cast<float>(col.value("exposure").toDouble(0.0));
+      gp.temperature = static_cast<float>(col.value("temperature").toDouble(0.0));
+      gp.tint = static_cast<float>(col.value("tint").toDouble(0.0));
+      gp.hue = static_cast<float>(col.value("hue").toDouble(0.0));
+      gp.liftR = static_cast<float>(col.value("lift_r").toDouble(0.0));
+      gp.liftG = static_cast<float>(col.value("lift_g").toDouble(0.0));
+      gp.liftB = static_cast<float>(col.value("lift_b").toDouble(0.0));
+      gp.gammaR = static_cast<float>(col.value("gamma_r").toDouble(1.0));
+      gp.gammaG = static_cast<float>(col.value("gamma_g").toDouble(1.0));
+      gp.gammaB = static_cast<float>(col.value("gamma_b").toDouble(1.0));
+      gp.gainR = static_cast<float>(col.value("red").toDouble(1.0));
+      gp.gainG = static_cast<float>(col.value("green").toDouble(1.0));
+      gp.gainB = static_cast<float>(col.value("blue").toDouble(1.0));
+      gp.lutMix = static_cast<float>(col.value("lut_mix").toDouble(1.0));
+      c->updateProps(gp);
+
       const QString lutPath = col.value("lut_path").toString();
       if (!lutPath.isEmpty())
         c->loadLUT(lutPath.toStdString());
       else
         c->clearLUT();
-      c->setLUTMix(static_cast<float>(col.value("lut_mix").toDouble(1.0)));
-      c->setChromaKeyEnabled(col.value("chroma_key").toBool(false));
+
+      c->setProps("chroma_key", col.value("chroma_key").toBool(false));
       QColor ckCol(col.value("chroma_color").toString(QStringLiteral("#00FF00")).trimmed());
       if (!ckCol.isValid()) {
         ckCol = QColor(0, 255, 0);
       } else {
         ckCol = ckCol.toRgb();
       }
-      c->setChromaKeyColor(static_cast<float>(ckCol.red()) / 255.0f,
-                           static_cast<float>(ckCol.green()) / 255.0f,
-                           static_cast<float>(ckCol.blue()) / 255.0f);
-      c->setChromaKeySimilarity(
-          static_cast<float>(col.value("chroma_similarity").toDouble(0.35)));
-      c->setChromaKeySmoothness(
-          static_cast<float>(col.value("chroma_smoothness").toDouble(0.10)));
-      c->setChromaKeySpill(
-          static_cast<float>(col.value("chroma_spill").toDouble(0.25)));
-      c->setLumaKeyEnabled(col.value("luma_key").toBool(false));
-      c->setLumaKeyRange(
-          static_cast<float>(col.value("luma_min").toDouble(0.0)),
-          static_cast<float>(col.value("luma_max").toDouble(0.10)));
-      c->setLumaKeySoftness(
-          static_cast<float>(col.value("luma_softness").toDouble(0.05)));
-      c->setLumaKeyInvert(col.value("luma_invert").toBool(false));
+      LChromaKeyProps ck;
+      ck.r = static_cast<float>(ckCol.red()) / 255.0f;
+      ck.g = static_cast<float>(ckCol.green()) / 255.0f;
+      ck.b = static_cast<float>(ckCol.blue()) / 255.0f;
+      ck.similarity = static_cast<float>(col.value("chroma_similarity").toDouble(0.35));
+      ck.smoothness = static_cast<float>(col.value("chroma_smoothness").toDouble(0.10));
+      ck.spill = static_cast<float>(col.value("chroma_spill").toDouble(0.25));
+      c->updateProps(ck);
+
+      c->setProps("luma_key", col.value("luma_key").toBool(false));
+      LLumaKeyProps lk;
+      lk.minLuma = static_cast<float>(col.value("luma_min").toDouble(0.0));
+      lk.maxLuma = static_cast<float>(col.value("luma_max").toDouble(0.10));
+      lk.softness = static_cast<float>(col.value("luma_softness").toDouble(0.05));
+      lk.invert = col.value("luma_invert").toBool(false);
+      c->updateProps(lk);
+
       syncColorMasterEnable();
-      if (c->isEnabled()) {
-        c->setChromaKeyColor(static_cast<float>(ckCol.red()) / 255.0f,
-                             static_cast<float>(ckCol.green()) / 255.0f,
-                             static_cast<float>(ckCol.blue()) / 255.0f);
-      }
     }
   }
 }

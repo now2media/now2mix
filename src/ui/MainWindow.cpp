@@ -510,6 +510,15 @@ void MainWindow::bindSignals() {
                 card->detachPreview();
             }
         }
+        for (AudioStripWidget *strip : m_audioStrips) {
+            if (strip && strip->channelId() == channelId) {
+                strip->detachStrip();
+            }
+        }
+        if (m_audioSettingsDialog && m_audioSettingsDialog->channelId() == channelId) {
+            m_audioSettingsDialog->close();
+            m_audioSettingsDialog.reset();
+        }
     });
     connect(m_engine.get(), &BroadcastEngine::channelsChanged, this, [this]() {
         rebuildSequenceBar();
@@ -570,6 +579,10 @@ bool MainWindow::openFile(const QString &filePath) {
     if (m_subMixerDialog) {
         m_subMixerDialog->close();
         m_subMixerDialog.reset();
+    }
+    if (m_audioSettingsDialog) {
+        m_audioSettingsDialog->close();
+        m_audioSettingsDialog.reset();
     }
     m_restoringSession = true;
     const bool loaded = m_engine->loadProject(filePath);
@@ -916,6 +929,10 @@ void MainWindow::detachAllChannelViews() {
         m_subMixerDialog->close();
         m_subMixerDialog.reset();
     }
+    if (m_audioSettingsDialog) {
+        m_audioSettingsDialog->close();
+        m_audioSettingsDialog.reset();
+    }
     for (ChannelCardWidget *card : m_channelCards) {
         if (card) {
             card->detachPreview();
@@ -1068,6 +1085,7 @@ void MainWindow::rebuildChannelViews() {
     }
     for (AudioStripWidget *staleStrip : oldAudioStrips) {
         if (staleStrip) {
+            staleStrip->detachStrip();
             staleStrip->hide();
             staleStrip->deleteLater();
         }
@@ -1853,6 +1871,10 @@ void MainWindow::onNewProject() {
     if (m_subMixerDialog) {
         m_subMixerDialog->close();
         m_subMixerDialog.reset();
+    }
+    if (m_audioSettingsDialog) {
+        m_audioSettingsDialog->close();
+        m_audioSettingsDialog.reset();
     }
     m_restoringSession = true;
     m_engine->newProject();

@@ -34,7 +34,9 @@ cmake -S "$SCRIPT_DIR" -B "$SCRIPT_DIR/build_win64" \
     -DCMAKE_BUILD_TYPE=Release
 
 echo "Building now2mix.exe..."
-cmake --build "$SCRIPT_DIR/build_win64" --clean-first -j$(nproc)
+BUILD_JOBS=$(( $(nproc) / 2 ))
+[ "$BUILD_JOBS" -lt 2 ] && BUILD_JOBS=2
+nice -n 10 cmake --build "$SCRIPT_DIR/build_win64" -j"$BUILD_JOBS"
 
 # Optional Authenticode signing
 SSL_DIR="$SCRIPT_DIR/ssl"

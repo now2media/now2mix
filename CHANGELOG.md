@@ -2,6 +2,15 @@
 
 All notable changes to now2mix are documented in this file.
 
+## [0.1.4]
+
+- Updated now2sdk to 0.2.4 for Linux and Windows builds.
+- Migrated audio DSP processing to `LAudioFilter` and enabled audio DSP on all audio-capable inputs.
+- Added interlaced input deinterlacing option in channel settings for live and media sources.
+- Fixed animated CG and GFX overlays briefly flashing the resting frame before playing their IN transition.
+- Hardened channel teardown, audio strip detachment, stream startup handling, and settings dialog window state handling.
+- Updated Windows build script to run incremental builds with bounded parallel jobs.
+
 ## [0.1.3]
 
 - Updated now2sdk to 0.2.3 for Linux and Windows builds.

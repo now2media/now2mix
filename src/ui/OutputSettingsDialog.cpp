@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -98,6 +99,16 @@ OutputSettingsDialog::OutputSettingsDialog(BroadcastEngine *engine, int initialT
       m_engine(engine),
       m_statsTimer(new QTimer(this)) {
     ui->setupUi(this);
+    setWindowFlags((windowFlags() & ~(Qt::WindowMinimizeButtonHint |
+                                      Qt::WindowMaximizeButtonHint |
+                                      Qt::WindowFullscreenButtonHint |
+                                      Qt::WindowContextHelpButtonHint)) |
+                   Qt::CustomizeWindowHint |
+                   Qt::WindowTitleHint |
+                   Qt::WindowCloseButtonHint |
+                   Qt::MSWindowsFixedSizeDialogHint);
+    setSizeGripEnabled(false);
+    setFixedSize(size().expandedTo(minimumSizeHint()));
 
     m_ovChecks = {
         ui->chkOutOv1, ui->chkOutOv2, ui->chkOutOv3, ui->chkOutOv4,
@@ -130,6 +141,20 @@ OutputSettingsDialog::~OutputSettingsDialog() {
     if (m_statsTimer)
         m_statsTimer->stop();
     delete ui;
+}
+
+void OutputSettingsDialog::changeEvent(QEvent *event) {
+    QDialog::changeEvent(event);
+    if (!event || event->type() != QEvent::WindowStateChange || m_revertingWindowState)
+        return;
+    const Qt::WindowStates st = windowState();
+    if (st & (Qt::WindowMaximized | Qt::WindowFullScreen)) {
+        m_revertingWindowState = true;
+        QTimer::singleShot(0, this, [this]() {
+            setWindowState(windowState() & ~(Qt::WindowMaximized | Qt::WindowFullScreen));
+            m_revertingWindowState = false;
+        });
+    }
 }
 
 void OutputSettingsDialog::syncUiToEngine() {

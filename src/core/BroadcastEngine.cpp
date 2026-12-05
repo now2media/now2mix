@@ -1,8 +1,10 @@
 #include "BroadcastEngine.h"
 #include "DisplayOutputWindow.h"
 #include "LAudioMixer.h"
+#include "LCharacter.h"
 #include "LColor.h"
 #include "LObject.h"
+#include "LSink.h"
 #include "LSwitcher.h"
 
 #include <QApplication>
@@ -18,6 +20,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QScreen>
@@ -26,8 +29,57 @@
 #include <QVariantAnimation>
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <thread>
 #include <vector>
+
+namespace {
+class OverlayInReadySink final : public LSink {
+public:
+    OverlayInReadySink(LCharacter *cg, QPointer<BroadcastEngine> engine, std::function<void()> onReady)
+        : m_cg(cg), m_engine(std::move(engine)), m_onReady(std::move(onReady)) {}
+
+    void cancel() {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        m_cancelled = true;
+        m_cg = nullptr;
+        m_onReady = nullptr;
+    }
+
+    void pushVideoFrame(AVFrame *) override {
+        bool ready = false;
+        std::function<void()> cb;
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            if (m_cancelled || !m_cg)
+                return;
+            ready = (m_cg->getPlaybackFrame() > 0 || !m_cg->isPlaying());
+            if (ready && !m_triggered.exchange(true)) {
+                cb = m_onReady;
+            }
+        }
+        if (cb && m_engine) {
+            QMetaObject::invokeMethod(
+                m_engine.data(),
+                [eng = m_engine, cb = std::move(cb)]() {
+                    if (eng)
+                        cb();
+                },
+                Qt::QueuedConnection);
+        }
+    }
+
+    void pushAudioFrame(AVFrame *) override {}
+
+private:
+    std::mutex m_mutex;
+    LCharacter *m_cg = nullptr;
+    bool m_cancelled = false;
+    std::atomic<bool> m_triggered{false};
+    QPointer<BroadcastEngine> m_engine;
+    std::function<void()> m_onReady;
+};
+} // namespace
 
 static bool startStreamWithEventPump(LStream *stream) {
     if (!stream)
@@ -360,6 +412,9 @@ BroadcastEngine::~BroadcastEngine() {
     if (m_overlayAnimTimer) {
         m_overlayAnimTimer->stop();
     }
+    for (int i = 0; i < MAX_OVERLAYS; ++i) {
+        clearPendingOverlayIn(i);
+    }
     stopRecording();
     stopStreaming();
     stopAllExternalOutputs();
@@ -551,9 +606,9 @@ ChannelStrip *BroadcastEngine::addChannel(const InputCreationSpec &spec, const Q
         m_uiChannelOrder.append(id);
     }
 
-    if (ptr->hasAudio() && ptr->rawSource() && m_mainAudioMixer) {
+    if (ptr->hasAudio() && ptr->audioSource() && m_mainAudioMixer) {
         m_appliedAudioStates.erase(id);
-        m_mainAudioMixer->addTrack(id.toStdString(), ptr->rawSource());
+        m_mainAudioMixer->addTrack(id.toStdString(), ptr->audioSource());
         if (ptr->isMediaPaused()) {
             ptr->rawSource()->setSinksPaused(true);
         }
@@ -644,6 +699,14 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
     }
 
     // Detach UI card preview before destroying channel
+    for (int i = 0; i < MAX_OVERLAYS; ++i) {
+        if (m_overlays[i].sourceId == channelId || m_overlays[i].keySourceId == channelId) {
+            clearPendingOverlayIn(i);
+        }
+    }
+    if ((*it)->characterSource()) {
+        (*it)->characterSource()->shutdownPlayback();
+    }
     emit channelAboutToBeRemoved(channelId);
     clearColorReferencesTo(channelId);
 
@@ -712,7 +775,7 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
             out.directChannelId.clear();
         }
     }
-    bool extActiveChanged = false;
+    QStringList extSrtIdsToRestart;
     for (auto &slot : m_extOutputs) {
         bool detachedDirect = false;
         if (slot.config.directChannelId == channelId) {
@@ -731,26 +794,9 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
             }
             if (slot.srtStream) {
                 slot.srtStream->Stop();
-                slot.srtStream->streamObject(resolveExternalOutputSourceObject(slot.config));
-                if (!startStreamWithEventPump(slot.srtStream.get())) {
-                    slot.srtStream.reset();
-                    slot.active = false;
-                    extActiveChanged = true;
-                }
+                if (!slot.config.id.isEmpty())
+                    extSrtIdsToRestart.push_back(slot.config.id);
             }
-        }
-    }
-    if (extActiveChanged) {
-        bool anyStillActive = false;
-        for (const auto &s : m_extOutputs) {
-            if (s.active) {
-                anyStillActive = true;
-                break;
-            }
-        }
-        if (m_isExtOutputActive != anyStillActive) {
-            m_isExtOutputActive = anyStillActive;
-            emit externalOutputStateChanged(m_isExtOutputActive);
         }
     }
 
@@ -761,6 +807,10 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
 
     for (auto &seq : m_sequences) {
         seq.channelIds.removeAll(channelId);
+    }
+
+    for (const QString &slotId : extSrtIdsToRestart) {
+        restartExtSrtSlotById(slotId);
     }
 
     refreshOutputRouting();
@@ -1002,6 +1052,14 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
     if (!strip)
         return false;
 
+    for (int i = 0; i < MAX_OVERLAYS; ++i) {
+        if (m_overlays[i].sourceId == channelId || m_overlays[i].keySourceId == channelId) {
+            clearPendingOverlayIn(i);
+        }
+    }
+    if (strip->characterSource()) {
+        strip->characterSource()->shutdownPlayback();
+    }
     emit channelAboutToBeRemoved(channelId);
     clearColorReferencesTo(channelId);
 
@@ -1085,7 +1143,7 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
         }
     }
 
-    std::vector<size_t> extSrtToRestart;
+    QStringList extSrtIdsToRestart;
     for (size_t i = 0; i < m_extOutputs.size(); ++i) {
         auto &slot = m_extOutputs[i];
         if (!slot.active)
@@ -1107,15 +1165,16 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
         }
         if (slot.srtStream && usesDirect) {
             slot.srtStream->Stop();
-            extSrtToRestart.push_back(i);
+            if (!slot.config.id.isEmpty())
+                extSrtIdsToRestart.push_back(slot.config.id);
         }
     }
 
     strip->changeSource(newSpec);
     refreshChannelSceneLayers(strip, 0);
 
-    if (strip->hasAudio() && strip->rawSource() && m_mainAudioMixer) {
-        m_mainAudioMixer->addTrack(channelId.toStdString(), strip->rawSource());
+    if (strip->hasAudio() && strip->audioSource() && m_mainAudioMixer) {
+        m_mainAudioMixer->addTrack(channelId.toStdString(), strip->audioSource());
         if (strip->isMediaPaused()) {
             strip->rawSource()->setSinksPaused(true);
         }
@@ -1159,7 +1218,6 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
     refreshOutputRouting();
 
     // Rebind active Hardware/NDI/VTP/SRT direct-channel external outputs
-    bool extActiveChanged = false;
     for (size_t i = 0; i < m_extOutputs.size(); ++i) {
         auto &slot = m_extOutputs[i];
         if (!slot.active)
@@ -1171,31 +1229,8 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
             }
         }
     }
-    for (size_t idx : extSrtToRestart) {
-        if (idx >= m_extOutputs.size())
-            continue;
-        auto &slot = m_extOutputs[idx];
-        if (!slot.active || !slot.srtStream)
-            continue;
-        slot.srtStream->streamObject(resolveExternalOutputSourceObject(slot.config));
-        if (!startStreamWithEventPump(slot.srtStream.get())) {
-            slot.srtStream.reset();
-            slot.active = false;
-            extActiveChanged = true;
-        }
-    }
-    if (extActiveChanged) {
-        bool anyStillActive = false;
-        for (const auto &s : m_extOutputs) {
-            if (s.active) {
-                anyStillActive = true;
-                break;
-            }
-        }
-        if (m_isExtOutputActive != anyStillActive) {
-            m_isExtOutputActive = anyStillActive;
-            emit externalOutputStateChanged(m_isExtOutputActive);
-        }
+    for (const QString &slotId : extSrtIdsToRestart) {
+        restartExtSrtSlotById(slotId);
     }
 
     rebuildMultiviewLayout();
@@ -1524,9 +1559,37 @@ void BroadcastEngine::assignOverlay(int overlayIndex, const QString &fillChannel
     emit dskStateChanged(overlayIndex, slot.onAir);
 }
 
+void BroadcastEngine::clearPendingOverlayIn(int overlayIndex) {
+    if (overlayIndex < 0 || overlayIndex >= MAX_OVERLAYS)
+        return;
+    PendingOverlayIn old = std::move(m_pendingOverlayIn[overlayIndex]);
+    m_pendingOverlayIn[overlayIndex] = {};
+    if (old.cancelSink) {
+        old.cancelSink();
+    }
+    if (old.watchedSource && old.readySink) {
+        old.watchedSource->removeSink(old.readySink.get());
+    }
+}
+
+void BroadcastEngine::completePendingOverlayIn(int overlayIndex) {
+    if (overlayIndex < 0 || overlayIndex >= MAX_OVERLAYS)
+        return;
+    if (!m_pendingOverlayIn[overlayIndex].active)
+        return;
+    clearPendingOverlayIn(overlayIndex);
+    auto &slot = m_overlays[overlayIndex];
+    if (!slot.fillObject || m_pendingOverlayOut[overlayIndex].active)
+        return;
+    slot.onAir = true;
+    syncAllOutputs(false);
+    updateTallyAndAfv();
+}
+
 void BroadcastEngine::unassignOverlay(int overlayIndex) {
     if (overlayIndex < 0 || overlayIndex >= MAX_OVERLAYS)
         return;
+    clearPendingOverlayIn(overlayIndex);
     m_pendingOverlayOut[overlayIndex] = {};
     auto &slot = m_overlays[overlayIndex];
     slot.onAir = false;
@@ -1543,7 +1606,8 @@ void BroadcastEngine::unassignOverlay(int overlayIndex) {
 bool BroadcastEngine::isOverlayActive(int overlayIndex) const {
     if (overlayIndex < 0 || overlayIndex >= MAX_OVERLAYS)
         return false;
-    return m_overlays[overlayIndex].onAir && !m_pendingOverlayOut[overlayIndex].active;
+    return (m_overlays[overlayIndex].onAir || m_pendingOverlayIn[overlayIndex].active) &&
+           !m_pendingOverlayOut[overlayIndex].active;
 }
 
 bool BroadcastEngine::isOverlayOutPending(int overlayIndex) const {
@@ -1563,14 +1627,38 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
         if (!fillStrip || !slot.fillObject)
             return;
 
+        clearPendingOverlayIn(overlayIndex);
         m_pendingOverlayOut[overlayIndex] = {};
         const bool isAnimGfx = fillStrip->isAnimatedGraphic();
         slot.nativeGfxAnim = isAnimGfx;
 
         if (isAnimGfx) {
-            fillStrip->playGfxIn();
-            slot.onAir = true;
-            syncAllOutputs(false);
+            if (fillStrip->hasGfxInAnimation() && fillStrip->characterSource() && !slot.onAir) {
+                slot.onAir = false;
+                syncAllOutputs(false);
+                fillStrip->playGfxIn();
+                QPointer<BroadcastEngine> engPtr(this);
+                auto sink = std::make_shared<OverlayInReadySink>(
+                    fillStrip->characterSource(), engPtr, [engPtr, overlayIndex]() {
+                        if (engPtr)
+                            engPtr->completePendingOverlayIn(overlayIndex);
+                    });
+                auto &pendIn = m_pendingOverlayIn[overlayIndex];
+                pendIn.active = true;
+                pendIn.elapsedMs = 0;
+                pendIn.maxWaitMs = 150;
+                pendIn.watchedSource = slot.fillObject;
+                pendIn.readySink = sink;
+                pendIn.cancelSink = [sink]() { sink->cancel(); };
+                slot.fillObject->addSink(sink.get());
+                if (m_overlayAnimTimer && !m_overlayAnimTimer->isActive()) {
+                    m_overlayAnimTimer->start(20);
+                }
+            } else {
+                fillStrip->playGfxIn();
+                slot.onAir = true;
+                syncAllOutputs(false);
+            }
         } else {
             slot.onAir = true;
             syncAllOutputs(smoothFade);
@@ -1579,6 +1667,8 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
         emit dskStateChanged(overlayIndex, true);
         return;
     }
+
+    clearPendingOverlayIn(overlayIndex);
 
     // Play GFX / CG OUT animation before hiding
     if (fillStrip && fillStrip->isAnimatedGraphic() && fillStrip->hasGfxOutAnimation() && slot.onAir) {
@@ -1633,6 +1723,16 @@ void BroadcastEngine::setOverlayOnAir(int overlayIndex, bool wantOnAir, bool smo
 void BroadcastEngine::onOverlayAnimTick() {
     bool anyActive = false;
     for (int i = 0; i < MAX_OVERLAYS; ++i) {
+        auto &pendIn = m_pendingOverlayIn[i];
+        if (pendIn.active) {
+            pendIn.elapsedMs += 20;
+            if (pendIn.elapsedMs >= pendIn.maxWaitMs) {
+                completePendingOverlayIn(i);
+            } else {
+                anyActive = true;
+            }
+        }
+
         auto &pend = m_pendingOverlayOut[i];
         if (!pend.active)
             continue;
@@ -2010,7 +2110,7 @@ void BroadcastEngine::syncChannelAudioState(ChannelStrip *strip) {
     }
 
     AppliedAudioMixState &state = m_appliedAudioStates[qid];
-    const bool firstSync = !state.valid || (state.trackSource != strip->rawSource());
+    const bool firstSync = !state.valid || (state.trackSource != strip->audioSource());
     bool uiStateChanged = firstSync ||
                           (state.effectivelyAudible != effectivelyAudible) ||
                           (state.audioMode != strip->audioMode());
@@ -2054,7 +2154,7 @@ void BroadcastEngine::syncChannelAudioState(ChannelStrip *strip) {
     }
 
     state.valid = true;
-    state.trackSource = strip->rawSource();
+    state.trackSource = strip->audioSource();
     state.effectivelyAudible = effectivelyAudible;
     state.audioMode = strip->audioMode();
 
@@ -2112,8 +2212,8 @@ void BroadcastEngine::setSourceAudioChannelCount(const QString &channelId, int c
     m_appliedAudioStates.erase(channelId);
 
     if (m_mainAudioMixer) {
-        if (!hadAudio && strip->hasAudio() && strip->rawSource()) {
-            m_mainAudioMixer->addTrack(channelId.toStdString(), strip->rawSource());
+        if (!hadAudio && strip->hasAudio() && strip->audioSource()) {
+            m_mainAudioMixer->addTrack(channelId.toStdString(), strip->audioSource());
             if (strip->isMediaPaused()) {
                 strip->rawSource()->setSinksPaused(true);
             }
@@ -2730,34 +2830,48 @@ bool BroadcastEngine::startStreamSlot(int streamIndex, QString &outError) {
         primaryCodec = defCodec;
     }
 
+    if (slot.streamer) {
+        slot.streamer->Stop();
+        slot.streamer->streamObject(nullptr);
+        slot.streamer.reset();
+    }
+    slot.active = false;
+
+    std::unique_ptr<LStream> startedStreamer;
     auto tryStartWithCodec = [&](const QString &codecToUse, bool allowAdv) -> bool {
         // Recreate LStream to clear previous encoder options
-        slot.streamer = std::make_unique<LStream>();
-        slot.streamer->setStreamUrl(resolvedUrl.toStdString());
-        slot.streamer->setStreamKey(resolvedKey.toStdString());
-        slot.streamer->setVideoCodec(codecToUse.toStdString());
-        slot.streamer->setAudioCodec("aac");
-        slot.streamer->setVideoBitrate(cfg.videoBitrateKbps);
-        slot.streamer->setAudioBitrate(cfg.audioBitrateKbps);
-        slot.streamer->setVideoFormat(m_videoFormat);
-        slot.streamer->setAudioFormat(strAf);
-        applyStreamCodecOptions(slot.streamer.get(), codecToUse, allowAdv, &cfg);
-        slot.streamer->setProps("srt_latency", std::to_string(std::clamp(cfg.srtLatencyMs, 80, 2000)));
+        auto candidate = std::make_unique<LStream>();
+        candidate->setStreamUrl(resolvedUrl.toStdString());
+        candidate->setStreamKey(resolvedKey.toStdString());
+        candidate->setVideoCodec(codecToUse.toStdString());
+        candidate->setAudioCodec("aac");
+        candidate->setVideoBitrate(cfg.videoBitrateKbps);
+        candidate->setAudioBitrate(cfg.audioBitrateKbps);
+        candidate->setVideoFormat(m_videoFormat);
+        candidate->setAudioFormat(strAf);
+        applyStreamCodecOptions(candidate.get(), codecToUse, allowAdv, &cfg);
+        candidate->setProps("srt_latency", std::to_string(std::clamp(cfg.srtLatencyMs, 80, 2000)));
         if (!cfg.srtPassphrase.trimmed().isEmpty()) {
-            slot.streamer->setProps("srt_passphrase", cfg.srtPassphrase.trimmed().toStdString());
+            candidate->setProps("srt_passphrase", cfg.srtPassphrase.trimmed().toStdString());
         }
         if (!cfg.srtMode.trimmed().isEmpty()) {
-            slot.streamer->setProps("mode", cfg.srtMode.trimmed().toStdString());
+            candidate->setProps("mode", cfg.srtMode.trimmed().toStdString());
         }
         if (!cfg.rtspTransport.trimmed().isEmpty()) {
-            slot.streamer->setProps("rtsp_transport", cfg.rtspTransport.trimmed().toStdString());
+            candidate->setProps("rtsp_transport", cfg.rtspTransport.trimmed().toStdString());
         }
-        slot.streamer->setStreamClone(wantClone);
+        candidate->setStreamClone(wantClone);
         if (wantClone) {
-            slot.streamer->setStreamClonePath(clonePath.toStdString());
+            candidate->setStreamClonePath(clonePath.toStdString());
         }
-        slot.streamer->streamObject(outMix);
-        return startStreamWithEventPump(slot.streamer.get());
+        candidate->streamObject(outMix);
+        if (!startStreamWithEventPump(candidate.get())) {
+            candidate->streamObject(nullptr);
+            candidate.reset();
+            return false;
+        }
+        startedStreamer = std::move(candidate);
+        return true;
     };
 
     bool started = tryStartWithCodec(primaryCodec, cfg.advancedEnabled);
@@ -2765,12 +2879,19 @@ bool BroadcastEngine::startStreamSlot(int streamIndex, QString &outError) {
         started = tryStartWithCodec(defCodec, false);
     }
 
-    if (!started) {
+    if (!started || !startedStreamer) {
         outError = tr("Stream %1 failed to connect or start (%2).").arg(streamIndex + 1).arg(resolvedUrl);
+        if (startedStreamer) {
+            startedStreamer->Stop();
+            startedStreamer->streamObject(nullptr);
+            startedStreamer.reset();
+        }
         slot.active = false;
         slot.startedAtMs = 0;
         return false;
     }
+
+    slot.streamer = std::move(startedStreamer);
 
     slot.active = true;
     slot.startedAtMs = QDateTime::currentMSecsSinceEpoch();
@@ -3036,23 +3157,9 @@ bool BroadcastEngine::updateExternalOutput(int index, const ExternalOutputConfig
         } else if (slot.output && sourceChanged) {
             slot.output->setSource(resolveExternalOutputSourceObject(slot.config));
         } else if (slot.srtStream && sourceChanged) {
+            const QString slotId = slot.config.id;
             slot.srtStream->Stop();
-            slot.srtStream->streamObject(resolveExternalOutputSourceObject(slot.config));
-            if (!startStreamWithEventPump(slot.srtStream.get())) {
-                slot.srtStream.reset();
-                slot.active = false;
-                bool anyStillActive = false;
-                for (const auto &s : m_extOutputs) {
-                    if (s.active) {
-                        anyStillActive = true;
-                        break;
-                    }
-                }
-                if (m_isExtOutputActive != anyStillActive) {
-                    m_isExtOutputActive = anyStillActive;
-                    emit externalOutputStateChanged(m_isExtOutputActive);
-                }
-            }
+            restartExtSrtSlotById(slotId);
         }
         updateMultiviewLifecycle(true);
     }
@@ -3277,23 +3384,73 @@ void BroadcastEngine::stopExternalOutputById(const QString &slotId) {
     }
 }
 
+bool BroadcastEngine::restartExtSrtSlotById(const QString &slotId) {
+    if (slotId.isEmpty())
+        return false;
+    auto findSlot = [&]() -> ExternalOutputSlot * {
+        for (auto &s : m_extOutputs) {
+            if (s.config.id == slotId)
+                return &s;
+        }
+        return nullptr;
+    };
+    ExternalOutputSlot *slot = findSlot();
+    if (!slot || !slot->active || !slot->srtStream)
+        return false;
+    std::unique_ptr<LStream> srt = std::move(slot->srtStream);
+    slot->active = false;
+    LObject *src = resolveExternalOutputSourceObject(slot->config);
+    srt->streamObject(src);
+    const bool ok = startStreamWithEventPump(srt.get());
+    slot = findSlot();
+    if (!ok || !slot) {
+        if (ok)
+            srt->Stop();
+        srt->streamObject(nullptr);
+        srt.reset();
+        bool anyStillActive = false;
+        for (const auto &s : m_extOutputs) {
+            if (s.active) {
+                anyStillActive = true;
+                break;
+            }
+        }
+        if (m_isExtOutputActive != anyStillActive) {
+            m_isExtOutputActive = anyStillActive;
+            emit externalOutputStateChanged(m_isExtOutputActive);
+        }
+        return false;
+    }
+    slot->srtStream = std::move(srt);
+    slot->active = true;
+    return true;
+}
+
 bool BroadcastEngine::startExternalOutputSlot(int index, QString &outError) {
     if (index < 0 || index >= static_cast<int>(m_extOutputs.size())) {
         outError = tr("Invalid output index.");
         return false;
     }
-    auto &slot = m_extOutputs[static_cast<size_t>(index)];
-    if (slot.active)
+    auto &initialSlot = m_extOutputs[static_cast<size_t>(index)];
+    if (initialSlot.active)
         return true;
 
-    const ExternalOutputConfig &cfg = slot.config;
+    const ExternalOutputConfig cfg = initialSlot.config;
+    const QString slotId = cfg.id;
+    auto findSlotById = [&]() -> ExternalOutputSlot * {
+        for (auto &s : m_extOutputs) {
+            if (s.config.id == slotId)
+                return &s;
+        }
+        return nullptr;
+    };
     refreshOutputRouting();
 
     if (cfg.type == ExternalOutputType::Display) {
+        auto &slot = initialSlot;
         slot.active = true;
         updateMultiviewLifecycle();
         slot.displayWindow = std::make_unique<DisplayOutputWindow>(nullptr);
-        const QString slotId = cfg.id;
         connect(slot.displayWindow.get(), &DisplayOutputWindow::closedByUser, this, [this, slotId]() {
             stopExternalOutputById(slotId);
         }, Qt::QueuedConnection);
@@ -3360,36 +3517,59 @@ bool BroadcastEngine::startExternalOutputSlot(int index, QString &outError) {
             cleanSrtId = QStringLiteral("#!::r=live/%1,m=publish").arg(cleanSrtId);
         }
 
+        if (initialSlot.srtStream) {
+            initialSlot.srtStream->Stop();
+            initialSlot.srtStream->streamObject(nullptr);
+            initialSlot.srtStream.reset();
+        }
+        initialSlot.active = false;
+
+        std::unique_ptr<LStream> startedSrt;
         auto tryStartSrt = [&](const QString &codecToUse) -> bool {
-            slot.srtStream = std::make_unique<LStream>();
-            slot.srtStream->setStreamUrl(url.toStdString());
-            slot.srtStream->setStreamKey(cleanSrtId.toStdString());
-            slot.srtStream->setVideoCodec(codecToUse.toStdString());
-            slot.srtStream->setAudioCodec("aac");
-            slot.srtStream->setVideoBitrate(std::max(500, cfg.srtVideoBitrateKbps));
-            slot.srtStream->setAudioBitrate(std::clamp(cfg.srtAudioBitrateKbps, 64, 320));
-            slot.srtStream->setVideoFormat(m_videoFormat);
-            slot.srtStream->setAudioFormat(srtAf);
-            applyStreamCodecOptions(slot.srtStream.get(), codecToUse, false, nullptr);
-            slot.srtStream->setProps("mode", cfg.srtMode.trimmed().isEmpty() ? "listener" : cfg.srtMode.trimmed().toStdString());
-            slot.srtStream->setProps("srt_latency", std::to_string(std::clamp(cfg.srtLatencyMs, 80, 2000)));
+            auto candidate = std::make_unique<LStream>();
+            candidate->setStreamUrl(url.toStdString());
+            candidate->setStreamKey(cleanSrtId.toStdString());
+            candidate->setVideoCodec(codecToUse.toStdString());
+            candidate->setAudioCodec("aac");
+            candidate->setVideoBitrate(std::max(500, cfg.srtVideoBitrateKbps));
+            candidate->setAudioBitrate(std::clamp(cfg.srtAudioBitrateKbps, 64, 320));
+            candidate->setVideoFormat(m_videoFormat);
+            candidate->setAudioFormat(srtAf);
+            applyStreamCodecOptions(candidate.get(), codecToUse, false, nullptr);
+            candidate->setProps("mode", cfg.srtMode.trimmed().isEmpty() ? "listener" : cfg.srtMode.trimmed().toStdString());
+            candidate->setProps("srt_latency", std::to_string(std::clamp(cfg.srtLatencyMs, 80, 2000)));
             if (!cfg.srtPassphrase.trimmed().isEmpty()) {
-                slot.srtStream->setProps("srt_passphrase", cfg.srtPassphrase.trimmed().toStdString());
+                candidate->setProps("srt_passphrase", cfg.srtPassphrase.trimmed().toStdString());
             }
-            slot.srtStream->streamObject(outSource);
-            return startStreamWithEventPump(slot.srtStream.get());
+            candidate->streamObject(outSource);
+            if (!startStreamWithEventPump(candidate.get())) {
+                candidate->streamObject(nullptr);
+                candidate.reset();
+                return false;
+            }
+            startedSrt = std::move(candidate);
+            return true;
         };
 
         bool srtStarted = tryStartSrt(primaryCodec);
         if (!srtStarted && primaryCodec.compare(defCodec, Qt::CaseInsensitive) != 0) {
             srtStarted = tryStartSrt(defCodec);
         }
-        if (!srtStarted) {
+        ExternalOutputSlot *targetSlot = findSlotById();
+        if (!srtStarted || !startedSrt || !targetSlot) {
+            if (startedSrt) {
+                startedSrt->Stop();
+                startedSrt->streamObject(nullptr);
+                startedSrt.reset();
+            }
             outError = tr("Failed to start SRT output (%1).").arg(url);
-            slot.active = false;
+            if (targetSlot)
+                targetSlot->active = false;
             return false;
         }
+        targetSlot->srtStream = std::move(startedSrt);
     } else {
+        auto &slot = initialSlot;
         slot.output = std::make_unique<LOutput>();
         int totalDevs = 0;
         slot.output->DeviceGetCount(totalDevs);
@@ -3449,7 +3629,8 @@ bool BroadcastEngine::startExternalOutputSlot(int index, QString &outError) {
         slot.output->setEnabled(true);
     }
 
-    slot.active = true;
+    if (ExternalOutputSlot *finalSlot = findSlotById())
+        finalSlot->active = true;
     updateMultiviewLifecycle();
     m_isExtOutputActive = true;
     emit externalOutputStateChanged(true);
@@ -3702,6 +3883,14 @@ void BroadcastEngine::newProject() {
     m_extOutputs.clear();
     m_nextExtOutputNum = 1;
 
+    for (int i = 0; i < MAX_OVERLAYS; ++i) {
+        clearPendingOverlayIn(i);
+    }
+    for (const auto &ch : m_channels) {
+        if (ch && ch->characterSource()) {
+            ch->characterSource()->shutdownPlayback();
+        }
+    }
     emit projectAboutToReset();
     for (const auto &ch : m_channels) {
         if (ch) {
