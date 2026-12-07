@@ -2,6 +2,13 @@
 
 All notable changes to now2mix are documented in this file.
 
+## [0.1.5]
+
+- Added official macOS support for both Apple Silicon (`arm64`) and Intel (`x86_64`) as 100% self-contained `.app` bundles.
+- Updated now2sdk to 0.2.5 across Linux, Windows, and macOS builds.
+- Added `build_macos.sh` with automatic Qt6 detection, `.icns` icon generation, `macdeployqt` bundling, `qt.conf` isolation, and ad-hoc signing.
+- Updated GitHub Actions release workflow to build and publish Linux, Windows x64, macOS Apple Silicon (`arm64`), and macOS Intel (`x86_64`) packages automatically.
+
 ## [0.1.4]
 
 - Updated now2sdk to 0.2.4 for Linux and Windows builds.

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(now2mix VERSION 0.1.4 LANGUAGES CXX)
+project(now2mix VERSION 0.1.5 LANGUAGES CXX)
 
 add_compile_definitions(
     APP_VERSION="${PROJECT_VERSION}"
