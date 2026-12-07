@@ -5,7 +5,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PATH="/opt/local/bin:/opt/local/libexec/qt6/bin:/opt/homebrew/opt/qt@6/bin:/opt/homebrew/bin:/usr/local/opt/qt@6/bin:/usr/local/bin:$PATH"
 
 ARCH="$(uname -m)"
-BUILD_DIR="$SCRIPT_DIR/build_macos"
+if [ "$ARCH" = "arm64" ] || [ "$ARCH" = "aarch64" ]; then
+    ARCH_DIR="arm"
+else
+    ARCH_DIR="intel"
+fi
+BUILD_DIR="$SCRIPT_DIR/build_macos/$ARCH_DIR"
 APP_BUNDLE="$BUILD_DIR/now2mix.app"
 if [ -n "${NOW2SDK_DIR:-}" ] && [ -d "$NOW2SDK_DIR" ]; then
     SDK_DIR="$NOW2SDK_DIR"

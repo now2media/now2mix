@@ -341,7 +341,7 @@ jobs:
       - name: Package macOS x86_64 zip
         run: |
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build_macos/now2mix.app dist/now2mix-macos-x86_64.zip
+          ditto -c -k --sequesterRsrc --keepParent build_macos/intel/now2mix.app dist/now2mix-macos-x86_64.zip
 
       - name: Upload macOS x86_64 artifact
         uses: actions/upload-artifact@v4
@@ -415,7 +415,7 @@ jobs:
       - name: Package macOS arm64 zip
         run: |
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build_macos/now2mix.app dist/now2mix-macos-arm64.zip
+          ditto -c -k --sequesterRsrc --keepParent build_macos/arm/now2mix.app dist/now2mix-macos-arm64.zip
 
       - name: Upload macOS arm64 artifact
         uses: actions/upload-artifact@v4

@@ -58,6 +58,142 @@
 #include <cmath>
 #include <mutex>
 #include <thread>
+#include <QApplication>
+#include <QMenuBar>
+#include <QPushButton>
+
+namespace {
+class TitleBarDragFilter : public QObject {
+  QMainWindow *m_win;
+  QMenuBar *m_bar;
+  QPoint m_dragPos;
+  bool m_dragging = false;
+  bool m_resizable = true;
+
+public:
+  TitleBarDragFilter(QMainWindow *win, QMenuBar *bar, bool resizable)
+      : QObject(bar), m_win(win), m_bar(bar), m_resizable(resizable) {}
+
+protected:
+  bool eventFilter(QObject *obj, QEvent *event) override {
+    if (event->type() == QEvent::MouseButtonPress) {
+      auto *me = static_cast<QMouseEvent *>(event);
+      if (me->button() == Qt::LeftButton &&
+          (obj != m_bar || !m_bar->actionAt(me->pos()))) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        m_dragPos = me->globalPosition().toPoint() - m_win->frameGeometry().topLeft();
+#else
+        m_dragPos = me->globalPos() - m_win->frameGeometry().topLeft();
+#endif
+        m_dragging = true;
+        return false;
+      }
+    } else if (event->type() == QEvent::MouseMove) {
+      auto *me = static_cast<QMouseEvent *>(event);
+      if (m_dragging && (me->buttons() & Qt::LeftButton)) {
+        if (m_win->isMaximized()) m_win->showNormal();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        m_win->move(me->globalPosition().toPoint() - m_dragPos);
+#else
+        m_win->move(me->globalPos() - m_dragPos);
+#endif
+        return true;
+      }
+    } else if (event->type() == QEvent::MouseButtonRelease) {
+      m_dragging = false;
+    } else if (event->type() == QEvent::MouseButtonDblClick && m_resizable) {
+      auto *me = static_cast<QMouseEvent *>(event);
+      if (me->button() == Qt::LeftButton &&
+          (obj != m_bar || !m_bar->actionAt(me->pos()))) {
+        if (m_win->isMaximized()) m_win->showNormal();
+        else m_win->showMaximized();
+        return true;
+      }
+    }
+    return QObject::eventFilter(obj, event);
+  }
+};
+
+static void applyFramelessTitleBar(QMainWindow *win) {
+  if (!win) return;
+  win->setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
+  QMenuBar *mb = win->menuBar();
+  if (!mb) return;
+  mb->setNativeMenuBar(false);
+  mb->setFixedHeight(36);
+  mb->setStyleSheet(
+      "QMenuBar { background-color: #1a1a1a; color: #cccccc; border-bottom: 1px solid #2a2a2a; font-size: 12px; padding-top: 4px; }"
+      "QMenuBar::item { background: transparent; padding: 5px 10px; border-radius: 4px; }"
+      "QMenuBar::item:selected { background-color: #2c2c2c; color: #ffffff; }");
+
+  const bool resizable = (win->minimumSize() != win->maximumSize());
+  auto *dragFilter = new TitleBarDragFilter(win, mb, resizable);
+  mb->installEventFilter(dragFilter);
+
+  QWidget *leftCorner = new QWidget(mb);
+  leftCorner->setStyleSheet("background: transparent;");
+  leftCorner->installEventFilter(dragFilter);
+  auto *leftLayout = new QHBoxLayout(leftCorner);
+  leftLayout->setContentsMargins(10, 0, 14, 0);
+  leftLayout->setSpacing(8);
+
+  QIcon appIco = !win->windowIcon().isNull() ? win->windowIcon() : qApp->windowIcon();
+  if (!appIco.isNull()) {
+    auto *icoLbl = new QLabel(leftCorner);
+    icoLbl->setPixmap(appIco.pixmap(18, 18));
+    icoLbl->installEventFilter(dragFilter);
+    leftLayout->addWidget(icoLbl);
+  }
+  auto *titleLbl = new QLabel(win->windowTitle(), leftCorner);
+  titleLbl->setStyleSheet("font-weight: bold; font-size: 12px; color: #e0e0e0; background: transparent;");
+  titleLbl->installEventFilter(dragFilter);
+  leftLayout->addWidget(titleLbl);
+  QObject::connect(win, &QWidget::windowTitleChanged, titleLbl, &QLabel::setText);
+  mb->setCornerWidget(leftCorner, Qt::TopLeftCorner);
+
+  QWidget *rightCorner = new QWidget(mb);
+  rightCorner->setStyleSheet("background: transparent;");
+  auto *rightLayout = new QHBoxLayout(rightCorner);
+  rightLayout->setContentsMargins(4, 0, 8, 0);
+  rightLayout->setSpacing(4);
+
+  const QString normalBtnCss =
+      "QPushButton { background: transparent; color: #aaaaaa; border: none; font-size: 12px; font-weight: bold; }"
+      "QPushButton:hover { background-color: #2c2c2c; color: #ffffff; border-radius: 4px; }"
+      "QPushButton:pressed { background-color: #3c3c3c; }";
+
+  auto *minBtn = new QPushButton(QStringLiteral("—"), rightCorner);
+  minBtn->setFixedSize(32, 28);
+  minBtn->setCursor(Qt::PointingHandCursor);
+  minBtn->setStyleSheet(normalBtnCss);
+  QObject::connect(minBtn, &QPushButton::clicked, win, &QWidget::showMinimized);
+  rightLayout->addWidget(minBtn);
+
+  if (resizable) {
+    auto *maxBtn = new QPushButton(QStringLiteral("□"), rightCorner);
+    maxBtn->setFixedSize(32, 28);
+    maxBtn->setCursor(Qt::PointingHandCursor);
+    maxBtn->setStyleSheet(normalBtnCss);
+    QObject::connect(maxBtn, &QPushButton::clicked, win, [win]() {
+      if (win->isMaximized()) win->showNormal();
+      else win->showMaximized();
+    });
+    rightLayout->addWidget(maxBtn);
+  }
+
+  auto *closeBtn = new QPushButton(QStringLiteral("✕"), rightCorner);
+  closeBtn->setFixedSize(32, 28);
+  closeBtn->setCursor(Qt::PointingHandCursor);
+  closeBtn->setStyleSheet(
+      "QPushButton { background: transparent; color: #aaaaaa; border: none; font-size: 12px; font-weight: bold; }"
+      "QPushButton:hover { background-color: #e81123; color: #ffffff; border-radius: 4px; }"
+      "QPushButton:pressed { background-color: #f1707a; }");
+  QObject::connect(closeBtn, &QPushButton::clicked, win, &QWidget::close);
+  rightLayout->addWidget(closeBtn);
+
+  mb->setCornerWidget(rightCorner, Qt::TopRightCorner);
+}
+} // namespace
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent),
@@ -103,6 +239,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
     updateWindowTitle();
+    applyFramelessTitleBar(this);
     ui->lblPstFormatInfo->setText(m_engine->masterFormatLabel());
 
     bindSignals();
@@ -146,6 +283,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
     updateWindowTitle();
+    applyFramelessTitleBar(this);
     ui->lblPstFormatInfo->setText(m_engine->masterFormatLabel());
 
     switchWorkspaceTab(0);
