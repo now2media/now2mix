@@ -1,5 +1,7 @@
 build/
 build_win64/
+build_macos/
+dist/
 .qt/
 .qtcreator/
 *.user
@@ -16,10 +18,14 @@ CMakeLists.txt.user
 *.dll
 *.exe
 .DS_Store
+._*
 SDK/*
 !SDK/.gitkeep
 win_SDK/*
 !win_SDK/.gitkeep
+macos_SDK/
+macos_SDKintel/
+macos_SDKarm/
 ssl/*
 !ssl/.gitkeep
 win_deps

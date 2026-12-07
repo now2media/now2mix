@@ -37,6 +37,24 @@ if(WIN32 OR MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
     endif()
 
     link_directories("${SDK_DIR}")
+elseif(APPLE)
+    if(DEFINED NOW2SDK_DIR AND EXISTS "${NOW2SDK_DIR}")
+        set(SDK_DIR "${NOW2SDK_DIR}")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64" AND EXISTS "${CMAKE_SOURCE_DIR}/macos_SDKarm")
+        set(SDK_DIR "${CMAKE_SOURCE_DIR}/macos_SDKarm")
+    elseif(EXISTS "${CMAKE_SOURCE_DIR}/macos_SDKintel")
+        set(SDK_DIR "${CMAKE_SOURCE_DIR}/macos_SDKintel")
+    else()
+        set(SDK_DIR "${CMAKE_SOURCE_DIR}/macos_SDK")
+    endif()
+    link_directories("${SDK_DIR}")
+    set(LML_LIB "${SDK_DIR}/libnow2sdk.dylib")
+    if(NOT EXISTS "${LML_LIB}")
+        message(FATAL_ERROR "now2sdk library not found in ${SDK_DIR}")
+    endif()
+    if(EXISTS "${SDK_DIR}/libnow2sdk_qt.dylib")
+        set(LML_QT_LIB "${SDK_DIR}/libnow2sdk_qt.dylib")
+    endif()
 else()
     if(DEFINED NOW2SDK_DIR AND EXISTS "${NOW2SDK_DIR}")
         set(SDK_DIR "${NOW2SDK_DIR}")
@@ -195,6 +213,16 @@ if(WIN32 OR MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
             )
         endif()
     endif()
+elseif(APPLE)
+    set_target_properties(now2mix PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "now2mix"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.now2media.now2mix"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        INSTALL_RPATH "@executable_path/../Frameworks"
+        BUILD_WITH_INSTALL_RPATH TRUE
+    )
 else()
     # Use RPATH so nested plugin dependencies resolve from the bundle directory
     target_link_options(now2mix PRIVATE "-Wl,--disable-new-dtags" "-Wl,-rpath-link,$<TARGET_FILE_DIR:Qt${QT_VERSION_MAJOR}::Core>:${SDK_DIR}")

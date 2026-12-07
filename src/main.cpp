@@ -141,7 +141,7 @@ private:
 int main(int argc, char *argv[]) {
   qInstallMessageHandler(now2mixMessageHandler);
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
   qputenv("QT_QPA_PLATFORM", "xcb");
   qputenv("QSG_RHI_BACKEND", "opengl");
 
@@ -149,7 +149,7 @@ int main(int argc, char *argv[]) {
   format.setRenderableType(QSurfaceFormat::OpenGL);
   format.setProfile(QSurfaceFormat::CompatibilityProfile);
   QSurfaceFormat::setDefaultFormat(format);
-#else
+#elif defined(_WIN32)
   qputenv("QSG_RHI_BACKEND", "opengl");
 
   QSurfaceFormat format;
