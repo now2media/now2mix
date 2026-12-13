@@ -1,0 +1,375 @@
+{
+  "name": "Minimal Glass Dark",
+  "fps": 30.0,
+  "totalFrames": 90,
+  "inStopFrame": 30,
+  "outStartFrame": 60,
+  "hasLoop": false,
+  "loopFrame": 0,
+  "items": [
+    {
+      "id": "b_card",
+      "name": "Glass Card",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 110,
+        "y": 868,
+        "w": 690,
+        "h": 114
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#090d16",
+      "bgGradient": 1,
+      "bgGradientColor2": "#131c2e",
+      "bgAlpha": 84,
+      "bgRadius": 16,
+      "borderWidth": 1,
+      "borderColor": "#38bdf8",
+      "borderAlpha": 45,
+      "bgShadowOffsetX": 2,
+      "bgShadowOffsetY": 8,
+      "bgShadowAlpha": 50,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 110.0
+            },
+            {
+              "frame": 90,
+              "value": 110.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 1085.0
+            },
+            {
+              "frame": 18,
+              "value": 868.0
+            },
+            {
+              "frame": 64,
+              "value": 868.0
+            },
+            {
+              "frame": 84,
+              "value": 1085.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 0.0
+            },
+            {
+              "frame": 7,
+              "value": 1.0
+            },
+            {
+              "frame": 64,
+              "value": 1.0
+            },
+            {
+              "frame": 84,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_pill",
+      "name": "Cyan Pill",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 130,
+        "y": 888,
+        "w": 7,
+        "h": 74
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#06b6d4",
+      "bgGradient": 1,
+      "bgGradientColor2": "#38bdf8",
+      "bgAlpha": 100,
+      "bgRadius": 4,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 130.0
+            },
+            {
+              "frame": 90,
+              "value": 130.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 1105.0
+            },
+            {
+              "frame": 20,
+              "value": 888.0
+            },
+            {
+              "frame": 63,
+              "value": 888.0
+            },
+            {
+              "frame": 83,
+              "value": 1105.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 0.0
+            },
+            {
+              "frame": 9,
+              "value": 1.0
+            },
+            {
+              "frame": 63,
+              "value": 1.0
+            },
+            {
+              "frame": 83,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_title",
+      "name": "Main Title",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 150,
+        "y": 882,
+        "w": 630,
+        "h": 48
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "Deniz Kaya",
+      "font": "Sans Serif",
+      "fontSize": 34,
+      "textColor": "#f8fafc",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 8,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 45,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 150.0
+            },
+            {
+              "frame": 90,
+              "value": 150.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 4,
+              "value": 1095.0
+            },
+            {
+              "frame": 22,
+              "value": 882.0
+            },
+            {
+              "frame": 62,
+              "value": 882.0
+            },
+            {
+              "frame": 82,
+              "value": 1095.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 4,
+              "value": 0.0
+            },
+            {
+              "frame": 11,
+              "value": 1.0
+            },
+            {
+              "frame": 62,
+              "value": 1.0
+            },
+            {
+              "frame": 82,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_sub",
+      "name": "Subtitle",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 150,
+        "y": 928,
+        "w": 630,
+        "h": 38
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "Creative Director & Producer",
+      "font": "Sans Serif",
+      "fontSize": 20,
+      "textColor": "#38bdf8",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 8,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 45,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 150.0
+            },
+            {
+              "frame": 90,
+              "value": 150.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 6,
+              "value": 1140.0
+            },
+            {
+              "frame": 24,
+              "value": 928.0
+            },
+            {
+              "frame": 60,
+              "value": 928.0
+            },
+            {
+              "frame": 80,
+              "value": 1140.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 6,
+              "value": 0.0
+            },
+            {
+              "frame": 13,
+              "value": 1.0
+            },
+            {
+              "frame": 60,
+              "value": 1.0
+            },
+            {
+              "frame": 80,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

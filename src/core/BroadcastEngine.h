@@ -262,6 +262,7 @@ public:
     bool toggleOverlayAuto(int overlayIndex);
 
     LMixer *outputMixer(int index);
+    QString outputBusName(int index) const { return (index >= 0 && index < NUM_OUTPUT_BUSES) ? m_outputs[index].name : QString(); }
     OutputVideoSource outputVideoSource(int index) const;
     QString outputDirectChannelId(int index) const;
     bool isOutputOverlayEnabled(int index, int overlayIndex) const;
@@ -356,6 +357,15 @@ public:
     void setMultiviewWindowOpen(bool open);
     MultiviewOrientation multiviewOrientation() const { return m_mvOrientation; }
     void setMultiviewOrientation(MultiviewOrientation orientation);
+    int multiviewBaseCount() const { return m_mvBaseCount; }
+    void setMultiviewBaseCount(int baseCount);
+    int effectiveMultiviewBaseCount() const;
+    void multiviewGridDimensions(int &outRows, int &outCols) const;
+    bool multiviewSwapPvwPgm() const { return m_mvSwapPvwPgm; }
+    void setMultiviewSwapPvwPgm(bool swap);
+    QString multiviewSlotSource(int slotIndex) const;
+    void setMultiviewSlotSource(int slotIndex, const QString &sourceId);
+    void resetMultiviewSlotsToAuto();
     void rebuildMultiviewLayout();
 
     // Project Persistence (.n2mix)
@@ -508,6 +518,9 @@ private:
 
     std::unique_ptr<LMultiview> m_multiview;
     MultiviewOrientation m_mvOrientation = MultiviewOrientation::TOP;
+    int m_mvBaseCount = 0; // 0=Auto, 1=2 cells (4-View), 2=8 cells (10-View), 3=18 cells (20-View), 4=32 cells (34-View)
+    bool m_mvSwapPvwPgm = false;
+    QStringList m_mvSlotAssignments;
     bool m_multiviewWindowOpen = false;
 
     struct AppliedAudioMixState {

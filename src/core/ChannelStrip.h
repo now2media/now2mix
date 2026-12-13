@@ -88,6 +88,20 @@ struct ResolvedSceneSource {
     QString directImagePath;
 };
 
+struct OverlayTransform {
+    float posX = 0.0f;       // normalized 0..1 (top-left origin)
+    float posY = 0.0f;       // normalized 0..1 (top-left origin)
+    float width = 1.0f;      // normalized 0..1
+    float height = 1.0f;     // normalized 0..1
+    float cropLeft = 0.0f;   // 0.0..0.9
+    float cropTop = 0.0f;    // 0.0..0.9
+    float cropRight = 0.0f;  // 0.0..0.9
+    float cropBottom = 0.0f; // 0.0..0.9
+    int borderSize = 0;      // px
+    QString borderColor = QStringLiteral("#ffffff");
+    int borderRadius = 0;    // 0..50 %
+};
+
 struct InputCreationSpec {
     InputType type = InputType::Video;
     QString name;
@@ -159,8 +173,12 @@ public:
     bool isScene() const { return m_spec.type == InputType::MixerScene; }
     bool isAudioOnly() const { return m_spec.type == InputType::AudioInput; }
     bool hasVideo() const { return !isAudioOnly(); }
+    bool isSwitcherInput() const { return hasVideo() && !isGfx() && !isCg(); }
     bool isColorMatte() const { return m_spec.type == InputType::MatteBars && m_spec.matteBarsMode == 0; }
-    bool canOverlay() const { return isGfx() || isCg() || isScene(); }
+    bool canOverlay() const { return hasVideo(); }
+    bool supportsOverlayTransform() const { return hasVideo() && !isGfx() && !isCg() && !isScene(); }
+    const OverlayTransform &overlayTransform() const { return m_overlayTransform; }
+    void setOverlayTransform(const OverlayTransform &t) { m_overlayTransform = t; }
     bool supportsColorAndKey() const {
         return m_spec.type == InputType::Video ||
                m_spec.type == InputType::List ||
@@ -262,6 +280,7 @@ public:
     bool loadCgPackage(const QString &packagePath);
     bool saveCgPackage(const QString &packagePath, const QImage &previewImg = QImage());
     void applyCgData(const CgProjectData &data, bool preservePlayhead = true);
+    bool applyGfxFromCgData(const CgProjectData &data, bool preservePlayhead = true, bool saveToFile = false, const QImage &previewImg = QImage());
     CgProjectData &cgData() { return m_cgData; }
     const CgProjectData &cgData() const { return m_cgData; }
     void tickDynamicCg();
@@ -376,6 +395,7 @@ private:
     QMap<QString, QString> m_lastCgDynamicStrings;
     std::vector<SceneSubLayer> m_subLayers;
     std::map<std::string, QString> m_sceneLayerImagePaths;
+    OverlayTransform m_overlayTransform;
 
     bool m_autoPlayOnPgm = true;
     bool m_autoRestartOnPgm = false;

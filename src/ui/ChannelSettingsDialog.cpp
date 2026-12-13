@@ -2,6 +2,7 @@
 #include "AddInputDialog.h"
 #include "AudioSettingsDialog.h"
 #include "BroadcastEngine.h"
+#include "CgEditorDialog.h"
 #include "LColor.h"
 #include "LFrame.h"
 #include "ui_ChannelSettingsDialog.h"
@@ -40,16 +41,29 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
       m_sceneFrameReader(std::make_unique<LFrame>()),
       m_sceneFrameTimer(new QTimer(this)) {
     ui->setupUi(this);
-    setWindowFlags((windowFlags() & ~(Qt::WindowMinimizeButtonHint |
-                                      Qt::WindowMaximizeButtonHint |
-                                      Qt::WindowFullscreenButtonHint |
-                                      Qt::WindowContextHelpButtonHint)) |
-                   Qt::CustomizeWindowHint |
-                   Qt::WindowTitleHint |
-                   Qt::WindowCloseButtonHint |
-                   Qt::MSWindowsFixedSizeDialogHint);
-    setSizeGripEnabled(false);
-    setFixedSize(size().expandedTo(minimumSizeHint()));
+    const bool allowFullscreen = (m_strip && m_strip->isScene());
+    if (allowFullscreen) {
+        setWindowFlags(Qt::Window |
+                       Qt::WindowTitleHint |
+                       Qt::WindowSystemMenuHint |
+                       Qt::WindowMinimizeButtonHint |
+                       Qt::WindowMaximizeButtonHint |
+                       Qt::WindowFullscreenButtonHint |
+                       Qt::WindowCloseButtonHint);
+        setSizeGripEnabled(true);
+        setMinimumSize(minimumSizeHint());
+    } else {
+        setWindowFlags((windowFlags() & ~(Qt::WindowMinimizeButtonHint |
+                                          Qt::WindowMaximizeButtonHint |
+                                          Qt::WindowFullscreenButtonHint |
+                                          Qt::WindowContextHelpButtonHint)) |
+                       Qt::CustomizeWindowHint |
+                       Qt::WindowTitleHint |
+                       Qt::WindowCloseButtonHint |
+                       Qt::MSWindowsFixedSizeDialogHint);
+        setSizeGripEnabled(false);
+        setFixedSize(size().expandedTo(minimumSizeHint()));
+    }
 
     if (m_strip) {
         setWindowTitle(tr("Input Settings - %1").arg(m_strip->name()));
@@ -66,15 +80,25 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
         ui->sceneCanvasViewport->installEventFilter(this);
     }
 
+    if (ui->ovPreviewCanvas) {
+        ui->ovPreviewCanvas->setAttribute(Qt::WA_OpaquePaintEvent, true);
+        ui->ovPreviewCanvas->setAutoFillBackground(false);
+        ui->ovPreviewCanvas->setMouseTracking(true);
+        ui->ovPreviewCanvas->installEventFilter(this);
+    }
+
     connect(ui->listSections, &QListWidget::currentRowChanged, this, [this](int row) {
         if (row >= 0 && row < ui->stackedSections->count()) {
             ui->stackedSections->setCurrentIndex(row);
-            if (row == SectionSceneLayers && isVisible()) {
+            if ((row == SectionSceneLayers || row == SectionPosition) && isVisible()) {
                 initSceneCanvasPreview();
             } else {
                 detachSceneCanvasPreview();
             }
             requestSceneCanvasRepaint();
+            if (ui->ovPreviewCanvas) {
+                ui->ovPreviewCanvas->update();
+            }
         }
     });
 
@@ -129,6 +153,7 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
 
     // GFX Editor page
     connect(ui->btnLoadGfxFile, &QPushButton::clicked, this, &ChannelSettingsDialog::onLoadGfxFileClicked);
+    connect(ui->btnEditGfxInDesigner, &QPushButton::clicked, this, &ChannelSettingsDialog::onEditGfxInDesignerClicked);
     connect(ui->btnGfxPlayIn, &QPushButton::clicked, this, [this]() {
         if (m_strip)
             m_strip->playGfxIn();
@@ -416,6 +441,29 @@ ChannelSettingsDialog::ChannelSettingsDialog(BroadcastEngine *engine, ChannelStr
         }
     });
 
+    // Position / PiP
+    connect(ui->btnOvPresetFull, &QPushButton::clicked, this, [this]() { applyOverlayPreset(0.0f, 0.0f, 1.0f, 1.0f); });
+    connect(ui->btnOvPresetPipBR, &QPushButton::clicked, this, [this]() { applyOverlayPreset(0.64f, 0.62f, 0.32f, 0.32f); });
+    connect(ui->btnOvPresetPipBL, &QPushButton::clicked, this, [this]() { applyOverlayPreset(0.04f, 0.62f, 0.32f, 0.32f); });
+    connect(ui->btnOvPresetPipTR, &QPushButton::clicked, this, [this]() { applyOverlayPreset(0.64f, 0.06f, 0.32f, 0.32f); });
+    connect(ui->btnOvPresetPipTL, &QPushButton::clicked, this, [this]() { applyOverlayPreset(0.04f, 0.06f, 0.32f, 0.32f); });
+    connect(ui->btnOvPresetSplitL, &QPushButton::clicked, this, [this]() { applyOverlayPreset(0.0f, 0.25f, 0.50f, 0.50f); });
+    connect(ui->btnOvPresetSplitR, &QPushButton::clicked, this, [this]() { applyOverlayPreset(0.50f, 0.25f, 0.50f, 0.50f); });
+    auto connOvSpin = [this](QSpinBox *sp) {
+        connect(sp, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { onOverlayTransformEdited(); });
+    };
+    connOvSpin(ui->spinOvPosX);
+    connOvSpin(ui->spinOvPosY);
+    connOvSpin(ui->spinOvWidth);
+    connOvSpin(ui->spinOvHeight);
+    connOvSpin(ui->spinOvCropL);
+    connOvSpin(ui->spinOvCropT);
+    connOvSpin(ui->spinOvCropR);
+    connOvSpin(ui->spinOvCropB);
+    connOvSpin(ui->spinOvRadius);
+    connOvSpin(ui->spinOvBorderWidth);
+    connect(ui->btnOvBorderColor, &QPushButton::clicked, this, &ChannelSettingsDialog::onPickOverlayBorderColor);
+
     updateSectionVisibility();
     loadFromStrip();
     ui->listSections->setCurrentRow(SectionGeneral);
@@ -428,14 +476,20 @@ ChannelSettingsDialog::~ChannelSettingsDialog() {
 
 void ChannelSettingsDialog::showEvent(QShowEvent *event) {
     QDialog::showEvent(event);
-    if (ui->listSections->currentRow() == SectionSceneLayers) {
+    const int row = ui->listSections->currentRow();
+    if (row == SectionSceneLayers || row == SectionPosition) {
         initSceneCanvasPreview();
     }
     requestSceneCanvasRepaint();
+    if (ui->ovPreviewCanvas) {
+        ui->ovPreviewCanvas->update();
+    }
 }
 
 void ChannelSettingsDialog::changeEvent(QEvent *event) {
     QDialog::changeEvent(event);
+    if (m_strip && m_strip->isScene())
+        return;
     if (!event || event->type() != QEvent::WindowStateChange || m_revertingWindowState)
         return;
     const Qt::WindowStates st = windowState();
@@ -523,6 +577,8 @@ void ChannelSettingsDialog::updateSectionVisibility() {
         itKey->setHidden(!hasColorKey);
     if (auto *itPl = ui->listSections->item(SectionPlaylistEditor))
         itPl->setHidden(!m_strip->isPlaylist());
+    if (auto *itPos = ui->listSections->item(SectionPosition))
+        itPos->setHidden(!m_strip->supportsOverlayTransform());
 
     ui->groupVtpTier->setVisible(isVtp);
     ui->groupMatteColor->setVisible(isMatte);
@@ -639,7 +695,32 @@ void ChannelSettingsDialog::loadFromStrip() {
     refreshGfxPanel();
     refreshPlaylistEditor();
 
+    if (m_strip->supportsOverlayTransform()) {
+        const videoProps mvp = m_engine ? getVideoProps(m_engine->videoFormat().setVideoFormat) : videoProps{1920, 1080};
+        const int mw = mvp.width > 0 ? mvp.width : 1920;
+        const int mh = mvp.height > 0 ? mvp.height : 1080;
+        const OverlayTransform &ot = m_strip->overlayTransform();
+        ui->spinOvPosX->setValue(std::clamp(static_cast<int>(std::round(ot.posX * mw)), 0, mw));
+        ui->spinOvPosY->setValue(std::clamp(static_cast<int>(std::round(ot.posY * mh)), 0, mh));
+        ui->spinOvWidth->setValue(std::clamp(static_cast<int>(std::round(ot.width * mw)), 16, mw));
+        ui->spinOvHeight->setValue(std::clamp(static_cast<int>(std::round(ot.height * mh)), 16, mh));
+        ui->spinOvCropL->setValue(std::clamp(static_cast<int>(std::round(ot.cropLeft * 100.0f)), 0, 90));
+        ui->spinOvCropT->setValue(std::clamp(static_cast<int>(std::round(ot.cropTop * 100.0f)), 0, 90));
+        ui->spinOvCropR->setValue(std::clamp(static_cast<int>(std::round(ot.cropRight * 100.0f)), 0, 90));
+        ui->spinOvCropB->setValue(std::clamp(static_cast<int>(std::round(ot.cropBottom * 100.0f)), 0, 90));
+        ui->spinOvRadius->setValue(std::clamp(ot.borderRadius, 0, 50));
+        ui->spinOvBorderWidth->setValue(std::clamp(ot.borderSize, 0, 30));
+        m_overlayBorderColor = ot.borderColor;
+        const QColor bc(m_overlayBorderColor);
+        const QColor fg = (bc.lightness() > 140) ? Qt::black : Qt::white;
+        ui->btnOvBorderColor->setText(m_overlayBorderColor.toUpper());
+        ui->btnOvBorderColor->setStyleSheet(QString("background-color: %1; color: %2; font-weight: bold;").arg(m_overlayBorderColor, fg.name()));
+    }
+
     m_loadingUi = false;
+    if (ui->ovPreviewCanvas) {
+        ui->ovPreviewCanvas->update();
+    }
 }
 
 void ChannelSettingsDialog::refreshPlaylistEditor() {
@@ -796,6 +877,18 @@ void ChannelSettingsDialog::onUpdateGfxTextClicked() {
 
     const QString id = items[static_cast<size_t>(row)].id;
     m_strip->updateGfxText(id, ui->editGfxItemText->toPlainText());
+}
+
+void ChannelSettingsDialog::onEditGfxInDesignerClicked() {
+    if (!m_strip || !m_strip->isGfx())
+        return;
+    CgEditorDialog dlg(m_engine, m_strip, this);
+    connect(&dlg, &CgEditorDialog::cgModified, this, [this]() {
+        refreshGfxPanel();
+        emit channelModified();
+    });
+    dlg.exec();
+    refreshGfxPanel();
 }
 
 void ChannelSettingsDialog::onUpdateGfxImageClicked() {
@@ -1605,7 +1698,10 @@ static Qt::CursorShape cursorForHandle(int handleIdx) {
 } // namespace
 
 void ChannelSettingsDialog::initSceneCanvasPreview() {
-    if (!m_strip || !m_strip->isScene() || !ui->sceneCanvasViewport) {
+    const int row = ui->stackedSections ? ui->stackedSections->currentIndex() : -1;
+    const bool wantScene = (row == SectionSceneLayers && m_strip && m_strip->isScene() && ui->sceneCanvasViewport);
+    const bool wantOv = (row == SectionPosition && m_strip && m_strip->supportsOverlayTransform() && ui->ovPreviewCanvas);
+    if (!wantScene && !wantOv) {
         detachSceneCanvasPreview();
         return;
     }
@@ -1624,7 +1720,11 @@ void ChannelSettingsDialog::initSceneCanvasPreview() {
         m_sceneFrameTimer->start();
     }
     pollSceneCanvasFrame();
-    requestSceneCanvasRepaint();
+    if (wantScene) {
+        requestSceneCanvasRepaint();
+    } else if (ui->ovPreviewCanvas) {
+        ui->ovPreviewCanvas->update();
+    }
 }
 
 void ChannelSettingsDialog::detachSceneCanvasPreview() {
@@ -1638,11 +1738,14 @@ void ChannelSettingsDialog::detachSceneCanvasPreview() {
 }
 
 void ChannelSettingsDialog::pollSceneCanvasFrame() {
-    if (!isVisible() || !ui->sceneCanvasViewport ||
-        ui->stackedSections->currentIndex() != SectionSceneLayers ||
-        !m_strip || !m_strip->isScene() || !m_sceneFrameReader) {
+    if (!isVisible() || !m_strip || !m_sceneFrameReader)
         return;
-    }
+
+    const int row = ui->stackedSections->currentIndex();
+    const bool wantScene = (row == SectionSceneLayers && ui->sceneCanvasViewport && m_strip->isScene());
+    const bool wantOv = (row == SectionPosition && ui->ovPreviewCanvas && m_strip->supportsOverlayTransform());
+    if (!wantScene && !wantOv)
+        return;
 
     LObject *src = m_strip->outputObject();
     if (src != m_boundSceneObject) {
@@ -1650,7 +1753,7 @@ void ChannelSettingsDialog::pollSceneCanvasFrame() {
         m_boundSceneObject = src;
     }
 
-    if (m_workingLayers.empty()) {
+    if (wantScene && m_workingLayers.empty()) {
         if (!m_sceneFrameImage.isNull()) {
             m_sceneFrameImage = QImage();
             m_scenePixelBuffer.clear();
@@ -1667,13 +1770,24 @@ void ChannelSettingsDialog::pollSceneCanvasFrame() {
     if (v.data.size() < minBytes)
         return;
 
-    m_scenePixelBuffer = std::move(v.data);
-    m_sceneFrameImage = QImage(m_scenePixelBuffer.data(),
-                               v.width,
-                               v.height,
-                               v.linesize,
-                               QImage::Format_RGBA8888);
-    requestSceneCanvasRepaint();
+    if (wantScene) {
+        m_scenePixelBuffer = std::move(v.data);
+        m_sceneFrameImage = QImage(m_scenePixelBuffer.data(),
+                                   v.width,
+                                   v.height,
+                                   v.linesize,
+                                   QImage::Format_RGBA8888);
+        requestSceneCanvasRepaint();
+    } else {
+        m_ovPixelBuffer = std::move(v.data);
+        m_ovFrameImage = QImage(m_ovPixelBuffer.data(),
+                                v.width,
+                                v.height,
+                                v.linesize,
+                                QImage::Format_RGBA8888);
+        m_ovFrameFlipped = m_strip->isScene();
+        ui->ovPreviewCanvas->update();
+    }
 }
 
 void ChannelSettingsDialog::requestSceneCanvasRepaint() {
@@ -2348,5 +2462,356 @@ bool ChannelSettingsDialog::eventFilter(QObject *watched, QEvent *event) {
         }
     }
 
+    if (watched == ui->ovPreviewCanvas && ui->ovPreviewCanvas != nullptr) {
+        if (event->type() == QEvent::Paint) {
+            paintOverlayPreviewCanvas(ui->ovPreviewCanvas);
+            return true;
+        }
+        if (!m_strip || !m_strip->supportsOverlayTransform())
+            return false;
+
+        const QRectF stageRect = ovStageRect();
+        const videoProps mvp = m_engine ? getVideoProps(m_engine->videoFormat().setVideoFormat) : videoProps{1920, 1080};
+        const float mw = mvp.width > 0 ? static_cast<float>(mvp.width) : 1920.0f;
+        const float mh = mvp.height > 0 ? static_cast<float>(mvp.height) : 1080.0f;
+
+        switch (event->type()) {
+        case QEvent::MouseButtonPress: {
+            auto *me = static_cast<QMouseEvent *>(event);
+            if (me->button() != Qt::LeftButton)
+                return false;
+            const QPointF pt = me->position();
+            const OverlayTransform &ot = m_strip->overlayTransform();
+            const QRectF r = ovTransformToWidgetRect(ot, stageRect);
+            const int corner = hitTestOvCorner(r, pt);
+            if (corner >= 0) {
+                m_ovDragMode = corner + 2;
+            } else if (r.contains(pt)) {
+                m_ovDragMode = 1;
+            } else {
+                m_ovDragMode = 0;
+                return false;
+            }
+            m_ovDragStartMouse = pt;
+            m_ovDragStartTransform = ot;
+            ui->ovPreviewCanvas->setCursor(m_ovDragMode == 1 ? Qt::ClosedHandCursor
+                                                             : ((m_ovDragMode == 2 || m_ovDragMode == 4) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor));
+            return true;
+        }
+        case QEvent::MouseMove: {
+            auto *me = static_cast<QMouseEvent *>(event);
+            const QPointF pt = me->position();
+            if (m_ovDragMode == 0) {
+                const QRectF r = ovTransformToWidgetRect(m_strip->overlayTransform(), stageRect);
+                const int corner = hitTestOvCorner(r, pt);
+                if (corner == 0 || corner == 2) {
+                    ui->ovPreviewCanvas->setCursor(Qt::SizeFDiagCursor);
+                } else if (corner == 1 || corner == 3) {
+                    ui->ovPreviewCanvas->setCursor(Qt::SizeBDiagCursor);
+                } else if (r.contains(pt)) {
+                    ui->ovPreviewCanvas->setCursor(Qt::OpenHandCursor);
+                } else {
+                    ui->ovPreviewCanvas->setCursor(Qt::ArrowCursor);
+                }
+                return false;
+            }
+
+            const double sw = std::max(1.0, stageRect.width());
+            const double sh = std::max(1.0, stageRect.height());
+            const float dx = static_cast<float>((pt.x() - m_ovDragStartMouse.x()) / sw);
+            const float dy = static_cast<float>((pt.y() - m_ovDragStartMouse.y()) / sh);
+            const float minW = 32.0f / mw;
+            const float minH = 32.0f / mh;
+
+            OverlayTransform ot = m_ovDragStartTransform;
+            if (m_ovDragMode == 1) {
+                ot.posX = std::clamp(m_ovDragStartTransform.posX + dx, 0.0f, std::max(0.0f, 1.0f - ot.width));
+                ot.posY = std::clamp(m_ovDragStartTransform.posY + dy, 0.0f, std::max(0.0f, 1.0f - ot.height));
+            } else {
+                float x1 = m_ovDragStartTransform.posX;
+                float y1 = m_ovDragStartTransform.posY;
+                float x2 = x1 + m_ovDragStartTransform.width;
+                float y2 = y1 + m_ovDragStartTransform.height;
+                if (m_ovDragMode == 2 || m_ovDragMode == 5) {
+                    x1 = std::clamp(x1 + dx, 0.0f, x2 - minW);
+                } else {
+                    x2 = std::clamp(x2 + dx, x1 + minW, 1.0f);
+                }
+                if (m_ovDragMode == 2 || m_ovDragMode == 3) {
+                    y1 = std::clamp(y1 + dy, 0.0f, y2 - minH);
+                } else {
+                    y2 = std::clamp(y2 + dy, y1 + minH, 1.0f);
+                }
+                ot.posX = x1;
+                ot.posY = y1;
+                ot.width = x2 - x1;
+                ot.height = y2 - y1;
+            }
+
+            m_loadingUi = true;
+            ui->spinOvPosX->setValue(std::clamp(static_cast<int>(std::round(ot.posX * mw)), 0, static_cast<int>(mw)));
+            ui->spinOvPosY->setValue(std::clamp(static_cast<int>(std::round(ot.posY * mh)), 0, static_cast<int>(mh)));
+            ui->spinOvWidth->setValue(std::clamp(static_cast<int>(std::round(ot.width * mw)), 16, static_cast<int>(mw)));
+            ui->spinOvHeight->setValue(std::clamp(static_cast<int>(std::round(ot.height * mh)), 16, static_cast<int>(mh)));
+            m_loadingUi = false;
+
+            onOverlayTransformEdited();
+            return true;
+        }
+        case QEvent::MouseButtonRelease: {
+            if (m_ovDragMode != 0) {
+                m_ovDragMode = 0;
+                ui->ovPreviewCanvas->setCursor(Qt::OpenHandCursor);
+                return true;
+            }
+            return false;
+        }
+        case QEvent::Leave: {
+            if (m_ovDragMode == 0) {
+                ui->ovPreviewCanvas->setCursor(Qt::ArrowCursor);
+            }
+            return false;
+        }
+        default:
+            break;
+        }
+    }
+
     return QDialog::eventFilter(watched, event);
+}
+
+void ChannelSettingsDialog::onOverlayTransformEdited() {
+    if (m_loadingUi || !m_strip || !m_strip->supportsOverlayTransform())
+        return;
+
+    const videoProps mvp = m_engine ? getVideoProps(m_engine->videoFormat().setVideoFormat) : videoProps{1920, 1080};
+    const float mw = mvp.width > 0 ? static_cast<float>(mvp.width) : 1920.0f;
+    const float mh = mvp.height > 0 ? static_cast<float>(mvp.height) : 1080.0f;
+
+    OverlayTransform ot;
+    ot.posX = std::clamp(static_cast<float>(ui->spinOvPosX->value()) / mw, 0.0f, 1.0f);
+    ot.posY = std::clamp(static_cast<float>(ui->spinOvPosY->value()) / mh, 0.0f, 1.0f);
+    ot.width = std::clamp(static_cast<float>(ui->spinOvWidth->value()) / mw, 0.02f, 1.0f);
+    ot.height = std::clamp(static_cast<float>(ui->spinOvHeight->value()) / mh, 0.02f, 1.0f);
+    ot.cropLeft = std::clamp(static_cast<float>(ui->spinOvCropL->value()) / 100.0f, 0.0f, 0.9f);
+    ot.cropTop = std::clamp(static_cast<float>(ui->spinOvCropT->value()) / 100.0f, 0.0f, 0.9f);
+    ot.cropRight = std::clamp(static_cast<float>(ui->spinOvCropR->value()) / 100.0f, 0.0f, 0.9f);
+    ot.cropBottom = std::clamp(static_cast<float>(ui->spinOvCropB->value()) / 100.0f, 0.0f, 0.9f);
+    ot.borderRadius = std::clamp(ui->spinOvRadius->value(), 0, 50);
+    ot.borderSize = std::clamp(ui->spinOvBorderWidth->value(), 0, 30);
+    ot.borderColor = m_overlayBorderColor;
+
+    m_strip->setOverlayTransform(ot);
+    if (m_engine) {
+        m_engine->syncAllOutputs(false);
+    }
+    if (ui->ovPreviewCanvas) {
+        ui->ovPreviewCanvas->update();
+    }
+    emit channelModified();
+}
+
+void ChannelSettingsDialog::applyOverlayPreset(float nx, float ny, float nw, float nh) {
+    if (!m_strip || !m_strip->supportsOverlayTransform())
+        return;
+
+    const videoProps mvp = m_engine ? getVideoProps(m_engine->videoFormat().setVideoFormat) : videoProps{1920, 1080};
+    const int mw = mvp.width > 0 ? mvp.width : 1920;
+    const int mh = mvp.height > 0 ? mvp.height : 1080;
+
+    m_loadingUi = true;
+    ui->spinOvPosX->setValue(static_cast<int>(std::round(nx * mw)));
+    ui->spinOvPosY->setValue(static_cast<int>(std::round(ny * mh)));
+    ui->spinOvWidth->setValue(static_cast<int>(std::round(nw * mw)));
+    ui->spinOvHeight->setValue(static_cast<int>(std::round(nh * mh)));
+    m_loadingUi = false;
+
+    onOverlayTransformEdited();
+}
+
+void ChannelSettingsDialog::onPickOverlayBorderColor() {
+    if (!m_strip || !m_strip->supportsOverlayTransform())
+        return;
+    const QColor picked = QColorDialog::getColor(QColor(m_overlayBorderColor), this, tr("Select Overlay Border Color"));
+    if (!picked.isValid())
+        return;
+    m_overlayBorderColor = picked.name(QColor::HexRgb);
+    const QColor fg = (picked.lightness() > 140) ? Qt::black : Qt::white;
+    ui->btnOvBorderColor->setText(m_overlayBorderColor.toUpper());
+    ui->btnOvBorderColor->setStyleSheet(QString("background-color: %1; color: %2; font-weight: bold;").arg(m_overlayBorderColor, fg.name()));
+    onOverlayTransformEdited();
+}
+
+QRectF ChannelSettingsDialog::ovStageRect() const {
+    if (!ui->ovPreviewCanvas)
+        return QRectF(0.0, 0.0, 320.0, 180.0);
+
+    const videoProps mvp = m_engine ? getVideoProps(m_engine->videoFormat().setVideoFormat) : videoProps{1920, 1080};
+    const double canvasAspect = (mvp.width > 0 && mvp.height > 0)
+                                    ? (static_cast<double>(mvp.width) / static_cast<double>(mvp.height))
+                                    : (16.0 / 9.0);
+    const double viewW = std::max(1, ui->ovPreviewCanvas->width());
+    const double viewH = std::max(1, ui->ovPreviewCanvas->height());
+
+    double stageW = viewW;
+    double stageH = viewH;
+    if ((viewW / viewH) > canvasAspect) {
+        stageW = viewH * canvasAspect;
+    } else {
+        stageH = viewW / canvasAspect;
+    }
+    return QRectF((viewW - stageW) * 0.5, (viewH - stageH) * 0.5, stageW, stageH);
+}
+
+QRectF ChannelSettingsDialog::ovTransformToWidgetRect(const OverlayTransform &ot, const QRectF &stageRect) const {
+    return QRectF(stageRect.left() + static_cast<double>(ot.posX) * stageRect.width(),
+                  stageRect.top() + static_cast<double>(ot.posY) * stageRect.height(),
+                  static_cast<double>(ot.width) * stageRect.width(),
+                  static_cast<double>(ot.height) * stageRect.height());
+}
+
+int ChannelSettingsDialog::hitTestOvCorner(const QRectF &r, const QPointF &pt) const {
+    const std::array<QPointF, 4> corners = {r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()};
+    constexpr double kHitRadiusSq = 100.0;
+    int best = -1;
+    double bestSq = kHitRadiusSq;
+    for (int i = 0; i < 4; ++i) {
+        const double dx = pt.x() - corners[static_cast<size_t>(i)].x();
+        const double dy = pt.y() - corners[static_cast<size_t>(i)].y();
+        const double d2 = dx * dx + dy * dy;
+        if (d2 <= bestSq) {
+            bestSq = d2;
+            best = i;
+        }
+    }
+    return best;
+}
+
+void ChannelSettingsDialog::paintOverlayPreviewCanvas(QWidget *viewport) {
+    QPainter p(viewport);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    const QRect fullRect = viewport->rect();
+    const QRectF stageRect = ovStageRect();
+    const QRect stageI = stageRect.toAlignedRect();
+
+    p.fillRect(fullRect, QColor(7, 10, 18));
+
+    p.save();
+    p.setClipRect(stageRect);
+    constexpr int kCell = 14;
+    const QColor cellDark(14, 20, 32);
+    const QColor cellLight(24, 33, 50);
+    for (int y = stageI.top(); y < stageI.bottom(); y += kCell) {
+        const int cy = (y - stageI.top()) / kCell;
+        for (int x = stageI.left(); x < stageI.right(); x += kCell) {
+            const int cx = (x - stageI.left()) / kCell;
+            p.fillRect(QRect(x, y, kCell, kCell), ((cx + cy) % 2 == 0) ? cellLight : cellDark);
+        }
+    }
+
+    const QRectF actionSafe(stageRect.left() + stageRect.width() * 0.05,
+                            stageRect.top() + stageRect.height() * 0.05,
+                            stageRect.width() * 0.90,
+                            stageRect.height() * 0.90);
+    p.setPen(QPen(QColor(148, 163, 184, 55), 1.0, Qt::DashLine));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(actionSafe);
+
+    p.setPen(QPen(QColor(255, 255, 255, 55), 1.0));
+    const double midX = stageRect.center().x();
+    const double midY = stageRect.center().y();
+    p.drawLine(QPointF(midX, stageRect.top()), QPointF(midX, stageRect.top() + 8.0));
+    p.drawLine(QPointF(midX, stageRect.bottom() - 8.0), QPointF(midX, stageRect.bottom()));
+    p.drawLine(QPointF(stageRect.left(), midY), QPointF(stageRect.left() + 8.0, midY));
+    p.drawLine(QPointF(stageRect.right() - 8.0, midY), QPointF(stageRect.right(), midY));
+
+    if (m_strip && m_strip->supportsOverlayTransform()) {
+        const OverlayTransform &ot = m_strip->overlayTransform();
+        const QRectF r = ovTransformToWidgetRect(ot, stageRect);
+        const double radiusPx = std::min(r.width(), r.height()) * 0.5 *
+                                (static_cast<double>(std::clamp(ot.borderRadius, 0, 50)) / 50.0);
+
+        QPainterPath clipPath;
+        clipPath.addRoundedRect(r, radiusPx, radiusPx);
+
+        p.save();
+        p.setClipPath(clipPath);
+        if (!m_ovFrameImage.isNull()) {
+            const double fw = m_ovFrameImage.width();
+            const double fh = m_ovFrameImage.height();
+            const double cl = std::clamp(static_cast<double>(ot.cropLeft), 0.0, 0.9) * fw;
+            const double cr = std::clamp(static_cast<double>(ot.cropRight), 0.0, 0.9) * fw;
+            const double ct = std::clamp(static_cast<double>(ot.cropTop), 0.0, 0.9) * fh;
+            const double cb = std::clamp(static_cast<double>(ot.cropBottom), 0.0, 0.9) * fh;
+            const double sw = std::max(1.0, fw - cl - cr);
+            const double sh = std::max(1.0, fh - ct - cb);
+            p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            if (m_ovFrameFlipped) {
+                const QRectF srcRect(cl, cb, sw, sh);
+                p.save();
+                p.translate(r.left(), r.bottom());
+                p.scale(1.0, -1.0);
+                p.drawImage(QRectF(0.0, 0.0, r.width(), r.height()), m_ovFrameImage, srcRect);
+                p.restore();
+            } else {
+                const QRectF srcRect(cl, ct, sw, sh);
+                p.drawImage(r, m_ovFrameImage, srcRect);
+            }
+        } else {
+            p.fillRect(r, QColor(30, 58, 138, 175));
+            p.setPen(QColor(226, 232, 240));
+            p.drawText(r.adjusted(6.0, 4.0, -6.0, -4.0), Qt::AlignCenter, m_strip->name());
+        }
+        p.restore();
+
+        if (ot.borderSize > 0) {
+            const videoProps mvp = m_engine ? getVideoProps(m_engine->videoFormat().setVideoFormat) : videoProps{1920, 1080};
+            const double mw = mvp.width > 0 ? static_cast<double>(mvp.width) : 1920.0;
+            const double bw = std::max(1.0, static_cast<double>(ot.borderSize) * (stageRect.width() / mw));
+            QColor bc(ot.borderColor);
+            if (!bc.isValid())
+                bc = Qt::white;
+            p.setPen(QPen(bc, bw));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(clipPath);
+        }
+
+        p.setPen(QPen(QColor(56, 189, 248, 220), 1.4));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(r);
+
+        const std::array<QPointF, 4> corners = {r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()};
+        p.setPen(QPen(QColor(15, 23, 42), 1.0));
+        p.setBrush(QColor(56, 189, 248));
+        for (const QPointF &c : corners) {
+            p.drawRect(QRectF(c.x() - 4.0, c.y() - 4.0, 8.0, 8.0));
+        }
+
+        const videoProps mvp = m_engine ? getVideoProps(m_engine->videoFormat().setVideoFormat) : videoProps{1920, 1080};
+        const int mw = mvp.width > 0 ? mvp.width : 1920;
+        const int mh = mvp.height > 0 ? mvp.height : 1080;
+        const QString badge = QString("%1x%2 @ %3,%4")
+                                  .arg(static_cast<int>(std::round(ot.width * mw)))
+                                  .arg(static_cast<int>(std::round(ot.height * mh)))
+                                  .arg(static_cast<int>(std::round(ot.posX * mw)))
+                                  .arg(static_cast<int>(std::round(ot.posY * mh)));
+        QFont f = p.font();
+        f.setPointSize(8);
+        f.setBold(true);
+        p.setFont(f);
+        const QFontMetrics fm(f);
+        const QRectF pill(stageRect.left() + 8.0, stageRect.top() + 8.0, fm.horizontalAdvance(badge) + 14.0, 18.0);
+        p.setPen(QPen(QColor(56, 189, 248, 160), 1.0));
+        p.setBrush(QColor(15, 23, 42, 210));
+        p.drawRoundedRect(pill, 4.0, 4.0);
+        p.setPen(QColor(224, 242, 254));
+        p.drawText(pill, Qt::AlignCenter, badge);
+    }
+
+    p.restore();
+
+    p.setPen(QPen(QColor(71, 85, 105, 210), 1.0));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(stageRect.adjusted(0.5, 0.5, -0.5, -0.5));
 }

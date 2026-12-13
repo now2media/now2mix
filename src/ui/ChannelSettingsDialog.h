@@ -35,7 +35,8 @@ public:
         SectionSceneLayers = 2,
         SectionColor = 3,
         SectionKeying = 4,
-        SectionPlaylistEditor = 5
+        SectionPlaylistEditor = 5,
+        SectionPosition = 6
     };
 
     ChannelSettingsDialog(BroadcastEngine *engine, ChannelStrip *strip, QWidget *parent = nullptr);
@@ -58,6 +59,7 @@ private slots:
 
     // GFX Editor
     void onLoadGfxFileClicked();
+    void onEditGfxInDesignerClicked();
     void onGfxItemSelected(int row);
     void onBrowseGfxItemImage();
     void onUpdateGfxTextClicked();
@@ -83,6 +85,11 @@ private slots:
     void onMatchColorOnce();
     void onApplyChromaKey();
     void onApplyLumaKey();
+
+    // Input Position / PiP
+    void onOverlayTransformEdited();
+    void applyOverlayPreset(float nx, float ny, float nw, float nh);
+    void onPickOverlayBorderColor();
 
 private:
     void bindSliderSpinPair(QSlider *slider, QSpinBox *spin, const std::function<void()> &onChange);
@@ -115,6 +122,10 @@ private:
     int hitTestSceneLayer(const QPointF &pt, const QRectF &stageRect, int mw, int mh) const;
     void updateSceneOverlayCursor(const QPointF &pt);
     void syncControlsAndListForLayer(int row);
+    QRectF ovStageRect() const;
+    QRectF ovTransformToWidgetRect(const OverlayTransform &ot, const QRectF &stageRect) const;
+    void paintOverlayPreviewCanvas(QWidget *viewport);
+    int hitTestOvCorner(const QRectF &r, const QPointF &pt) const;
 
     Ui::ChannelSettingsDialog *ui;
     BroadcastEngine *m_engine = nullptr;
@@ -142,7 +153,15 @@ private:
     float m_snapCanvasY = 0.0f;
 
     QColor m_chromaColor{0, 255, 0};
+    QString m_overlayBorderColor = QStringLiteral("#ffffff");
     bool m_revertingWindowState = false;
+
+    std::vector<uint8_t> m_ovPixelBuffer;
+    QImage m_ovFrameImage;
+    bool m_ovFrameFlipped = false;
+    int m_ovDragMode = 0; // 0=None, 1=Move, 2=TL, 3=TR, 4=BR, 5=BL
+    QPointF m_ovDragStartMouse;
+    OverlayTransform m_ovDragStartTransform;
 };
 
 #endif // CHANNELSETTINGSDIALOG_H

@@ -1,0 +1,344 @@
+{
+  "name": "Tech Cyber Neon",
+  "fps": 30.0,
+  "totalFrames": 90,
+  "inStopFrame": 30,
+  "outStartFrame": 60,
+  "hasLoop": false,
+  "loopFrame": 0,
+  "items": [
+    {
+      "id": "b_dark",
+      "name": "Cyber Frame",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 105,
+        "y": 862,
+        "w": 740,
+        "h": 122
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#050b0e",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 92,
+      "bgRadius": 2,
+      "borderWidth": 2,
+      "borderColor": "#10b981",
+      "borderAlpha": 95,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 6,
+      "bgShadowAlpha": 55,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 2,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 4.0
+            },
+            {
+              "frame": 18,
+              "value": 740.0
+            },
+            {
+              "frame": 64,
+              "value": 740.0
+            },
+            {
+              "frame": 84,
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 0.0
+            },
+            {
+              "frame": 4,
+              "value": 1.0
+            },
+            {
+              "frame": 64,
+              "value": 1.0
+            },
+            {
+              "frame": 84,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_bar",
+      "name": "Top Matrix Strip",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 105,
+        "y": 862,
+        "w": 250,
+        "h": 28
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#10b981",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 100,
+      "bgRadius": 0,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 2,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 4.0
+            },
+            {
+              "frame": 16,
+              "value": 250.0
+            },
+            {
+              "frame": 65,
+              "value": 250.0
+            },
+            {
+              "frame": 83,
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 0.0
+            },
+            {
+              "frame": 6,
+              "value": 1.0
+            },
+            {
+              "frame": 65,
+              "value": 1.0
+            },
+            {
+              "frame": 83,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_tag",
+      "name": "Code Tag",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 112,
+        "y": 862,
+        "w": 236,
+        "h": 28
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "// SYSTEM_ARCHITECT",
+      "font": "DejaVu Sans Mono",
+      "fontSize": 14,
+      "textColor": "#022c22",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 6,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 0,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 6,
+              "value": 0.0
+            },
+            {
+              "frame": 17,
+              "value": 1.0
+            },
+            {
+              "frame": 64,
+              "value": 1.0
+            },
+            {
+              "frame": 80,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_title",
+      "name": "Main Title",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 124,
+        "y": 894,
+        "w": 700,
+        "h": 48
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "EMRE KARAHAN",
+      "font": "DejaVu Sans Mono",
+      "fontSize": 33,
+      "textColor": "#ecfdf5",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 8,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 35,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 8,
+              "value": 0.0
+            },
+            {
+              "frame": 20,
+              "value": 1.0
+            },
+            {
+              "frame": 62,
+              "value": 1.0
+            },
+            {
+              "frame": 80,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_sub",
+      "name": "Subtitle",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 124,
+        "y": 940,
+        "w": 700,
+        "h": 34
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "CLOUD INFRASTRUCTURE & AI SYSTEMS",
+      "font": "DejaVu Sans Mono",
+      "fontSize": 18,
+      "textColor": "#34d399",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 8,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 0,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 10,
+              "value": 0.0
+            },
+            {
+              "frame": 23,
+              "value": 1.0
+            },
+            {
+              "frame": 60,
+              "value": 1.0
+            },
+            {
+              "frame": 78,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

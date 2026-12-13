@@ -1,4 +1,5 @@
 #include "CgPackage.h"
+#include "GfxSequenceLoader.h"
 #include "LCharacter.h"
 
 #include <QBuffer>
@@ -10,6 +11,8 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QFont>
+#include <QFontInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSet>
@@ -1107,6 +1110,7 @@ std::vector<CgTemplateEntry> CgProjectData::scanPackages() {
     const QString appDir = QCoreApplication::applicationDirPath();
     if (!appDir.isEmpty()) {
         roots << QDir(appDir).filePath(QStringLiteral("templates/cg"));
+        roots << QDir(appDir).filePath(QStringLiteral("../Resources/templates/cg"));
         roots << QDir(appDir).filePath(QStringLiteral("../share/now2mix/templates/cg"));
         roots << QDir(appDir).filePath(QStringLiteral("../templates/cg"));
     }
@@ -1146,4 +1150,293 @@ std::vector<CgTemplateEntry> CgProjectData::scanPackages() {
         return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
     });
     return results;
+}
+
+CgProjectData CgProjectData::fromGfxSequence(const GfxSequenceData &gfx) {
+    CgProjectData out;
+    out.clear();
+    out.setName(gfx.name().isEmpty() ? QStringLiteral("GFX") : gfx.name());
+    out.setRefCanvasSize(1920, 1080);
+    out.setAnimDurationMs(550);
+
+    const QJsonObject root = gfx.rawJson();
+    const QJsonArray itemsArr = root.value(QStringLiteral("items")).toArray();
+
+    CgAnimPreset detectedPreset = CgAnimPreset::SlideLeft;
+    bool detectedDir = false;
+    for (const QJsonValue &iv : itemsArr) {
+        const QJsonObject io = iv.toObject();
+        const QJsonObject br = io.value(QStringLiteral("baseRect")).toObject();
+        const double bx = br.value(QStringLiteral("x")).toDouble(0.0);
+        const double by = br.value(QStringLiteral("y")).toDouble(0.0);
+        const QJsonArray tracks = io.value(QStringLiteral("tracks")).toArray();
+        for (const QJsonValue &tv : tracks) {
+            const QJsonObject to = tv.toObject();
+            const int ttype = to.value(QStringLiteral("type")).toInt(-1);
+            const QJsonArray kfs = to.value(QStringLiteral("keyframes")).toArray();
+            if (kfs.isEmpty())
+                continue;
+            const double firstVal = kfs.first().toObject().value(QStringLiteral("value")).toDouble(0.0);
+            if (ttype == 0 && std::abs(firstVal - bx) > 1.0) {
+                detectedPreset = (firstVal < bx) ? CgAnimPreset::SlideLeft : CgAnimPreset::SlideRight;
+                detectedDir = true;
+                break;
+            }
+            if (ttype == 1 && std::abs(firstVal - by) > 1.0) {
+                detectedPreset = (firstVal > by) ? CgAnimPreset::SlideBottom : CgAnimPreset::SlideTop;
+                detectedDir = true;
+                break;
+            }
+            if (ttype == 4 && !detectedDir) {
+                detectedPreset = CgAnimPreset::Fade;
+            }
+        }
+        if (detectedDir)
+            break;
+    }
+    out.setAnimPreset(detectedPreset);
+
+    const QFileInfo gfxFi(gfx.filePath());
+    const QDir gfxDir = gfxFi.dir();
+
+    for (const QJsonValue &iv : itemsArr) {
+        const QJsonObject io = iv.toObject();
+        const QString tstr = io.value(QStringLiteral("typeStr")).toString();
+
+        CgLayerItem it;
+        if (tstr == QLatin1String("Box")) {
+            it.type = CgItemType::Box;
+        } else if (tstr == QLatin1String("Circle")) {
+            it.type = CgItemType::Box;
+        } else if (tstr == QLatin1String("Text")) {
+            it.type = CgItemType::Text;
+        } else if (tstr == QLatin1String("Crawl")) {
+            it.type = CgItemType::Crawl;
+        } else if (tstr == QLatin1String("Image")) {
+            it.type = CgItemType::Image;
+        } else {
+            continue;
+        }
+
+        const QString rawId = io.value(QStringLiteral("id")).toString();
+        it.id = rawId.isEmpty() ? out.nextItemId() : rawId;
+        it.name = io.value(QStringLiteral("name")).toString(it.id);
+        it.visible = true;
+        it.opacity = 100;
+
+        const QJsonObject br = io.value(QStringLiteral("baseRect")).toObject();
+        it.x = static_cast<float>(br.value(QStringLiteral("x")).toDouble(120.0));
+        it.y = static_cast<float>(br.value(QStringLiteral("y")).toDouble(860.0));
+        it.w = static_cast<float>(br.value(QStringLiteral("w")).toDouble(600.0));
+        it.h = static_cast<float>(br.value(QStringLiteral("h")).toDouble(80.0));
+
+        if (it.type == CgItemType::Box) {
+            it.fillColor = io.value(QStringLiteral("fillColor")).toString(QStringLiteral("#0f172a"));
+            it.bgAlpha = io.value(QStringLiteral("bgAlpha")).toInt(100);
+            const QJsonValue bgGradVal = io.value(QStringLiteral("bgGradient"));
+            it.gradientMode = bgGradVal.isBool() ? (bgGradVal.toBool() ? 1 : 0) : bgGradVal.toInt(0);
+            it.gradientColor2 = io.value(QStringLiteral("bgGradientColor2")).toString(QStringLiteral("#000000"));
+            if (tstr == QLatin1String("Circle")) {
+                it.radius = std::max(1, static_cast<int>(std::min(it.w, it.h) * 0.5f));
+            } else {
+                it.radius = io.value(QStringLiteral("bgRadius")).toInt(0);
+            }
+            it.borderWidth = io.value(QStringLiteral("borderWidth")).toInt(0);
+            it.borderColor = io.value(QStringLiteral("borderColor")).toString(QStringLiteral("#ffffff"));
+            it.borderAlpha = io.value(QStringLiteral("borderAlpha")).toInt(100);
+            it.shadowAlpha = io.value(QStringLiteral("bgShadowAlpha")).toInt(0);
+            it.shadowOffsetX = static_cast<float>(io.value(QStringLiteral("bgShadowOffsetX")).toDouble(0.0));
+            it.shadowOffsetY = static_cast<float>(io.value(QStringLiteral("bgShadowOffsetY")).toDouble(0.0));
+            it.shadowColor = io.value(QStringLiteral("bgShadowColor")).toString(QStringLiteral("#000000"));
+        } else if (it.type == CgItemType::Text || it.type == CgItemType::Crawl) {
+            it.text = io.value(QStringLiteral("textContent")).toString();
+            QString fam = io.value(QStringLiteral("font")).toString(QStringLiteral("Sans Serif"));
+            if (fam.compare(QLatin1String("Sans Serif"), Qt::CaseInsensitive) == 0 ||
+                fam.compare(QLatin1String("Arial"), Qt::CaseInsensitive) == 0) {
+                fam = QFontInfo(QFont(QStringLiteral("Sans Serif"))).family();
+            }
+            it.fontFamily = fam;
+            it.fontSize = io.value(QStringLiteral("fontSize")).toInt(28);
+            it.textColor = io.value(QStringLiteral("textColor")).toString(QStringLiteral("#ffffff"));
+            it.hAlign = io.value(QStringLiteral("hAlign")).toString(QStringLiteral("Left"));
+            it.vAlign = io.value(QStringLiteral("vAlign")).toString(QStringLiteral("Center"));
+            it.padding = io.value(QStringLiteral("padding")).toInt(10);
+            it.autoShrink = io.value(QStringLiteral("autoShrink")).toBool(true);
+            it.outlineWidth = io.value(QStringLiteral("textBorderWidth")).toInt(0);
+            it.outlineColor = io.value(QStringLiteral("textBorderColor")).toString(QStringLiteral("#000000"));
+            it.textShadowAlpha = io.value(QStringLiteral("textShadowAlpha")).toInt(0);
+            it.textShadowOffsetX = static_cast<float>(io.value(QStringLiteral("textShadowOffsetX")).toDouble(1.0));
+            it.textShadowOffsetY = static_cast<float>(io.value(QStringLiteral("textShadowOffsetY")).toDouble(2.0));
+            it.fillColor = io.value(QStringLiteral("bgColor")).toString(QStringLiteral("transparent"));
+            it.bgAlpha = io.value(QStringLiteral("bgAlpha")).toInt(0);
+            it.radius = io.value(QStringLiteral("bgRadius")).toInt(0);
+            if (it.type == CgItemType::Crawl) {
+                it.crawlSeparator = io.value(QStringLiteral("textSeparator")).toString(QStringLiteral("   •   "));
+            }
+        } else if (it.type == CgItemType::Image) {
+            const QString rawPath = io.value(QStringLiteral("filePath")).toString();
+            QString resolved = rawPath;
+            if (!rawPath.isEmpty() && !QFileInfo(rawPath).isAbsolute() && !gfx.filePath().isEmpty()) {
+                const QString cand = gfxDir.filePath(rawPath);
+                if (QFileInfo::exists(cand))
+                    resolved = QFileInfo(cand).absoluteFilePath();
+            }
+            if (!resolved.isEmpty() && QFileInfo::exists(resolved)) {
+                it.assetKey = out.importImageAsset(resolved);
+                it.runtimeFilePath = out.resolveAssetRuntimePath(it.assetKey);
+            }
+            it.aspectLock = io.value(QStringLiteral("aspectLock")).toBool(true);
+        }
+
+        out.items().push_back(std::move(it));
+    }
+
+    return out;
+}
+
+QJsonObject CgProjectData::toGfxSequenceJson() const {
+    const int inF = std::clamp(static_cast<int>(std::round(m_animDurationMs * 30.0 / 1000.0)), 6, 26);
+    const int outStart = 60;
+    const int outEnd = std::min(88, outStart + inF);
+
+    auto makeKf = [](int frame, double val) {
+        QJsonObject o;
+        o[QStringLiteral("frame")] = frame;
+        o[QStringLiteral("value")] = val;
+        return o;
+    };
+    auto makeTrack = [](int typeId, const QJsonArray &kfs) {
+        QJsonObject o;
+        o[QStringLiteral("type")] = typeId;
+        o[QStringLiteral("keyframes")] = kfs;
+        return o;
+    };
+
+    QJsonArray itemsArr;
+    for (const auto &it : m_items) {
+        if (!it.visible)
+            continue;
+
+        QJsonObject io;
+        io[QStringLiteral("id")] = it.id;
+        io[QStringLiteral("name")] = it.name;
+        io[QStringLiteral("startFrame")] = 0;
+        io[QStringLiteral("endFrame")] = 90;
+        io[QStringLiteral("rotation")] = 0.0;
+        io[QStringLiteral("anchorX")] = 0.5;
+        io[QStringLiteral("anchorY")] = 0.5;
+
+        QJsonObject br;
+        br[QStringLiteral("x")] = it.x;
+        br[QStringLiteral("y")] = it.y;
+        br[QStringLiteral("w")] = it.w;
+        br[QStringLiteral("h")] = it.h;
+        io[QStringLiteral("baseRect")] = br;
+
+        if (it.type == CgItemType::Box) {
+            io[QStringLiteral("typeStr")] = QStringLiteral("Box");
+            io[QStringLiteral("fillColor")] = it.fillColor;
+            io[QStringLiteral("bgGradient")] = it.gradientMode;
+            io[QStringLiteral("bgGradientColor2")] = it.gradientColor2;
+            io[QStringLiteral("bgAlpha")] = it.bgAlpha;
+            io[QStringLiteral("bgRadius")] = it.radius;
+            io[QStringLiteral("borderWidth")] = it.borderWidth;
+            io[QStringLiteral("borderColor")] = it.borderColor;
+            io[QStringLiteral("borderAlpha")] = it.borderAlpha;
+            io[QStringLiteral("bgShadowOffsetX")] = it.shadowOffsetX;
+            io[QStringLiteral("bgShadowOffsetY")] = it.shadowOffsetY;
+            io[QStringLiteral("bgShadowAlpha")] = it.shadowAlpha;
+            io[QStringLiteral("bgShadowColor")] = it.shadowColor;
+        } else if (it.type == CgItemType::Crawl) {
+            io[QStringLiteral("typeStr")] = QStringLiteral("Crawl");
+            io[QStringLiteral("textContent")] = it.text;
+            io[QStringLiteral("font")] = it.fontFamily;
+            io[QStringLiteral("fontSize")] = it.fontSize;
+            io[QStringLiteral("textColor")] = it.textColor;
+            io[QStringLiteral("hAlign")] = it.hAlign;
+            io[QStringLiteral("vAlign")] = it.vAlign;
+            io[QStringLiteral("padding")] = it.padding;
+            io[QStringLiteral("autoShrink")] = it.autoShrink;
+            io[QStringLiteral("textBorderWidth")] = it.outlineWidth;
+            io[QStringLiteral("textBorderColor")] = it.outlineColor;
+            io[QStringLiteral("bgColor")] = it.fillColor;
+            io[QStringLiteral("bgAlpha")] = it.bgAlpha;
+            io[QStringLiteral("bgRadius")] = it.radius;
+            io[QStringLiteral("textShadowOffsetX")] = it.textShadowOffsetX;
+            io[QStringLiteral("textShadowOffsetY")] = it.textShadowOffsetY;
+            io[QStringLiteral("textShadowAlpha")] = it.textShadowAlpha;
+            io[QStringLiteral("textShadowColor")] = QStringLiteral("#000000");
+            io[QStringLiteral("textMove")] = (it.crawlSpeed >= 0.0f) ? QStringLiteral("Right") : QStringLiteral("Left");
+            io[QStringLiteral("textSpeed")] = static_cast<double>(std::abs(it.crawlSpeed) * 50.0f);
+            io[QStringLiteral("textSeparator")] = it.crawlSeparator;
+        } else if (it.type == CgItemType::Image) {
+            io[QStringLiteral("typeStr")] = QStringLiteral("Image");
+            const QString resolved = !it.runtimeFilePath.isEmpty() ? it.runtimeFilePath : resolveAssetRuntimePath(it.assetKey);
+            io[QStringLiteral("filePath")] = resolved;
+            io[QStringLiteral("aspectLock")] = it.aspectLock;
+        } else {
+            io[QStringLiteral("typeStr")] = QStringLiteral("Text");
+            QString txt = it.text;
+            if (it.type == CgItemType::DateTime) {
+                txt = formatDateTimeItem(it);
+            } else if (it.type == CgItemType::Timer) {
+                txt = formatTimerSeconds(it.timerInitialSec, it.timerFormat);
+            }
+            io[QStringLiteral("textContent")] = txt;
+            io[QStringLiteral("font")] = it.fontFamily;
+            io[QStringLiteral("fontSize")] = it.fontSize;
+            io[QStringLiteral("textColor")] = it.textColor;
+            io[QStringLiteral("hAlign")] = it.hAlign;
+            io[QStringLiteral("vAlign")] = it.vAlign;
+            io[QStringLiteral("padding")] = it.padding;
+            io[QStringLiteral("autoShrink")] = it.autoShrink;
+            io[QStringLiteral("textBorderWidth")] = it.outlineWidth;
+            io[QStringLiteral("textBorderColor")] = it.outlineColor;
+            io[QStringLiteral("bgColor")] = it.fillColor;
+            io[QStringLiteral("bgAlpha")] = it.bgAlpha;
+            io[QStringLiteral("bgRadius")] = it.radius;
+            io[QStringLiteral("textShadowOffsetX")] = it.textShadowOffsetX;
+            io[QStringLiteral("textShadowOffsetY")] = it.textShadowOffsetY;
+            io[QStringLiteral("textShadowAlpha")] = it.textShadowAlpha;
+            io[QStringLiteral("textShadowColor")] = QStringLiteral("#000000");
+        }
+
+        const double maxOp = std::clamp(it.opacity / 100.0, 0.0, 1.0);
+        QJsonArray tracks;
+        if (m_animPreset == CgAnimPreset::SlideLeft) {
+            const double offX = static_cast<double>(it.x) - std::max<double>(it.w + 160.0, 400.0);
+            tracks.append(makeTrack(0, QJsonArray{makeKf(0, offX), makeKf(inF, it.x), makeKf(outStart, it.x), makeKf(outEnd, offX)}));
+            tracks.append(makeTrack(4, QJsonArray{makeKf(0, 0.0), makeKf(std::min(6, inF), maxOp), makeKf(outStart, maxOp), makeKf(outEnd, 0.0)}));
+        } else if (m_animPreset == CgAnimPreset::SlideRight) {
+            const double offX = static_cast<double>(it.x) + std::max<double>(1920.0 - it.x + 120.0, 400.0);
+            tracks.append(makeTrack(0, QJsonArray{makeKf(0, offX), makeKf(inF, it.x), makeKf(outStart, it.x), makeKf(outEnd, offX)}));
+            tracks.append(makeTrack(4, QJsonArray{makeKf(0, 0.0), makeKf(std::min(6, inF), maxOp), makeKf(outStart, maxOp), makeKf(outEnd, 0.0)}));
+        } else if (m_animPreset == CgAnimPreset::SlideBottom) {
+            const double offY = static_cast<double>(it.y) + std::max<double>(1080.0 - it.y + 80.0, 200.0);
+            tracks.append(makeTrack(1, QJsonArray{makeKf(0, offY), makeKf(inF, it.y), makeKf(outStart, it.y), makeKf(outEnd, offY)}));
+            tracks.append(makeTrack(4, QJsonArray{makeKf(0, 0.0), makeKf(std::min(6, inF), maxOp), makeKf(outStart, maxOp), makeKf(outEnd, 0.0)}));
+        } else if (m_animPreset == CgAnimPreset::SlideTop) {
+            const double offY = static_cast<double>(it.y) - std::max<double>(it.h + 160.0, 200.0);
+            tracks.append(makeTrack(1, QJsonArray{makeKf(0, offY), makeKf(inF, it.y), makeKf(outStart, it.y), makeKf(outEnd, offY)}));
+            tracks.append(makeTrack(4, QJsonArray{makeKf(0, 0.0), makeKf(std::min(6, inF), maxOp), makeKf(outStart, maxOp), makeKf(outEnd, 0.0)}));
+        } else if (m_animPreset == CgAnimPreset::Fade) {
+            tracks.append(makeTrack(4, QJsonArray{makeKf(0, 0.0), makeKf(inF, maxOp), makeKf(outStart, maxOp), makeKf(outEnd, 0.0)}));
+        } else {
+            tracks.append(makeTrack(4, QJsonArray{makeKf(0, maxOp), makeKf(90, maxOp)}));
+        }
+        io[QStringLiteral("tracks")] = tracks;
+
+        itemsArr.append(io);
+    }
+
+    QJsonObject root;
+    root[QStringLiteral("name")] = m_name;
+    root[QStringLiteral("fps")] = 30.0;
+    root[QStringLiteral("totalFrames")] = 90;
+    root[QStringLiteral("inStopFrame")] = 30;
+    root[QStringLiteral("outStartFrame")] = 60;
+    root[QStringLiteral("hasLoop")] = false;
+    root[QStringLiteral("loopFrame")] = 0;
+    root[QStringLiteral("items")] = itemsArr;
+    return root;
 }

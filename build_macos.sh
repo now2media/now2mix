@@ -91,6 +91,11 @@ for SDK_QT_DYLIB in "$APP_BUNDLE/Contents/Frameworks"/libnow2sdk_qt.*.dylib; do
     done
 done
 
+if [ -d "$SCRIPT_DIR/templates" ]; then
+    mkdir -p "$APP_BUNDLE/Contents/Resources/templates"
+    cp -a "$SCRIPT_DIR/templates"/. "$APP_BUNDLE/Contents/Resources/templates/"
+fi
+
 SIGN_ID="${SIGN_IDENTITY:--}"
 codesign --force --deep --sign "$SIGN_ID" "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"

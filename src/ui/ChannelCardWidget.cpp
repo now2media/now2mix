@@ -279,7 +279,7 @@ void ChannelCardWidget::initPreview() {
 }
 
 void ChannelCardWidget::selectIntoPreview() {
-    if (!m_detached && m_engine && m_strip && m_strip->hasVideo() && !m_channelId.isEmpty()) {
+    if (!m_detached && m_engine && m_strip && m_strip->isSwitcherInput() && !m_channelId.isEmpty()) {
         if (m_engine->previewChannelId() != m_channelId) {
             m_engine->setPreviewChannel(m_channelId);
         }
@@ -732,6 +732,10 @@ void ChannelCardWidget::refreshState() {
     ui->sceneBarWidget->setVisible(!collapsed && isScene);
     ui->liveInfoBarWidget->setVisible(!collapsed && showLiveInfo);
     ui->actionsBarWidget->setVisible(!collapsed);
+    const bool canSwitch = m_strip->isSwitcherInput();
+    ui->btnPreview->setVisible(canSwitch);
+    ui->btnCut->setVisible(canSwitch);
+    ui->btnAuto->setVisible(canSwitch);
     ui->btnAudioSettings->setVisible(m_strip->hasAudio());
     ui->overlayRowWidget->setVisible(!collapsed && overlayAllowed);
     ui->overlaySpacerWidget->setVisible(!collapsed && !overlayAllowed);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(now2mix VERSION 0.1.5 LANGUAGES CXX)
+project(now2mix VERSION 0.1.6 LANGUAGES CXX)
 
 add_compile_definitions(
     APP_VERSION="${PROJECT_VERSION}"
@@ -205,6 +205,7 @@ if(WIN32 OR MINGW OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:now2mix>" "$<TARGET_FILE_DIR:now2mix>/now2mix/"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/icon-mix.png" "$<TARGET_FILE_DIR:now2mix>/now2mix/"
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${SDK_DIR}" "$<TARGET_FILE_DIR:now2mix>/now2mix"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/templates" "$<TARGET_FILE_DIR:now2mix>/now2mix/templates"
             COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:now2mix>/now2mix/header" "$<TARGET_FILE_DIR:now2mix>/now2mix/now2sdk.net.dll" "$<TARGET_FILE_DIR:now2mix>/now2mix/now2sdk_gtk.dll"
         )
         if(WINDEPLOYQT_EXECUTABLE)
@@ -223,9 +224,15 @@ elseif(APPLE)
         INSTALL_RPATH "@executable_path/../Frameworks"
         BUILD_WITH_INSTALL_RPATH TRUE
     )
+    if(EXISTS "${CMAKE_SOURCE_DIR}/templates")
+        add_custom_command(TARGET now2mix POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:now2mix>/Resources/templates"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/templates" "$<TARGET_BUNDLE_CONTENT_DIR:now2mix>/Resources/templates"
+        )
+    endif()
 else()
     # Use RPATH so nested plugin dependencies resolve from the bundle directory
-    target_link_options(now2mix PRIVATE "-Wl,--disable-new-dtags" "-Wl,-rpath-link,$<TARGET_FILE_DIR:Qt${QT_VERSION_MAJOR}::Core>:${SDK_DIR}")
+    target_link_options(now2mix PRIVATE "-Wl,--disable-new-dtags" "-Wl,-rpath-link,${SDK_DIR}:$<TARGET_FILE_DIR:Qt${QT_VERSION_MAJOR}::Core>")
 
     # RPATH settings
     set_target_properties(now2mix PROPERTIES
@@ -258,6 +265,7 @@ else()
     # Linux bundle & optional Win64 build
     add_custom_command(TARGET now2mix POST_BUILD
         COMMAND /bin/bash ${CMAKE_SOURCE_DIR}/deploy_linux_libs.sh $<TARGET_FILE_DIR:now2mix> ${SDK_DIR} ${CMAKE_SOURCE_DIR} $<TARGET_FILE:now2mix> $<TARGET_FILE:now2mix_launcher>
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/templates" "$<TARGET_FILE_DIR:now2mix>/templates"
         COMMAND /bin/bash ${CMAKE_SOURCE_DIR}/build_win64.sh
     )
 

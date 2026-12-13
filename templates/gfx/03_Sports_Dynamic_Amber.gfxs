@@ -1,0 +1,463 @@
+{
+  "name": "Sports Dynamic Amber",
+  "fps": 30.0,
+  "totalFrames": 90,
+  "inStopFrame": 30,
+  "outStartFrame": 60,
+  "hasLoop": false,
+  "loopFrame": 0,
+  "items": [
+    {
+      "id": "b_gold",
+      "name": "Number Block",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 100,
+        "y": 855,
+        "w": 86,
+        "h": 116
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#facc15",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 100,
+      "bgRadius": 0,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 6,
+      "bgShadowAlpha": 45,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": -120.0
+            },
+            {
+              "frame": 14,
+              "value": 100.0
+            },
+            {
+              "frame": 66,
+              "value": 100.0
+            },
+            {
+              "frame": 84,
+              "value": -120.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 855.0
+            },
+            {
+              "frame": 90,
+              "value": 855.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 0.0
+            },
+            {
+              "frame": 6,
+              "value": 1.0
+            },
+            {
+              "frame": 66,
+              "value": 1.0
+            },
+            {
+              "frame": 84,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_top",
+      "name": "Orange Main Bar",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 186,
+        "y": 855,
+        "w": 680,
+        "h": 68
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#ea580c",
+      "bgGradient": 2,
+      "bgGradientColor2": "#f59e0b",
+      "bgAlpha": 100,
+      "bgRadius": 0,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 6,
+      "bgShadowAlpha": 40,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 2,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 4.0
+            },
+            {
+              "frame": 17,
+              "value": 680.0
+            },
+            {
+              "frame": 64,
+              "value": 680.0
+            },
+            {
+              "frame": 83,
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 0.0
+            },
+            {
+              "frame": 6,
+              "value": 1.0
+            },
+            {
+              "frame": 64,
+              "value": 1.0
+            },
+            {
+              "frame": 83,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_bot",
+      "name": "Charcoal Sub Bar",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 186,
+        "y": 923,
+        "w": 560,
+        "h": 48
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#18181b",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 96,
+      "bgRadius": 0,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 2,
+          "keyframes": [
+            {
+              "frame": 5,
+              "value": 4.0
+            },
+            {
+              "frame": 20,
+              "value": 560.0
+            },
+            {
+              "frame": 62,
+              "value": 560.0
+            },
+            {
+              "frame": 81,
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 5,
+              "value": 0.0
+            },
+            {
+              "frame": 9,
+              "value": 1.0
+            },
+            {
+              "frame": 62,
+              "value": 1.0
+            },
+            {
+              "frame": 81,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_num",
+      "name": "Jersey / Tag",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 100,
+        "y": 855,
+        "w": 86,
+        "h": 116
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "10",
+      "font": "Sans Serif",
+      "fontSize": 42,
+      "textColor": "#111827",
+      "hAlign": "Center",
+      "vAlign": "Center",
+      "padding": 2,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 0,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 4,
+              "value": 0.0
+            },
+            {
+              "frame": 15,
+              "value": 1.0
+            },
+            {
+              "frame": 65,
+              "value": 1.0
+            },
+            {
+              "frame": 80,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_title",
+      "name": "Player Name",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 204,
+        "y": 855,
+        "w": 640,
+        "h": 68
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "KEREM DEMIR",
+      "font": "Sans Serif",
+      "fontSize": 36,
+      "textColor": "#ffffff",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 10,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 45,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 5,
+              "value": 120.0
+            },
+            {
+              "frame": 19,
+              "value": 204.0
+            },
+            {
+              "frame": 63,
+              "value": 204.0
+            },
+            {
+              "frame": 79,
+              "value": 120.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 855.0
+            },
+            {
+              "frame": 90,
+              "value": 855.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 5,
+              "value": 0.0
+            },
+            {
+              "frame": 11,
+              "value": 1.0
+            },
+            {
+              "frame": 63,
+              "value": 1.0
+            },
+            {
+              "frame": 79,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_sub",
+      "name": "Team & Position",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 204,
+        "y": 923,
+        "w": 520,
+        "h": 48
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "MIDFIELDER  |  84 GOALS THIS SEASON",
+      "font": "Sans Serif",
+      "fontSize": 19,
+      "textColor": "#fde047",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 10,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 0,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 8,
+              "value": 0.0
+            },
+            {
+              "frame": 22,
+              "value": 1.0
+            },
+            {
+              "frame": 60,
+              "value": 1.0
+            },
+            {
+              "frame": 77,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

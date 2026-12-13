@@ -722,6 +722,7 @@ QPushButton:hover { background-color: #2d3448; color: #ffffff; border-color: #f5
       </property>
       <item>
        <widget class="QPushButton" name="btnPreview">
+        <property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
         <property name="minimumSize"><size><width>40</width><height>24</height></size></property>
         <property name="toolTip"><string>Send to Preview</string></property>
         <property name="styleSheet"><string notr="true">font-size: 10px; font-weight: bold;</string></property>
@@ -730,6 +731,7 @@ QPushButton:hover { background-color: #2d3448; color: #ffffff; border-color: #f5
       </item>
       <item>
        <widget class="QPushButton" name="btnCut">
+        <property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
         <property name="minimumSize"><size><width>40</width><height>24</height></size></property>
         <property name="toolTip"><string>Cut directly to Program</string></property>
         <property name="styleSheet"><string notr="true">font-size: 10px; font-weight: bold;</string></property>
@@ -738,11 +740,28 @@ QPushButton:hover { background-color: #2d3448; color: #ffffff; border-color: #f5
       </item>
       <item>
        <widget class="QPushButton" name="btnAuto">
+        <property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
         <property name="minimumSize"><size><width>44</width><height>24</height></size></property>
         <property name="toolTip"><string>Auto Transition to Program</string></property>
         <property name="styleSheet"><string notr="true">font-size: 10px; font-weight: bold;</string></property>
         <property name="text"><string>AUTO</string></property>
        </widget>
+      </item>
+      <item>
+       <spacer name="actionsSpacer">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeType">
+         <enum>QSizePolicy::Policy::Expanding</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>0</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
       </item>
       <item>
        <widget class="QPushButton" name="btnAudioSettings">

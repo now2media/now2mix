@@ -5,14 +5,14 @@
   <h3>Açık Kaynak Canlı Yayın Mikseri (Switcher), Çok Katmanlı Kompozitör, 16 Kanal Ses Konsolu, Kayıt ve Çoklu Akış (Stream)</h3>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-GPLv3-blue.svg" alt="Lisans: GPLv3"/></a>
-    <img src="https://img.shields.io/badge/Platform-Linux%20x64%20%7C%20Windows%20x64-lightgrey.svg" alt="Platform: Linux x64 | Windows x64"/>
+    <img src="https://img.shields.io/badge/Platform-Linux%20x64%20%7C%20Windows%20x64%20%7C%20macOS-lightgrey.svg" alt="Platform: Linux x64 | Windows x64 | macOS"/>
     <img src="https://img.shields.io/badge/Motor-now2sdk-orange.svg" alt="Motor: now2sdk"/>
     <img src="https://img.shields.io/badge/Aray%C3%BCz-Qt6%20%2F%20OpenGL-41CD52.svg" alt="Arayüz: Qt6 / OpenGL"/>
     <a href="https://github.com/now2media/now2mix/releases/latest"><img src="https://img.shields.io/github/v/release/now2media/now2mix?label=Son%20S%C3%BCr%C3%BCm" alt="Son Sürüm"/></a>
   </p>
 </div>
 
-**now2mix**, **Qt6 / OpenGL** arayüzü ve **[now2sdk](https://sdk.now2media.com)** yayın motoru altyapısıyla geliştirilmiş, **Linux** ve **Windows** için ücretsiz ve açık kaynak canlı yayın yönetim/prodüksiyon (video switcher) yazılımıdır.
+**now2mix**, **Qt6 / OpenGL** arayüzü ve **[now2sdk](https://sdk.now2media.com)** yayın motoru altyapısıyla geliştirilmiş, **Linux**, **Windows** ve **macOS** için ücretsiz ve açık kaynak canlı yayın yönetim/prodüksiyon (video switcher) yazılımıdır.
 
 ![now2mix 3 Monitörlü Stüdyo Kurulumu](now2mix-image/13.png)
 
@@ -26,9 +26,23 @@ GitHub Releases üzerindeki resmi derlenmiş paketler **now2media tarafından li
 |---|---|---|
 | **Linux (x86_64 Taşınabilir Paket)** | `now2mix-linux-x86_64.tar.gz` | [Son Linux Sürümünü İndir](https://github.com/now2media/now2mix/releases/latest) |
 | **Windows (x64 Taşınabilir Paket)** | `now2mix-win64.zip` | [Son Windows Sürümünü İndir](https://github.com/now2media/now2mix/releases/latest) |
+| **macOS (Apple Silicon & Intel)** | `now2mix-macos-arm64.dmg` / `now2mix-macos-x86_64.dmg` | [Son macOS Sürümünü İndir](https://github.com/now2media/now2mix/releases/latest) |
 
 > **Linux hızlı çalıştırma:** Arşivi açın ve klasör içindeki `./now2mix` dosyasını çalıştırın.  
-> **Windows hızlı çalıştırma:** Arşivi açın ve `now2mix.exe` dosyasına çift tıklayın.
+> **Windows hızlı çalıştırma:** Arşivi açın ve `now2mix.exe` dosyasına çift tıklayın.  
+> **macOS hızlı çalıştırma:** `.dmg` dosyasını açıp `now2mix.app` uygulamasını Uygulamalar klasörüne sürükleyin.
+
+---
+
+## 0.1.6 Yenilikleri
+
+- **Özelleştirilebilir Multiview Sekmesi:** Çıkış Ayarları içinde 4/10/20/34 pencere düzeni seçimi, PVW/PGM konum ve yer değiştirme kontrolleri ile her pencere için ayrı kaynak atama özelliği eklendi.
+- **10 Adet Hazır Lower-Third GFX Şablonu:** `templates/gfx/` altında önizleme görselleriyle birlikte birbirinden farklı 10 adet yayın KJ (`.gfxs`) şablonu eklendi ve Linux, Windows ve macOS çıktı paketlerine otomatik kopyalanması sağlandı.
+- **CG Designer ile GFX Düzenleme:** GFX Editor sekmesine eklenen **Edit** butonuyla `.gfxs` grafiklerinin CG Designer üzerinde görsel olarak düzenlenip canlı olarak kanala aktarılması sağlandı.
+- **Tam Ekran Tasarım Pencereleri:** **CG Designer** ve **Mixer Layers** pencereleri için büyütme ve tam ekran desteği açıldı.
+- **Giriş Konumlandırma (PiP) ve Çift Yönlü Merge Geçişi:** Giriş ayarlarına hazır şablonlar, kırpma, kenarlık, köşe yuvarlama ve sürükleyip boyutlandırılabilen canlı önizleme tuvali içeren **Position / PiP** sekmesi ile PiP overlay (veya sahne katmanı) ve tam ekran arasında çift yönlü animasyonlu **Merge** geçişi eklendi.
+- **Ubuntu 22.04 LTS ve Geniş Linux Uyumluluğu:** Linux dağıtım paketleri artık Ubuntu 22.04 LTS (`GLIBC 2.35`) üzerinde sistem GLIBC kütüphaneleri paketlenmeden derleniyor; `.deb` ve taşınabilir paketler Ubuntu 22.04+, Debian 12+, Fedora ve Arch sistemlerde sorunsuz çalışıyor.
+- **KJ ve Çıkış İyileştirmeleri:** KJ (GFX/CG) girişlerinin PVW/PGM switcher hattına gönderilmesi kapatılıp yalnızca DSK/Overlay olarak kullanılması sağlandı; Outputs sekmesindeki başlatma/durdurma ve durum LED'leri sadeleştirildi; Add Input hızlı menü ilk satırı, başlık çubuğu ve çıkışta ayar kaydetme hataları giderildi.
 
 ---
 

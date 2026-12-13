@@ -1,6 +1,6 @@
 🇬🇧 **English** | [🇹🇷 Türkçe Dokümantasyon](README.tr.md)
 <div align="center">
-  <p><strong>Zero-Copy GPU Live Video Mixer & Broadcast Production Switcher for Linux and Windows</strong></p>
+  <p><strong>Zero-Copy GPU Live Video Mixer & Broadcast Production Switcher for Linux, Windows, and macOS</strong></p>
 
   <p>
     <a href="https://github.com/now2media/now2mix/releases"><img src="https://img.shields.io/github/v/release/now2media/now2mix?style=flat-square&color=blue" alt="Latest Release"></a>
@@ -24,14 +24,14 @@
   <h3>Open-Source Live Broadcast Switcher, Compositor, Audio Console, Recorder & Multi-Streamer</h3>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPLv3"/></a>
-    <img src="https://img.shields.io/badge/Platform-Linux%20x64%20%7C%20Windows%20x64-lightgrey.svg" alt="Platform: Linux x64 | Windows x64"/>
+    <img src="https://img.shields.io/badge/Platform-Linux%20x64%20%7C%20Windows%20x64%20%7C%20macOS-lightgrey.svg" alt="Platform: Linux x64 | Windows x64 | macOS"/>
     <img src="https://img.shields.io/badge/Engine-now2sdk-orange.svg" alt="Engine: now2sdk"/>
     <img src="https://img.shields.io/badge/UI-Qt6%20%2F%20OpenGL-41CD52.svg" alt="UI: Qt6 / OpenGL"/>
     <a href="https://github.com/now2media/now2mix/releases/latest"><img src="https://img.shields.io/github/v/release/now2media/now2mix?label=Latest%20Release" alt="Latest Release"/></a>
   </p>
 </div>
 
-**now2mix** is a free, open-source live video production & broadcast switching application built with **Qt6 / OpenGL** and powered by the **[now2sdk](https://sdk.now2media.com)** broadcast engine for **Linux** and **Windows**.
+**now2mix** is a free, open-source live video production & broadcast switching application built with **Qt6 / OpenGL** and powered by the **[now2sdk](https://sdk.now2media.com)** broadcast engine for **Linux**, **Windows**, and **macOS**.
 
 <img width="1960" height="1120" alt="now2mix" src="https://github.com/user-attachments/assets/9691b8c9-0a45-4c56-869a-68c8b1083a34" />
 
@@ -50,9 +50,23 @@ Official precompiled portable builds on GitHub Releases are **officially signed 
 |---|---|---|
 | **Linux (x86_64 Portable Bundle)** | `now2mix-linux-x86_64.tar.gz` | [Download Latest Linux Release](https://github.com/now2media/now2mix/releases/latest) |
 | **Windows (x64 Portable Bundle)** | `now2mix-win64.zip` | [Download Latest Windows Release](https://github.com/now2media/now2mix/releases/latest) |
+| **macOS (Apple Silicon & Intel)** | `now2mix-macos-arm64.dmg` / `now2mix-macos-x86_64.dmg` | [Download Latest macOS Release](https://github.com/now2media/now2mix/releases/latest) |
 
 > **Linux quick launch:** Extract the archive and run `./now2mix` inside the folder.  
-> **Windows quick launch:** Extract the archive and double-click `now2mix.exe`.
+> **Windows quick launch:** Extract the archive and double-click `now2mix.exe`.  
+> **macOS quick launch:** Open the `.dmg` and drag `now2mix.app` to Applications.
+
+---
+
+## What's New in 0.1.6
+
+- **Configurable Multiview Designer:** Added a dedicated Multiview tab in Output Settings with 4/10/20/34-View presets, PVW/PGM screen placement and swap controls, and per-window source routing.
+- **10 Built-in Lower-Third GFX Templates:** Added 10 distinct broadcast Lower-Third `.gfxs` templates with preview thumbnails in `templates/gfx/`, bundled automatically on Linux, Windows, and macOS.
+- **Visual GFX Editing in CG Designer:** Added an **Edit** button inside the GFX Editor tab to open `.gfxs` graphics directly in CG Designer with live sync back to the channel.
+- **Fullscreen Designers:** Enabled maximize and fullscreen modes for **CG Designer** and **Mixer Layers** dialogs.
+- **Input Position / PiP & Bidirectional Merge:** Added a dedicated Position / PiP tab with quick presets, crop, border, corner radius, and an interactive live preview canvas (drag and corner resize), plus smooth bidirectional **Merge** transitions between PiP overlays (or Scene sub-layers) and fullscreen.
+- **Ubuntu 22.04 LTS & Broader Linux Compatibility:** Linux release packages are now built against Ubuntu 22.04 LTS (`GLIBC 2.35`) without bundling host GLIBC libraries so `.deb` and portable bundles run cleanly across Ubuntu 22.04+, Debian 12+, Fedora, and Arch.
+- **Streamlined KJ & Output Workflow:** Restricted GFX and CG (KJ) inputs to overlay/DSK layers (removing PVW/CUT/AUTO clutter), clarified Outputs start/stop controls and red/green status indicators, fixed quick Add Input selection, duplicate title bar painting, and session autosave on exit.
 
 ---
 

@@ -16,10 +16,13 @@
 #undef NOW2SDK_H
 
 #include <QColor>
+#include <QDir>
 #include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QSaveFile>
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
@@ -1287,6 +1290,31 @@ void ChannelStrip::applyCgData(const CgProjectData &data, bool preservePlayhead)
   }
 }
 
+bool ChannelStrip::applyGfxFromCgData(const CgProjectData &data, bool preservePlayhead, bool saveToFile, const QImage &previewImg) {
+  if (m_spec.type != InputType::Gfx || !m_character)
+    return false;
+  const QString keepPath = m_gfxData.filePath();
+  const QJsonObject gfxJson = data.toGfxSequenceJson();
+  if (!m_gfxData.loadFromJson(gfxJson, keepPath))
+    return false;
+  m_spec.emptyGfx = false;
+  m_gfxData.applyToCharacter(m_character, m_masterVf, preservePlayhead);
+  if (saveToFile && !keepPath.isEmpty()) {
+    QSaveFile sf(keepPath);
+    if (!sf.open(QIODevice::WriteOnly | QIODevice::Truncate))
+      return false;
+    const QByteArray bytes = QJsonDocument(gfxJson).toJson(QJsonDocument::Indented);
+    if (sf.write(bytes) != bytes.size() || !sf.commit())
+      return false;
+    if (!previewImg.isNull()) {
+      const QFileInfo fi(keepPath);
+      const QString pngPath = fi.dir().filePath(fi.completeBaseName() + QStringLiteral(".png"));
+      previewImg.save(pngPath, "PNG");
+    }
+  }
+  return true;
+}
+
 int ChannelStrip::currentCgTimerSeconds() const {
   const CgLayerItem *primaryTimer = nullptr;
   for (const auto &it : m_cgData.items()) {
@@ -2475,6 +2503,22 @@ QJsonObject ChannelStrip::toJson() const {
     o["sub_layers"] = layersArr;
   }
 
+  if (supportsOverlayTransform()) {
+    QJsonObject ot;
+    ot["x"] = static_cast<double>(m_overlayTransform.posX);
+    ot["y"] = static_cast<double>(m_overlayTransform.posY);
+    ot["w"] = static_cast<double>(m_overlayTransform.width);
+    ot["h"] = static_cast<double>(m_overlayTransform.height);
+    ot["crop_l"] = static_cast<double>(m_overlayTransform.cropLeft);
+    ot["crop_t"] = static_cast<double>(m_overlayTransform.cropTop);
+    ot["crop_r"] = static_cast<double>(m_overlayTransform.cropRight);
+    ot["crop_b"] = static_cast<double>(m_overlayTransform.cropBottom);
+    ot["border_size"] = m_overlayTransform.borderSize;
+    ot["border_color"] = m_overlayTransform.borderColor;
+    ot["border_radius"] = m_overlayTransform.borderRadius;
+    o["overlay_transform"] = ot;
+  }
+
   o["audio_mode"] = static_cast<int>(m_audioMode);
   o["gain"] = m_userGain;
   o["delay_ms"] = m_userDelayMs;
@@ -2667,6 +2711,23 @@ void ChannelStrip::restoreSettingsFromJson(const QJsonObject &o) {
       sl.zIndex = lo.value("z_index").toInt(1);
       m_subLayers.push_back(sl);
     }
+  }
+
+  if (o.contains("overlay_transform") && o.value("overlay_transform").isObject()) {
+    const QJsonObject ot = o.value("overlay_transform").toObject();
+    m_overlayTransform.posX = std::clamp(static_cast<float>(ot.value("x").toDouble(0.0)), 0.0f, 1.0f);
+    m_overlayTransform.posY = std::clamp(static_cast<float>(ot.value("y").toDouble(0.0)), 0.0f, 1.0f);
+    m_overlayTransform.width = std::clamp(static_cast<float>(ot.value("w").toDouble(1.0)), 0.02f, 1.0f);
+    m_overlayTransform.height = std::clamp(static_cast<float>(ot.value("h").toDouble(1.0)), 0.02f, 1.0f);
+    m_overlayTransform.cropLeft = std::clamp(static_cast<float>(ot.value("crop_l").toDouble(0.0)), 0.0f, 0.9f);
+    m_overlayTransform.cropTop = std::clamp(static_cast<float>(ot.value("crop_t").toDouble(0.0)), 0.0f, 0.9f);
+    m_overlayTransform.cropRight = std::clamp(static_cast<float>(ot.value("crop_r").toDouble(0.0)), 0.0f, 0.9f);
+    m_overlayTransform.cropBottom = std::clamp(static_cast<float>(ot.value("crop_b").toDouble(0.0)), 0.0f, 0.9f);
+    m_overlayTransform.borderSize = std::clamp(ot.value("border_size").toInt(0), 0, 30);
+    m_overlayTransform.borderColor = ot.value("border_color").toString(QStringLiteral("#ffffff"));
+    m_overlayTransform.borderRadius = std::clamp(ot.value("border_radius").toInt(0), 0, 50);
+  } else {
+    m_overlayTransform = OverlayTransform{};
   }
 
   if (o.contains("audio_mode")) {

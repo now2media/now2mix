@@ -265,6 +265,7 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
                   <item><property name="text"><string>Slide Left-&gt;Right</string></property></item>
                   <item><property name="text"><string>Squeeze Left-&gt;Right</string></property></item>
                   <item><property name="text"><string>Stinger Animation</string></property></item>
+                  <item><property name="text"><string>Merge (PiP Zoom)</string></property></item>
                  </widget>
                 </item>
                 <item>

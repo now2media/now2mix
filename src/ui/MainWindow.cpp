@@ -239,7 +239,6 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
     updateWindowTitle();
-    applyFramelessTitleBar(this);
     ui->lblPstFormatInfo->setText(m_engine->masterFormatLabel());
 
     bindSignals();
@@ -389,8 +388,12 @@ void MainWindow::bindSignals() {
     connect(ui->actionAddInputScene, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::MixerScene); });
     connect(ui->actionAddInputMatte, &QAction::triggered, this, [this]() { openAddInputForCategory(InputType::MatteBars); });
     connect(ui->comboQuickAddInput, QOverload<int>::of(&QComboBox::activated), this, [this](int idx) {
-        if (idx <= 0 || !m_engine)
+        if (!m_engine)
             return;
+        if (idx <= 0) {
+            onAddInputClicked();
+            return;
+        }
         ui->comboQuickAddInput->blockSignals(true);
         ui->comboQuickAddInput->setCurrentIndex(0);
         ui->comboQuickAddInput->blockSignals(false);
@@ -1025,8 +1028,8 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     if (m_telemetryTimer) {
         m_telemetryTimer->stop();
     }
-    flushAutoSave(false);
     shutdownAutoSaveWorker();
+    flushAutoSave(false);
     m_isClosing = true;
     if (m_audioSettingsDialog) {
         m_audioSettingsDialog->close();
@@ -2167,6 +2170,7 @@ void MainWindow::onTransitionTypeChanged(int index) {
             }
             break;
         }
+        case 9: m_engine->setTransitionType("merge"); break;
         default: m_engine->setTransitionType("fade"); break;
     }
     scheduleAutoSave();
@@ -3352,7 +3356,7 @@ void MainWindow::onExtOutStatusDropdownClicked() {
                 continue;
             const bool active = m_engine->isExternalOutputSlotActive(i);
             if (!active) {
-                act->setIcon(makeDropdownLedIcon(QColor(0x64, 0x74, 0x8b), false));
+                act->setIcon(makeDropdownLedIcon(QColor(0xef, 0x44, 0x44), false));
                 act->setText(tr("[%1]  %2  -  Offline")
                                  .arg(m_engine->externalOutputSourceLabel(i), m_engine->externalOutputDisplayName(i)));
                 continue;
@@ -3410,6 +3414,8 @@ void MainWindow::syncTransitionControlsFromEngine() {
         idx = 7;
     else if (tt == QLatin1String("stinger"))
         idx = 8;
+    else if (tt == QLatin1String("merge"))
+        idx = 9;
 
     ui->comboTransitionType->blockSignals(true);
     ui->comboTransitionType->setCurrentIndex(idx);
@@ -3488,6 +3494,9 @@ void MainWindow::flushAutoSave(bool onlyIfDirty) {
     settings.setValue(QStringLiteral("transition/duration_ms"), ui->spinTransitionMs->value());
     settings.setValue(QStringLiteral("overlay/smooth_fade"), ui->chkOverlayFade->isChecked());
     settings.setValue(QStringLiteral("session/last_project_path"), m_engine->currentProjectPath());
+    if (!onlyIfDirty) {
+        settings.sync();
+    }
 
     const QByteArray bytes = m_engine->serializeProjectJson();
     if (onlyIfDirty && bytes == m_lastAutoSavedJson)

@@ -1,0 +1,260 @@
+{
+  "name": "Corporate Clean White",
+  "fps": 30.0,
+  "totalFrames": 90,
+  "inStopFrame": 30,
+  "outStartFrame": 60,
+  "hasLoop": false,
+  "loopFrame": 0,
+  "items": [
+    {
+      "id": "b_white",
+      "name": "White Card",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 110,
+        "y": 866,
+        "w": 720,
+        "h": 112
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#ffffff",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 97,
+      "bgRadius": 6,
+      "borderWidth": 1,
+      "borderColor": "#e2e8f0",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0,
+      "bgShadowOffsetY": 8,
+      "bgShadowAlpha": 40,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 0.0
+            },
+            {
+              "frame": 18,
+              "value": 1.0
+            },
+            {
+              "frame": 64,
+              "value": 1.0
+            },
+            {
+              "frame": 84,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_top_accent",
+      "name": "Royal Blue Line",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 110,
+        "y": 866,
+        "w": 720,
+        "h": 6
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#2563eb",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 100,
+      "bgRadius": 0,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 2,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 4.0
+            },
+            {
+              "frame": 20,
+              "value": 720.0
+            },
+            {
+              "frame": 63,
+              "value": 720.0
+            },
+            {
+              "frame": 83,
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 0.0
+            },
+            {
+              "frame": 6,
+              "value": 1.0
+            },
+            {
+              "frame": 63,
+              "value": 1.0
+            },
+            {
+              "frame": 83,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_title",
+      "name": "Speaker Name",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 132,
+        "y": 882,
+        "w": 676,
+        "h": 48
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "Dr. Selin Arslan",
+      "font": "Sans Serif",
+      "fontSize": 33,
+      "textColor": "#0f172a",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 8,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 0,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 5,
+              "value": 0.0
+            },
+            {
+              "frame": 20,
+              "value": 1.0
+            },
+            {
+              "frame": 62,
+              "value": 1.0
+            },
+            {
+              "frame": 80,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_sub",
+      "name": "Role / Organization",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 138,
+        "y": 932,
+        "w": 470,
+        "h": 34
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "Chief Economist  •  Global Summit 2026",
+      "font": "Sans Serif",
+      "fontSize": 18,
+      "textColor": "#ffffff",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 12,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "#1d4ed8",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 100,
+      "bgRadius": 4,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 0,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 8,
+              "value": 0.0
+            },
+            {
+              "frame": 23,
+              "value": 1.0
+            },
+            {
+              "frame": 60,
+              "value": 1.0
+            },
+            {
+              "frame": 78,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

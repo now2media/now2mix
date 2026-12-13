@@ -121,6 +121,9 @@ private:
     void applyStreamRegionSelection(int strIdx, bool clearCustomIfWasPreset);
     void updateStreamTabTitles();
     void initExternalTab();
+    void initMultiviewTab();
+    void rebuildMultiviewCanvas();
+    void openMultiviewSlotMenu(int slotIndex, QPushButton *anchorBtn);
     void populateExtScopeSources();
     void rebuildExtSourceCombo(ExternalOutputType type, int busIdx, const QString &directChId);
     void updateExtSourceExtraVisibility();

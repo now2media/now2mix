@@ -158,6 +158,7 @@ std::vector<GfxTemplateEntry> GfxSequenceData::scanTemplates() {
     const QString appDir = QCoreApplication::applicationDirPath();
     if (!appDir.isEmpty()) {
         roots << QDir(appDir).filePath(QStringLiteral("templates/gfx"));
+        roots << QDir(appDir).filePath(QStringLiteral("../Resources/templates/gfx"));
         roots << QDir(appDir).filePath(QStringLiteral("../share/now2mix/templates/gfx"));
         roots << QDir(appDir).filePath(QStringLiteral("../templates/gfx"));
         roots << QDir(appDir).filePath(QStringLiteral("../../templates/gfx"));

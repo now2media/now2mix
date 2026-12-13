@@ -2,6 +2,18 @@
 
 All notable changes to now2mix are documented in this file.
 
+## [0.1.6]
+
+- Added a dedicated Multiview layout tab in Output Settings with 4/10/20/34-View grids, PVW/PGM position and swap controls, and per-window source assignment.
+- Reorganized the Outputs tab with Start/Stop All in the top bar, per-output Start/Stop under each output's settings, and red/green status LEDs for stopped vs running outputs.
+- Added 10 distinct Lower-Third `.gfxs` broadcast templates with PNG thumbnails in `templates/gfx/` and bundled them across Linux, Windows, and macOS builds.
+- Added an Edit button in the GFX Editor to open and edit `.gfxs` sequences visually inside CG Designer with live sync.
+- Enabled maximize and fullscreen support specifically for CG Designer and Mixer Layers settings dialogs.
+- Restricted GFX and CG (KJ) inputs to overlay/DSK use (excluded from PVW/PGM switching, removed PVW/CUT/AUTO buttons, and right-aligned remaining card controls).
+- Fixed the quick Add Input dropdown top item to open the Add Input dialog, fixed duplicate frameless title bar rendering, fixed autosave flushing on application close, and fixed Linux `libthorvg` `-rpath-link` ordering.
+- Added per-input Position / PiP settings (presets, X/Y/W/H, crop, border, corner radius) with an interactive live preview canvas and bidirectional Merge transition animation (PiP Overlay / Scene sub-layer <-> Fullscreen).
+- Switched Linux release builds to Ubuntu 22.04 LTS (`GLIBC 2.35`) and excluded host GLIBC libraries (`libresolv`, `ld-linux`, `libnss_*`) from bundled packages.
+
 ## [0.1.5]
 
 - Added official macOS support for both Apple Silicon (`arm64`) and Intel (`x86_64`) as 100% self-contained `.app` bundles.

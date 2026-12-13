@@ -1,0 +1,260 @@
+{
+  "name": "Documentary Editorial Gold",
+  "fps": 30.0,
+  "totalFrames": 90,
+  "inStopFrame": 30,
+  "outStartFrame": 60,
+  "hasLoop": false,
+  "loopFrame": 0,
+  "items": [
+    {
+      "id": "b_scrim",
+      "name": "Soft Scrim",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 85,
+        "y": 850,
+        "w": 760,
+        "h": 140
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#000000",
+      "bgGradient": 2,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 52,
+      "bgRadius": 8,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 0.0
+            },
+            {
+              "frame": 20,
+              "value": 1.0
+            },
+            {
+              "frame": 62,
+              "value": 1.0
+            },
+            {
+              "frame": 86,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_rule",
+      "name": "Gold Divider",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 120,
+        "y": 922,
+        "w": 520,
+        "h": 3
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#d4af37",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 100,
+      "bgRadius": 0,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 2,
+          "keyframes": [
+            {
+              "frame": 4,
+              "value": 4.0
+            },
+            {
+              "frame": 22,
+              "value": 520.0
+            },
+            {
+              "frame": 62,
+              "value": 520.0
+            },
+            {
+              "frame": 84,
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 4,
+              "value": 0.0
+            },
+            {
+              "frame": 8,
+              "value": 1.0
+            },
+            {
+              "frame": 62,
+              "value": 1.0
+            },
+            {
+              "frame": 84,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_title",
+      "name": "Main Title",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 120,
+        "y": 866,
+        "w": 700,
+        "h": 52
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "Prof. Leyla Ozturk",
+      "font": "DejaVu Serif",
+      "fontSize": 36,
+      "textColor": "#ffffff",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 4,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2,
+      "textShadowAlpha": 70,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 6,
+              "value": 0.0
+            },
+            {
+              "frame": 22,
+              "value": 1.0
+            },
+            {
+              "frame": 61,
+              "value": 1.0
+            },
+            {
+              "frame": 82,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_sub",
+      "name": "Subtitle",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 120,
+        "y": 932,
+        "w": 700,
+        "h": 40
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "Anatolian Archaeology Institute  —  Ankara",
+      "font": "DejaVu Serif",
+      "fontSize": 21,
+      "textColor": "#e5d3a1",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 4,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2,
+      "textShadowAlpha": 65,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 9,
+              "value": 0.0
+            },
+            {
+              "frame": 25,
+              "value": 1.0
+            },
+            {
+              "frame": 60,
+              "value": 1.0
+            },
+            {
+              "frame": 80,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

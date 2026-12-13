@@ -120,6 +120,7 @@ OutputSettingsDialog::OutputSettingsDialog(BroadcastEngine *engine, int initialT
     initRecordingTab();
     initStreamingTab();
     initExternalTab();
+    initMultiviewTab();
     refreshActionButtons();
 
     ui->outputTabs->setCurrentIndex(std::clamp(initialTab, 0, ui->outputTabs->count() - 1));
@@ -1721,14 +1722,14 @@ void OutputSettingsDialog::updateExtOutputListLabels() {
         const bool running = m_engine->isExternalOutputSlotActive(i);
         const QString srcLabel = m_engine->externalOutputSourceLabel(i);
         const QString disp = m_engine->externalOutputDisplayName(i);
-        const int ledState = running ? 4 : (ec.enabled ? 1 : 0);
+        const int ledState = running ? 4 : 2;
         QString text;
         if (running) {
-            text = QString("%1 [%2] - LIVE").arg(disp, srcLabel);
+            text = QString("%1 [%2]").arg(disp, srcLabel);
         } else if (ec.enabled) {
             text = QString("%1 [%2]").arg(disp, srcLabel);
         } else {
-            text = QString("%1 (Off)").arg(disp);
+            text = QString("%1 (Disabled)").arg(disp);
         }
         if (QListWidgetItem *it = ui->listExtOutputs->item(i)) {
             if (it->text() != text)
@@ -2040,17 +2041,17 @@ void OutputSettingsDialog::refreshActionButtons() {
     ui->btnStartStopStream->setStyleSheet(str ? "QPushButton { background-color: #1d4ed8; color: #ffffff; font-weight: bold; }" : "");
 
     const bool ext = m_engine->isExternalOutputEnabled();
-    ui->btnStartStopExt->setText(ext ? tr("Stop All Outputs") : tr("Start Active Outputs"));
+    ui->btnStartStopExt->setText(ext ? tr("Stop All Outputs") : tr("Start All Outputs"));
     ui->btnStartStopExt->setStyleSheet(ext ? "QPushButton { background-color: #15803d; color: #ffffff; font-weight: bold; }" : "");
 
     if (m_selectedExtIndex >= 0 && m_selectedExtIndex < m_engine->externalOutputCount()) {
         const bool slotLive = m_engine->isExternalOutputSlotActive(m_selectedExtIndex);
         ui->btnStartStopSingleExt->setEnabled(true);
-        ui->btnStartStopSingleExt->setText(slotLive ? tr("Stop Selected") : tr("Start Selected"));
+        ui->btnStartStopSingleExt->setText(slotLive ? tr("Stop Output") : tr("Start Output"));
         ui->btnStartStopSingleExt->setStyleSheet(slotLive ? "QPushButton { background-color: #b91c1c; color: #ffffff; font-weight: bold; }" : "");
     } else {
         ui->btnStartStopSingleExt->setEnabled(false);
-        ui->btnStartStopSingleExt->setText(tr("Start Selected"));
+        ui->btnStartStopSingleExt->setText(tr("Start Output"));
         ui->btnStartStopSingleExt->setStyleSheet(QString());
     }
 }
@@ -2137,4 +2138,275 @@ void OutputSettingsDialog::onStatsTick() {
         ui->lblExtStats->setText(
             tr("Outputs: Idle (%1 active of %2 configured)").arg(enabledCount).arg(m_engine->externalOutputCount()));
     }
+}
+
+void OutputSettingsDialog::initMultiviewTab() {
+    if (!m_engine || !ui->comboMvLayout || !ui->comboMvOrientation)
+        return;
+
+    ui->comboMvLayout->blockSignals(true);
+    ui->comboMvLayout->clear();
+    ui->comboMvLayout->addItem(tr("Auto"), 0);
+    ui->comboMvLayout->addItem(tr("4-View (PVW/PGM + 2)"), 1);
+    ui->comboMvLayout->addItem(tr("10-View (PVW/PGM + 8)"), 2);
+    ui->comboMvLayout->addItem(tr("20-View (PVW/PGM + 18)"), 3);
+    ui->comboMvLayout->addItem(tr("34-View (PVW/PGM + 32)"), 4);
+    const int layIdx = ui->comboMvLayout->findData(m_engine->multiviewBaseCount());
+    ui->comboMvLayout->setCurrentIndex(layIdx >= 0 ? layIdx : 0);
+    ui->comboMvLayout->blockSignals(false);
+
+    ui->comboMvOrientation->blockSignals(true);
+    ui->comboMvOrientation->clear();
+    ui->comboMvOrientation->addItem(tr("PVW / PGM Top"), static_cast<int>(MultiviewOrientation::TOP));
+    ui->comboMvOrientation->addItem(tr("PVW / PGM Bottom"), static_cast<int>(MultiviewOrientation::BOTTOM));
+    ui->comboMvOrientation->addItem(tr("PVW / PGM Left"), static_cast<int>(MultiviewOrientation::LEFT));
+    ui->comboMvOrientation->addItem(tr("PVW / PGM Right"), static_cast<int>(MultiviewOrientation::RIGHT));
+    const int oriIdx = ui->comboMvOrientation->findData(static_cast<int>(m_engine->multiviewOrientation()));
+    ui->comboMvOrientation->setCurrentIndex(oriIdx >= 0 ? oriIdx : 0);
+    ui->comboMvOrientation->blockSignals(false);
+
+    ui->btnMvSwapPvwPgm->blockSignals(true);
+    ui->btnMvSwapPvwPgm->setChecked(m_engine->multiviewSwapPvwPgm());
+    ui->btnMvSwapPvwPgm->blockSignals(false);
+
+    connect(ui->comboMvLayout, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
+        if (!m_engine)
+            return;
+        m_engine->setMultiviewBaseCount(ui->comboMvLayout->currentData().toInt());
+        rebuildMultiviewCanvas();
+    });
+
+    connect(ui->comboMvOrientation, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
+        if (!m_engine)
+            return;
+        const int ori = ui->comboMvOrientation->currentData().toInt();
+        m_engine->setMultiviewOrientation(static_cast<MultiviewOrientation>(std::clamp(ori, 0, 3)));
+        rebuildMultiviewCanvas();
+    });
+
+    connect(ui->btnMvSwapPvwPgm, &QPushButton::toggled, this, [this](bool checked) {
+        if (!m_engine)
+            return;
+        m_engine->setMultiviewSwapPvwPgm(checked);
+        rebuildMultiviewCanvas();
+    });
+
+    connect(ui->btnMvResetAuto, &QPushButton::clicked, this, [this]() {
+        if (!m_engine)
+            return;
+        m_engine->resetMultiviewSlotsToAuto();
+        rebuildMultiviewCanvas();
+    });
+
+    rebuildMultiviewCanvas();
+}
+
+void OutputSettingsDialog::rebuildMultiviewCanvas() {
+    if (!m_engine || !ui->mvCanvasGrid)
+        return;
+
+    while (QLayoutItem *item = ui->mvCanvasGrid->takeAt(0)) {
+        if (QWidget *w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete item;
+    }
+
+    int gridRows = 2;
+    int gridCols = 4;
+    m_engine->multiviewGridDimensions(gridRows, gridCols);
+    const MultiviewOrientation ori = m_engine->multiviewOrientation();
+    const bool swapped = m_engine->multiviewSwapPvwPgm();
+    const bool horiz = (ori == MultiviewOrientation::TOP || ori == MultiviewOrientation::BOTTOM);
+
+    const int totalRows = horiz ? (gridRows * 2) : gridRows;
+    const int totalCols = horiz ? gridCols : (gridCols * 2);
+
+    for (int r = 0; r < 16; ++r)
+        ui->mvCanvasGrid->setRowStretch(r, 0);
+    for (int c = 0; c < 16; ++c)
+        ui->mvCanvasGrid->setColumnStretch(c, 0);
+    for (int r = 0; r < totalRows; ++r)
+        ui->mvCanvasGrid->setRowStretch(r, 1);
+    for (int c = 0; c < totalCols; ++c)
+        ui->mvCanvasGrid->setColumnStretch(c, 1);
+
+    auto makeLargeMonitor = [this](const QString &title, bool isPgm) -> QPushButton * {
+        auto *btn = new QPushButton(ui->frameMvCanvas);
+        btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        btn->setMinimumSize(60, 48);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setText(title + QStringLiteral("\n⇄"));
+        const QString border = isPgm ? QStringLiteral("#dc2626") : QStringLiteral("#16a34a");
+        const QString accent = isPgm ? QStringLiteral("#fca5a5") : QStringLiteral("#86efac");
+        btn->setStyleSheet(QStringLiteral(
+            "QPushButton { background-color: #181c26; color: %1; border: 2px solid %2;"
+            " border-radius: 5px; font-size: 13px; font-weight: bold; }"
+            "QPushButton:hover { background-color: #202634; }").arg(accent, border));
+        btn->setToolTip(tr("Click to swap Preview and Program"));
+        connect(btn, &QPushButton::clicked, this, [this]() {
+            ui->btnMvSwapPvwPgm->toggle();
+        });
+        return btn;
+    };
+
+    const QString firstTitle = swapped ? tr("Program") : tr("Preview");
+    const bool firstIsPgm = swapped;
+    const QString secondTitle = swapped ? tr("Preview") : tr("Program");
+    const bool secondIsPgm = !swapped;
+
+    int smallRowOffset = 0;
+    int smallColOffset = 0;
+    if (ori == MultiviewOrientation::TOP) {
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(firstTitle, firstIsPgm), 0, 0, gridRows, gridCols / 2);
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(secondTitle, secondIsPgm), 0, gridCols / 2, gridRows, gridCols / 2);
+        smallRowOffset = gridRows;
+    } else if (ori == MultiviewOrientation::BOTTOM) {
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(firstTitle, firstIsPgm), gridRows, 0, gridRows, gridCols / 2);
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(secondTitle, secondIsPgm), gridRows, gridCols / 2, gridRows, gridCols / 2);
+    } else if (ori == MultiviewOrientation::LEFT) {
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(firstTitle, firstIsPgm), 0, 0, gridRows / 2, gridCols);
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(secondTitle, secondIsPgm), gridRows / 2, 0, gridRows / 2, gridCols);
+        smallColOffset = gridCols;
+    } else {
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(firstTitle, firstIsPgm), 0, gridCols, gridRows / 2, gridCols);
+        ui->mvCanvasGrid->addWidget(makeLargeMonitor(secondTitle, secondIsPgm), gridRows / 2, gridCols, gridRows / 2, gridCols);
+    }
+
+    std::vector<ChannelStrip *> videoChannels;
+    for (const auto &chPtr : m_engine->channels()) {
+        if (chPtr && chPtr->hasVideo())
+            videoChannels.push_back(chPtr.get());
+    }
+
+    const int maxSlots = gridRows * gridCols;
+    const int fontSize = (maxSlots >= 32) ? 9 : (maxSlots >= 18 ? 10 : 11);
+
+    for (int idx = 0; idx < maxSlots; ++idx) {
+        const int r = idx / gridCols;
+        const int c = idx % gridCols;
+        const QString assigned = m_engine->multiviewSlotSource(idx);
+
+        QString title;
+        QString borderCol = QStringLiteral("#2c3344");
+        QString textCol = QStringLiteral("#e2e8f0");
+
+        if (assigned == QLatin1String("__none__")) {
+            title = tr("Empty");
+            textCol = QStringLiteral("#64748b");
+        } else if (assigned == QLatin1String("__pvw__")) {
+            title = tr("Preview");
+            borderCol = QStringLiteral("#16a34a");
+        } else if (assigned == QLatin1String("__pgm__")) {
+            title = tr("Program");
+            borderCol = QStringLiteral("#dc2626");
+        } else if (assigned.startsWith(QLatin1String("__bus:"))) {
+            const int busIdx = assigned.mid(6).toInt();
+            title = (busIdx >= 0 && busIdx < BroadcastEngine::NUM_OUTPUT_BUSES)
+                        ? m_engine->outputBusName(busIdx)
+                        : tr("Output");
+            borderCol = QStringLiteral("#0284c7");
+        } else if (!assigned.isEmpty() && assigned != QLatin1String("__auto__")) {
+            if (ChannelStrip *ch = m_engine->findChannel(assigned)) {
+                title = ch->name();
+                if (ch->id() == m_engine->programChannelId())
+                    borderCol = QStringLiteral("#dc2626");
+                else if (ch->id() == m_engine->previewChannelId())
+                    borderCol = QStringLiteral("#16a34a");
+            } else {
+                title = tr("Missing");
+                textCol = QStringLiteral("#64748b");
+            }
+        } else {
+            if (idx < static_cast<int>(videoChannels.size())) {
+                ChannelStrip *ch = videoChannels[idx];
+                title = ch->name();
+                if (ch->id() == m_engine->programChannelId())
+                    borderCol = QStringLiteral("#dc2626");
+                else if (ch->id() == m_engine->previewChannelId())
+                    borderCol = QStringLiteral("#16a34a");
+            } else {
+                title = tr("Auto");
+                textCol = QStringLiteral("#64748b");
+            }
+        }
+
+        auto *tile = new QPushButton(ui->frameMvCanvas);
+        tile->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        tile->setMinimumSize(44, (maxSlots >= 32) ? 28 : 38);
+        tile->setCursor(Qt::PointingHandCursor);
+        const QString shortTitle = (title.size() > 16) ? (title.left(15) + QStringLiteral("…")) : title;
+        tile->setText(QString("%1. %2 ▾").arg(idx + 1).arg(shortTitle));
+        tile->setToolTip(tr("Window %1: %2\nClick to change source").arg(idx + 1).arg(title));
+        tile->setStyleSheet(QStringLiteral(
+            "QPushButton { background-color: #161a24; color: %1; border: 1px solid %2;"
+            " border-radius: 4px; font-size: %3px; font-weight: bold; padding: 2px 4px; }"
+            "QPushButton:hover { background-color: #212737; border-color: #38bdf8; }")
+                                .arg(textCol, borderCol)
+                                .arg(fontSize));
+
+        connect(tile, &QPushButton::clicked, this, [this, idx, tile]() {
+            openMultiviewSlotMenu(idx, tile);
+        });
+
+        ui->mvCanvasGrid->addWidget(tile, smallRowOffset + r, smallColOffset + c);
+    }
+
+    ui->lblMvHint->setText(
+        tr("%1-View Layout (PVW + PGM + %2 Windows, %3x%4)  |  Click any window to assign source")
+            .arg(maxSlots + 2)
+            .arg(maxSlots)
+            .arg(gridRows)
+            .arg(gridCols));
+}
+
+void OutputSettingsDialog::openMultiviewSlotMenu(int slotIndex, QPushButton *anchorBtn) {
+    if (!m_engine || !anchorBtn)
+        return;
+
+    const QString current = m_engine->multiviewSlotSource(slotIndex);
+    QMenu menu(this);
+    menu.setStyleSheet(QStringLiteral(
+        "QMenu { background-color: #181a20; border: 1px solid #3f4454; padding: 4px; color: #e4e4e7; font-size: 11px; }"
+        "QMenu::item { padding: 5px 14px; border-radius: 3px; }"
+        "QMenu::item:selected { background-color: #1d4ed8; color: #ffffff; }"
+        "QMenu::separator { height: 1px; background: #2f3340; margin: 4px 6px; }"));
+
+    auto addChoice = [&](const QString &label, const QString &value) {
+        QAction *act = menu.addAction(label);
+        act->setCheckable(true);
+        const bool isAuto = (value.isEmpty() && (current.isEmpty() || current == QLatin1String("__auto__")));
+        act->setChecked(isAuto || current == value);
+        connect(act, &QAction::triggered, this, [this, slotIndex, value]() {
+            if (!m_engine)
+                return;
+            m_engine->setMultiviewSlotSource(slotIndex, value);
+            rebuildMultiviewCanvas();
+        });
+    };
+
+    addChoice(tr("Auto (Default Order)"), QString());
+    addChoice(tr("Empty (Black)"), QStringLiteral("__none__"));
+    menu.addSeparator();
+
+    addChoice(tr("Preview (PVW)"), QStringLiteral("__pvw__"));
+    addChoice(tr("Program (PGM)"), QStringLiteral("__pgm__"));
+    for (int b = 0; b < BroadcastEngine::NUM_OUTPUT_BUSES; ++b) {
+        addChoice(m_engine->outputBusName(b), QStringLiteral("__bus:%1").arg(b));
+    }
+
+    bool addedChannelHeader = false;
+    int chNum = 1;
+    for (const auto &chPtr : m_engine->channels()) {
+        if (!chPtr || !chPtr->hasVideo())
+            continue;
+        if (!addedChannelHeader) {
+            menu.addSeparator();
+            addedChannelHeader = true;
+        }
+        addChoice(QString("%1: %2").arg(chNum++).arg(chPtr->name()), chPtr->id());
+    }
+
+    menu.exec(anchorBtn->mapToGlobal(QPoint(0, anchorBtn->height())));
 }

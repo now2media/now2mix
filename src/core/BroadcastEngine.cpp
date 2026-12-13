@@ -100,10 +100,13 @@ static bool startStreamWithEventPump(LStream *stream) {
 
 static void computeMultiviewGridDimensions(size_t videoCount,
                                            MultiviewOrientation orientation,
+                                           int requestedBaseCount,
                                            int &outBaseCount,
                                            int &outRows,
                                            int &outCols) {
-    if (videoCount <= 8) {
+    if (requestedBaseCount >= 1 && requestedBaseCount <= 4) {
+        outBaseCount = requestedBaseCount;
+    } else if (videoCount <= 8) {
         outBaseCount = 2; // 8 cells (2x4 or 4x2)
     } else if (videoCount <= 18) {
         outBaseCount = 3; // 18 cells (3x6 or 6x3)
@@ -615,7 +618,7 @@ ChannelStrip *BroadcastEngine::addChannel(const InputCreationSpec &spec, const Q
         syncChannelAudioState(ptr);
     }
 
-    if (ptr->hasVideo()) {
+    if (ptr->isSwitcherInput()) {
         if (m_programChannelId.isEmpty()) {
             setProgramChannel(id, false);
         } else if (m_previewChannelId.isEmpty()) {
@@ -679,7 +682,7 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
         if (curIdx > 0) {
             for (int i = curIdx - 1; i >= 0; --i) {
                 ChannelStrip *cand = findChannel(order.at(i));
-                if (cand && cand->id() != channelId && cand->hasVideo()) {
+                if (cand && cand->id() != channelId && cand->isSwitcherInput()) {
                     nextPvwId = cand->id();
                     break;
                 }
@@ -689,7 +692,7 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
             const int startIdx = (curIdx >= 0) ? (curIdx + 1) : 0;
             for (int i = startIdx; i < order.size(); ++i) {
                 ChannelStrip *cand = findChannel(order.at(i));
-                if (cand && cand->id() != channelId && cand->hasVideo()) {
+                if (cand && cand->id() != channelId && cand->isSwitcherInput()) {
                     nextPvwId = cand->id();
                     break;
                 }
@@ -729,13 +732,8 @@ bool BroadcastEngine::removeChannel(const QString &channelId) {
 
     // Detach from multiview
     if (m_multiview) {
-        size_t videoCount = 0;
-        for (const auto &chPtr : m_channels) {
-            if (chPtr && chPtr->hasVideo())
-                ++videoCount;
-        }
-        int mvBase = 2, mvRows = 2, mvCols = 4;
-        computeMultiviewGridDimensions(videoCount, m_mvOrientation, mvBase, mvRows, mvCols);
+        int mvRows = 2, mvCols = 4;
+        multiviewGridDimensions(mvRows, mvCols);
         for (int r = 1; r <= mvRows; ++r) {
             for (int c = 1; c <= mvCols; ++c) {
                 m_multiview->removeGridPos(r, c);
@@ -1045,6 +1043,11 @@ void BroadcastEngine::stopAutoTransitionAnim() {
     if (m_autoTransAnim && m_autoTransAnim->state() == QAbstractAnimation::Running) {
         m_autoTransAnim->stop();
     }
+    for (int i = 0; i < NUM_OUTPUT_BUSES; ++i) {
+        if (m_outputs[i].mixer) {
+            m_outputs[i].mixer->removeLayer("merge_fg");
+        }
+    }
 }
 
 bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputCreationSpec &newSpec) {
@@ -1129,13 +1132,8 @@ bool BroadcastEngine::changeChannelSource(const QString &channelId, const InputC
     if (m_multiview) {
         m_multiview->setPVWSource(nullptr);
         m_multiview->setPGMSource(nullptr);
-        size_t videoCount = 0;
-        for (const auto &chPtr : m_channels) {
-            if (chPtr && chPtr->hasVideo())
-                ++videoCount;
-        }
-        int mvBase = 2, mvRows = 2, mvCols = 4;
-        computeMultiviewGridDimensions(videoCount, m_mvOrientation, mvBase, mvRows, mvCols);
+        int mvRows = 2, mvCols = 4;
+        multiviewGridDimensions(mvRows, mvCols);
         for (int r = 1; r <= mvRows; ++r) {
             for (int c = 1; c <= mvCols; ++c) {
                 m_multiview->removeGridPos(r, c);
@@ -1316,7 +1314,7 @@ void BroadcastEngine::pollLiveDiscovery() {
 
 void BroadcastEngine::setPreviewChannel(const QString &channelId) {
     ChannelStrip *ch = findChannel(channelId);
-    if (ch && !ch->hasVideo())
+    if (ch && !ch->isSwitcherInput())
         return;
     stopAutoTransitionAnim();
     if (m_stingerAnim && m_stingerAnim->state() == QAbstractAnimation::Running) {
@@ -1359,7 +1357,7 @@ void BroadcastEngine::handleProgramTransitionEffects(const QString &oldPgmId, co
 
 void BroadcastEngine::setProgramChannel(const QString &channelId, bool triggerAutomation) {
     ChannelStrip *ch = findChannel(channelId);
-    if (ch && !ch->hasVideo())
+    if (ch && !ch->isSwitcherInput())
         return;
     stopAutoTransitionAnim();
     if (m_stingerAnim && m_stingerAnim->state() == QAbstractAnimation::Running) {
@@ -1448,6 +1446,283 @@ void BroadcastEngine::triggerAutoTransition(double durationMs) {
         return;
     }
 
+    if (m_transitionType == QLatin1String("merge") && m_programChannelId != m_previewChannelId) {
+        const int durMs = std::max(80, static_cast<int>(std::lround(dur)));
+        const videoProps vp = getVideoProps(m_videoFormat.setVideoFormat);
+        const float w = vp.width > 0 ? static_cast<float>(vp.width) : 1920.0f;
+        const float h = vp.height > 0 ? static_cast<float>(vp.height) : 1080.0f;
+        const QString oldPgm = m_programChannelId;
+        const QString newPgm = m_previewChannelId;
+        ChannelStrip *pgmStrip = findChannel(oldPgm);
+        ChannelStrip *pvwStrip = incoming;
+
+        auto startAudioFade = [this, durMs]() {
+            if (!m_transitionAudioActive || !m_audioXfadeAnim)
+                return;
+            m_audioXfadeAnim->stop();
+            m_audioXfadeAnim->setStartValue(0.0);
+            m_audioXfadeAnim->setEndValue(1.0);
+            m_audioXfadeAnim->setDuration(durMs);
+            m_audioXfadeAnim->start();
+        };
+
+        auto isProgBus = [](const OutputMixerEntry &out) {
+            return out.active && out.mixer &&
+                   out.baseMode == OutputVideoSource::ProgramClean;
+        };
+
+        const int ovIdx = findOverlayForChannel(newPgm);
+        if (ovIdx >= 0 && m_overlays[ovIdx].onAir) {
+            const std::string layerId = "ov_" + std::to_string(ovIdx + 1);
+            bool animatedAny = false;
+            for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                auto &out = m_outputs[b];
+                if (!out.active || !out.mixer)
+                    continue;
+                if (out.mixer->getLayer(layerId)) {
+                    out.mixer->updateLayer(layerId, 0.0f, 0.0f, w, h, 255,
+                                           0.0f, 0.0f, 0.0f, 0.0f, durMs);
+                    animatedAny = true;
+                }
+            }
+            if (animatedAny) {
+                startAudioFade();
+                QTimer::singleShot(durMs + 15, this, [this, token, ovIdx, oldPgm, newPgm]() {
+                    if (token != m_transitionToken)
+                        return;
+                    ChannelStrip *newPgmStrip = findChannel(newPgm);
+                    ChannelStrip *oldPgmStrip = findChannel(oldPgm);
+                    m_programChannelId = newPgm;
+                    m_previewChannelId = oldPgm;
+                    if (m_switcher) {
+                        m_switcher->setProgram(newPgmStrip ? newPgmStrip->outputObject() : nullptr);
+                        m_switcher->setPreview(oldPgmStrip ? oldPgmStrip->outputObject() : nullptr);
+                        m_switcher->setTransition(0.0f);
+                    }
+                    m_overlays[ovIdx].onAir = false;
+                    emit dskStateChanged(ovIdx, false);
+                    m_autoTransitionPending = false;
+                    resetTransitionAudioState();
+                    syncAllOutputs(false);
+                    handleProgramTransitionEffects(oldPgm, m_programChannelId);
+                    updateTallyAndAfv();
+                });
+                return;
+            }
+        }
+
+        const int oldOvIdx = findOverlayForChannel(oldPgm);
+        if (oldOvIdx >= 0 && !m_overlays[oldOvIdx].onAir &&
+            pgmStrip && pgmStrip->supportsOverlayTransform() &&
+            pgmStrip->outputObject() && pvwStrip && pvwStrip->outputObject()) {
+            const OverlayTransform &ot = pgmStrip->overlayTransform();
+            const bool isPipRect =
+                (ot.width < 0.995f || ot.height < 0.995f ||
+                 ot.posX > 0.005f || ot.posY > 0.005f ||
+                 ot.cropLeft > 0.005f || ot.cropRight > 0.005f ||
+                 ot.cropTop > 0.005f || ot.cropBottom > 0.005f);
+            if (isPipRect) {
+                LObject *srcObj = pgmStrip->outputObject();
+                const float ox = ot.posX * w;
+                const float ow = std::max(16.0f, ot.width * w);
+                const float oh = std::max(16.0f, ot.height * h);
+                const float oy = h - (ot.posY * h) - oh;
+                const float lSrcW = (srcObj->getWidth() > 0) ? static_cast<float>(srcObj->getWidth()) : w;
+                const float lSrcH = (srcObj->getHeight() > 0) ? static_cast<float>(srcObj->getHeight()) : h;
+                const float cropL = std::clamp(ot.cropLeft, 0.0f, 0.9f) * lSrcW;
+                const float cropR = std::clamp(ot.cropRight, 0.0f, 0.9f) * lSrcW;
+                const float cropT = std::clamp(ot.cropTop, 0.0f, 0.9f) * lSrcH;
+                const float cropB = std::clamp(ot.cropBottom, 0.0f, 0.9f) * lSrcH;
+
+                for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                    auto &out = m_outputs[b];
+                    if (!isProgBus(out))
+                        continue;
+                    LLayerItem *fg = out.mixer->addLayer(
+                        "merge_fg", srcObj, 9, 0.0f, 0.0f, 255, w, h,
+                        0.0f, 0.0f, 0.0f, 0.0f, ot.borderSize,
+                        ot.borderColor.toStdString(), false, 0);
+                    if (fg) {
+                        fg->refCanvasW = static_cast<int>(w);
+                        fg->refCanvasH = static_cast<int>(h);
+                    }
+                    out.mixer->setLayerBorderRadius("merge_fg", 0);
+                }
+                if (m_switcher) {
+                    m_switcher->setProgram(pvwStrip->outputObject());
+                    m_switcher->setTransition(0.0f);
+                }
+                for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                    auto &out = m_outputs[b];
+                    if (!isProgBus(out))
+                        continue;
+                    out.mixer->updateLayer("merge_fg", ox, oy, ow, oh, 255,
+                                           cropT, cropB, cropL, cropR, durMs);
+                    out.mixer->setLayerBorderRadius("merge_fg", ot.borderRadius);
+                }
+                startAudioFade();
+                QTimer::singleShot(durMs + 15, this, [this, token, oldOvIdx, oldPgm, newPgm]() {
+                    if (token != m_transitionToken)
+                        return;
+                    ChannelStrip *newPgmStrip = findChannel(newPgm);
+                    ChannelStrip *oldPgmStrip = findChannel(oldPgm);
+                    m_programChannelId = newPgm;
+                    m_previewChannelId = oldPgm;
+                    if (m_switcher) {
+                        m_switcher->setProgram(newPgmStrip ? newPgmStrip->outputObject() : nullptr);
+                        m_switcher->setPreview(oldPgmStrip ? oldPgmStrip->outputObject() : nullptr);
+                        m_switcher->setTransition(0.0f);
+                    }
+                    m_overlays[oldOvIdx].onAir = true;
+                    emit dskStateChanged(oldOvIdx, true);
+                    syncAllOutputs(false);
+                    for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                        if (m_outputs[b].mixer)
+                            m_outputs[b].mixer->removeLayer("merge_fg");
+                    }
+                    m_autoTransitionPending = false;
+                    resetTransitionAudioState();
+                    handleProgramTransitionEffects(oldPgm, m_programChannelId);
+                    updateTallyAndAfv();
+                });
+                return;
+            }
+        }
+
+        if (pgmStrip && pgmStrip->isScene() && pvwStrip && pvwStrip->outputObject()) {
+            const SceneSubLayer *matchLayer = nullptr;
+            for (const auto &sl : pgmStrip->subLayers()) {
+                if (sl.imagePath.isEmpty() && sl.sourceChannelId == newPgm) {
+                    matchLayer = &sl;
+                    break;
+                }
+            }
+            if (matchLayer) {
+                LObject *srcObj = pvwStrip->outputObject();
+                const float lSrcW = (srcObj->getWidth() > 0) ? static_cast<float>(srcObj->getWidth()) : w;
+                const float lSrcH = (srcObj->getHeight() > 0) ? static_cast<float>(srcObj->getHeight()) : h;
+                const float cropL = std::clamp(matchLayer->cropLeft, 0.0f, 0.9f) * lSrcW;
+                const float cropR = std::clamp(matchLayer->cropRight, 0.0f, 0.9f) * lSrcW;
+                const float cropT = std::clamp(matchLayer->cropTop, 0.0f, 0.9f) * lSrcH;
+                const float cropB = std::clamp(matchLayer->cropBottom, 0.0f, 0.9f) * lSrcH;
+                const float startY = h - matchLayer->posY - matchLayer->height;
+
+                for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                    auto &out = m_outputs[b];
+                    if (!isProgBus(out))
+                        continue;
+                    LLayerItem *fg = out.mixer->addLayer(
+                        "merge_fg", srcObj, 9, matchLayer->posX, startY, 255,
+                        matchLayer->width, matchLayer->height, cropT, cropB, cropL, cropR,
+                        matchLayer->borderSize, matchLayer->borderColor.toStdString(), false, 0);
+                    if (fg) {
+                        fg->refCanvasW = static_cast<int>(w);
+                        fg->refCanvasH = static_cast<int>(h);
+                    }
+                    out.mixer->setLayerBorderRadius("merge_fg", matchLayer->borderRadius);
+                    out.mixer->updateLayer("merge_fg", 0.0f, 0.0f, w, h, 255,
+                                           0.0f, 0.0f, 0.0f, 0.0f, durMs);
+                }
+                startAudioFade();
+                QTimer::singleShot(durMs + 15, this, [this, token, oldPgm, newPgm]() {
+                    if (token != m_transitionToken)
+                        return;
+                    ChannelStrip *newPgmStrip = findChannel(newPgm);
+                    ChannelStrip *oldPgmStrip = findChannel(oldPgm);
+                    m_programChannelId = newPgm;
+                    m_previewChannelId = oldPgm;
+                    if (m_switcher) {
+                        m_switcher->setProgram(newPgmStrip ? newPgmStrip->outputObject() : nullptr);
+                        m_switcher->setPreview(oldPgmStrip ? oldPgmStrip->outputObject() : nullptr);
+                        m_switcher->setTransition(0.0f);
+                    }
+                    for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                        if (m_outputs[b].mixer)
+                            m_outputs[b].mixer->removeLayer("merge_fg");
+                    }
+                    m_autoTransitionPending = false;
+                    resetTransitionAudioState();
+                    syncAllOutputs(false);
+                    handleProgramTransitionEffects(oldPgm, m_programChannelId);
+                    updateTallyAndAfv();
+                });
+                return;
+            }
+        }
+
+        if (pvwStrip && pvwStrip->isScene() && pgmStrip && pgmStrip->outputObject()) {
+            const SceneSubLayer *matchLayer = nullptr;
+            for (const auto &sl : pvwStrip->subLayers()) {
+                if (sl.imagePath.isEmpty() && sl.sourceChannelId == oldPgm) {
+                    matchLayer = &sl;
+                    break;
+                }
+            }
+            if (matchLayer) {
+                LObject *srcObj = pgmStrip->outputObject();
+                const float lSrcW = (srcObj->getWidth() > 0) ? static_cast<float>(srcObj->getWidth()) : w;
+                const float lSrcH = (srcObj->getHeight() > 0) ? static_cast<float>(srcObj->getHeight()) : h;
+                const float cropL = std::clamp(matchLayer->cropLeft, 0.0f, 0.9f) * lSrcW;
+                const float cropR = std::clamp(matchLayer->cropRight, 0.0f, 0.9f) * lSrcW;
+                const float cropT = std::clamp(matchLayer->cropTop, 0.0f, 0.9f) * lSrcH;
+                const float cropB = std::clamp(matchLayer->cropBottom, 0.0f, 0.9f) * lSrcH;
+                const float targetY = h - matchLayer->posY - matchLayer->height;
+
+                for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                    auto &out = m_outputs[b];
+                    if (!isProgBus(out))
+                        continue;
+                    LLayerItem *fg = out.mixer->addLayer(
+                        "merge_fg", srcObj, 9, 0.0f, 0.0f, 255, w, h,
+                        0.0f, 0.0f, 0.0f, 0.0f, matchLayer->borderSize,
+                        matchLayer->borderColor.toStdString(), false, 0);
+                    if (fg) {
+                        fg->refCanvasW = static_cast<int>(w);
+                        fg->refCanvasH = static_cast<int>(h);
+                    }
+                    out.mixer->setLayerBorderRadius("merge_fg", 0);
+                }
+                if (m_switcher) {
+                    m_switcher->setProgram(pvwStrip->outputObject());
+                    m_switcher->setTransition(0.0f);
+                }
+                for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                    auto &out = m_outputs[b];
+                    if (!isProgBus(out))
+                        continue;
+                    out.mixer->updateLayer("merge_fg", matchLayer->posX, targetY,
+                                           matchLayer->width, matchLayer->height, 255,
+                                           cropT, cropB, cropL, cropR, durMs);
+                    out.mixer->setLayerBorderRadius("merge_fg", matchLayer->borderRadius);
+                }
+                startAudioFade();
+                QTimer::singleShot(durMs + 15, this, [this, token, oldPgm, newPgm]() {
+                    if (token != m_transitionToken)
+                        return;
+                    ChannelStrip *newPgmStrip = findChannel(newPgm);
+                    ChannelStrip *oldPgmStrip = findChannel(oldPgm);
+                    m_programChannelId = newPgm;
+                    m_previewChannelId = oldPgm;
+                    if (m_switcher) {
+                        m_switcher->setProgram(newPgmStrip ? newPgmStrip->outputObject() : nullptr);
+                        m_switcher->setPreview(oldPgmStrip ? oldPgmStrip->outputObject() : nullptr);
+                        m_switcher->setTransition(0.0f);
+                    }
+                    for (int b = 0; b < NUM_OUTPUT_BUSES; ++b) {
+                        if (m_outputs[b].mixer)
+                            m_outputs[b].mixer->removeLayer("merge_fg");
+                    }
+                    m_autoTransitionPending = false;
+                    resetTransitionAudioState();
+                    syncAllOutputs(false);
+                    handleProgramTransitionEffects(oldPgm, m_programChannelId);
+                    updateTallyAndAfv();
+                });
+                return;
+            }
+        }
+    }
+
     m_autoTransActiveToken = token;
     m_autoTransAnim->stop();
     m_autoTransAnim->setStartValue(0.0);
@@ -1490,7 +1765,8 @@ void BroadcastEngine::setTBarProgress(float progress01) {
 void BroadcastEngine::setTransitionType(const QString &type, const QString &arg) {
     m_transitionType = type;
     if (m_switcher) {
-        m_switcher->setTransitionType(type.toStdString(), arg.toStdString());
+        const QString engineType = (type == QLatin1String("merge")) ? QStringLiteral("fade") : type;
+        m_switcher->setTransitionType(engineType.toStdString(), arg.toStdString());
     }
 }
 
@@ -1889,19 +2165,54 @@ void BroadcastEngine::syncSingleOutputMixer(int index, bool animateOverlays) {
 
         const int targetAlpha = slot.onAir ? slot.alpha : 0;
         const bool useFade = animateOverlays && !slot.nativeGfxAnim && slot.rateMs > 0;
+        ChannelStrip *fillStrip = findChannel(slot.sourceId);
+
+        float ox = 0.0f;
+        float oy = 0.0f;
+        float ow = w;
+        float oh = h;
+        float cropPxT = 0.0f;
+        float cropPxB = 0.0f;
+        float cropPxL = 0.0f;
+        float cropPxR = 0.0f;
+        int borderSize = 0;
+        std::string borderColor = "#ffffff";
+        int borderRadius = 0;
+
+        if (fillStrip && fillStrip->supportsOverlayTransform()) {
+            const OverlayTransform &ot = fillStrip->overlayTransform();
+            ox = ot.posX * w;
+            ow = std::max(16.0f, ot.width * w);
+            oh = std::max(16.0f, ot.height * h);
+            oy = h - (ot.posY * h) - oh;
+            const float lSrcW = (slot.fillObject->getWidth() > 0) ? static_cast<float>(slot.fillObject->getWidth()) : w;
+            const float lSrcH = (slot.fillObject->getHeight() > 0) ? static_cast<float>(slot.fillObject->getHeight()) : h;
+            cropPxL = std::clamp(ot.cropLeft, 0.0f, 0.9f) * lSrcW;
+            cropPxR = std::clamp(ot.cropRight, 0.0f, 0.9f) * lSrcW;
+            cropPxT = std::clamp(ot.cropTop, 0.0f, 0.9f) * lSrcH;
+            cropPxB = std::clamp(ot.cropBottom, 0.0f, 0.9f) * lSrcH;
+            borderSize = ot.borderSize;
+            borderColor = ot.borderColor.toStdString();
+            borderRadius = ot.borderRadius;
+        }
+
         LLayerItem *existing = out.mixer->getLayer(layerId);
-        if (existing && (existing->pObj != slot.fillObject || existing->pKeyObj != slot.keyObject)) {
+        if (existing && (existing->pObj != slot.fillObject || existing->pKeyObj != slot.keyObject ||
+                         (!slot.keyObject && existing->borderColor != borderColor))) {
             out.mixer->removeLayer(layerId);
             existing = nullptr;
         }
 
         if (!existing) {
             if (slot.keyObject) {
-                existing = out.mixer->addDSK(layerId, slot.fillObject, slot.keyObject, 10 + i, 0.0f, 0.0f,
-                                           useFade ? 0 : targetAlpha, w, h);
+                existing = out.mixer->addDSK(layerId, slot.fillObject, slot.keyObject, 10 + i, ox, oy,
+                                           useFade ? 0 : targetAlpha, ow, oh);
             } else {
-                existing = out.mixer->addLayer(layerId, slot.fillObject, 10 + i, 0.0f, 0.0f,
-                                             useFade ? 0 : targetAlpha, w, h, false, 0);
+                existing = out.mixer->addLayer(layerId, slot.fillObject, 10 + i, ox, oy,
+                                             useFade ? 0 : targetAlpha, ow, oh,
+                                             cropPxT, cropPxB, cropPxL, cropPxR,
+                                             borderSize, borderColor, false, 0);
+                out.mixer->setLayerBorderRadius(layerId, borderRadius);
             }
             if (existing) {
                 existing->refCanvasW = static_cast<int>(w);
@@ -1910,11 +2221,18 @@ void BroadcastEngine::syncSingleOutputMixer(int index, bool animateOverlays) {
             }
         } else {
             existing->show = true;
+            existing->borderSize = borderSize;
+            if (!slot.keyObject) {
+                out.mixer->setLayerBorderRadius(layerId, borderRadius);
+            }
         }
 
         if (useFade) {
-            out.mixer->updateLayer(layerId, 0.0f, 0.0f, w, h, targetAlpha, slot.rateMs);
+            out.mixer->updateLayer(layerId, ox, oy, ow, oh, targetAlpha,
+                                   cropPxT, cropPxB, cropPxL, cropPxR, slot.rateMs);
         } else if (existing) {
+            out.mixer->updateLayer(layerId, ox, oy, ow, oh, targetAlpha,
+                                   cropPxT, cropPxB, cropPxL, cropPxR, 0);
             existing->animating = false;
             existing->alpha = targetAlpha;
             existing->show = (targetAlpha > 0);
@@ -2364,40 +2682,53 @@ void BroadcastEngine::toggleChannelAudioPreview(const QString &channelId) {
 }
 
 void BroadcastEngine::updateTallyAndAfv() {
-    size_t videoCount = 0;
-    for (const auto &chPtr : m_channels) {
-        if (chPtr && chPtr->hasVideo())
-            ++videoCount;
-    }
-    int mvBase = 2, mvRows = 2, mvCols = 4;
-    computeMultiviewGridDimensions(videoCount, m_mvOrientation, mvBase, mvRows, mvCols);
-    const size_t maxMvCells = static_cast<size_t>(mvRows * mvCols);
-
-    size_t mvIdx = 0;
+    std::vector<ChannelStrip *> videoChannels;
+    videoChannels.reserve(m_channels.size());
     for (size_t i = 0; i < m_channels.size(); ++i) {
         ChannelStrip *ch = m_channels[i].get();
         const bool onPgm = (ch->id() == m_programChannelId);
         const bool onPvw = (ch->id() == m_previewChannelId);
         ch->updateTally(onPgm, onPvw);
         syncChannelAudioState(ch);
-
-        if (ch->hasVideo()) {
-            if (m_multiview && mvIdx < maxMvCells && mvCols > 0) {
-                const int row = static_cast<int>(mvIdx / static_cast<size_t>(mvCols)) + 1;
-                const int col = static_cast<int>(mvIdx % static_cast<size_t>(mvCols)) + 1;
-                if (onPgm)
-                    m_multiview->setGridPGM(row, col);
-                else if (onPvw)
-                    m_multiview->setGridPVW(row, col);
-                else
-                    m_multiview->clearTally(row, col);
-            }
-            ++mvIdx;
-        }
+        if (ch->hasVideo())
+            videoChannels.push_back(ch);
     }
+
     if (m_multiview) {
-        m_multiview->setPVWSource(presetPreviewSource());
-        m_multiview->setPGMSource(programDirtySource());
+        int mvRows = 2, mvCols = 4;
+        multiviewGridDimensions(mvRows, mvCols);
+        const size_t maxMvCells = static_cast<size_t>(mvRows * mvCols);
+        for (size_t mvIdx = 0; mvIdx < maxMvCells && mvCols > 0; ++mvIdx) {
+            const int row = static_cast<int>(mvIdx / static_cast<size_t>(mvCols)) + 1;
+            const int col = static_cast<int>(mvIdx % static_cast<size_t>(mvCols)) + 1;
+            const QString assigned = multiviewSlotSource(static_cast<int>(mvIdx));
+            QString tallyId;
+            if (assigned.isEmpty() || assigned == QLatin1String("__auto__")) {
+                if (mvIdx < videoChannels.size())
+                    tallyId = videoChannels[mvIdx]->id();
+            } else if (assigned == QLatin1String("__pgm__")) {
+                m_multiview->setGridPGM(row, col);
+                continue;
+            } else if (assigned == QLatin1String("__pvw__")) {
+                m_multiview->setGridPVW(row, col);
+                continue;
+            } else if (!assigned.startsWith(QLatin1String("__"))) {
+                tallyId = assigned;
+            }
+            if (!tallyId.isEmpty() && tallyId == m_programChannelId)
+                m_multiview->setGridPGM(row, col);
+            else if (!tallyId.isEmpty() && tallyId == m_previewChannelId)
+                m_multiview->setGridPVW(row, col);
+            else
+                m_multiview->clearTally(row, col);
+        }
+        if (m_mvSwapPvwPgm) {
+            m_multiview->setPVWSource(programDirtySource());
+            m_multiview->setPGMSource(presetPreviewSource());
+        } else {
+            m_multiview->setPVWSource(presetPreviewSource());
+            m_multiview->setPGMSource(programDirtySource());
+        }
     }
     if (ChannelStrip *pvwStrip = findChannel(m_previewChannelId)) {
         if (LObject *pvwObj = pvwStrip->outputObject()) {
@@ -3832,40 +4163,135 @@ void BroadcastEngine::setMultiviewOrientation(MultiviewOrientation orientation) 
     rebuildMultiviewLayout();
 }
 
-void BroadcastEngine::rebuildMultiviewLayout() {
-    if (!m_multiview)
-        return;
+void BroadcastEngine::setMultiviewBaseCount(int baseCount) {
+    m_mvBaseCount = std::clamp(baseCount, 0, 4);
+    rebuildMultiviewLayout();
+}
 
+int BroadcastEngine::effectiveMultiviewBaseCount() const {
+    size_t videoCount = 0;
+    for (const auto &chPtr : m_channels) {
+        if (chPtr && chPtr->hasVideo())
+            ++videoCount;
+    }
+    int baseCount = 2, rows = 2, cols = 4;
+    computeMultiviewGridDimensions(videoCount, m_mvOrientation, m_mvBaseCount, baseCount, rows, cols);
+    return baseCount;
+}
+
+void BroadcastEngine::multiviewGridDimensions(int &outRows, int &outCols) const {
     size_t videoCount = 0;
     for (const auto &chPtr : m_channels) {
         if (chPtr && chPtr->hasVideo())
             ++videoCount;
     }
     int baseCount = 2;
+    computeMultiviewGridDimensions(videoCount, m_mvOrientation, m_mvBaseCount, baseCount, outRows, outCols);
+}
+
+void BroadcastEngine::setMultiviewSwapPvwPgm(bool swap) {
+    m_mvSwapPvwPgm = swap;
+    rebuildMultiviewLayout();
+}
+
+QString BroadcastEngine::multiviewSlotSource(int slotIndex) const {
+    if (slotIndex < 0 || slotIndex >= m_mvSlotAssignments.size())
+        return QString();
+    return m_mvSlotAssignments.at(slotIndex);
+}
+
+void BroadcastEngine::setMultiviewSlotSource(int slotIndex, const QString &sourceId) {
+    if (slotIndex < 0 || slotIndex >= 64)
+        return;
+    while (m_mvSlotAssignments.size() <= slotIndex)
+        m_mvSlotAssignments.append(QString());
+    m_mvSlotAssignments[slotIndex] = (sourceId == QLatin1String("__auto__")) ? QString() : sourceId;
+    rebuildMultiviewLayout();
+}
+
+void BroadcastEngine::resetMultiviewSlotsToAuto() {
+    m_mvSlotAssignments.clear();
+    rebuildMultiviewLayout();
+}
+
+void BroadcastEngine::rebuildMultiviewLayout() {
+    if (!m_multiview)
+        return;
+
+    std::vector<ChannelStrip *> videoChannels;
+    videoChannels.reserve(m_channels.size());
+    for (const auto &chPtr : m_channels) {
+        if (chPtr && chPtr->hasVideo())
+            videoChannels.push_back(chPtr.get());
+    }
+
+    int baseCount = 2;
     int gridRows = 2;
     int gridCols = 4;
-    computeMultiviewGridDimensions(videoCount, m_mvOrientation, baseCount, gridRows, gridCols);
+    computeMultiviewGridDimensions(videoChannels.size(), m_mvOrientation, m_mvBaseCount, baseCount, gridRows, gridCols);
     const size_t maxCells = static_cast<size_t>(gridRows * gridCols);
 
     m_multiview->setupGrid(m_mvOrientation, baseCount);
-    m_multiview->setPVWSource(presetPreviewSource());
-    m_multiview->setPGMSource(programDirtySource());
+    if (m_mvSwapPvwPgm) {
+        m_multiview->setPVWSource(programDirtySource());
+        m_multiview->setPGMSource(presetPreviewSource());
+        m_multiview->setGridName("PVW", "PGM");
+        m_multiview->setGridName("PGM", "PVW");
+    } else {
+        m_multiview->setPVWSource(presetPreviewSource());
+        m_multiview->setPGMSource(programDirtySource());
+        m_multiview->setGridName("PVW", "PVW");
+        m_multiview->setGridName("PGM", "PGM");
+    }
 
-    size_t mvIdx = 0;
-    for (const auto &chPtr : m_channels) {
-        ChannelStrip *ch = chPtr.get();
-        if (!ch->hasVideo())
-            continue;
-        if (mvIdx >= maxCells || gridCols <= 0)
-            break;
+    for (size_t mvIdx = 0; mvIdx < maxCells && gridCols > 0; ++mvIdx) {
         const int row = static_cast<int>(mvIdx / static_cast<size_t>(gridCols)) + 1;
         const int col = static_cast<int>(mvIdx % static_cast<size_t>(gridCols)) + 1;
-        m_multiview->setGridPos(ch->outputObject(), row, col, 0, ch->name().toStdString());
-        if (ch->id() == m_programChannelId)
+        const QString assigned = multiviewSlotSource(static_cast<int>(mvIdx));
+
+        LObject *obj = nullptr;
+        QString label;
+        QString tallyId;
+
+        if (assigned == QLatin1String("__none__")) {
+            continue;
+        } else if (assigned == QLatin1String("__pvw__")) {
+            obj = presetPreviewSource();
+            label = tr("Preview");
+        } else if (assigned == QLatin1String("__pgm__")) {
+            obj = programDirtySource();
+            label = tr("Program");
+        } else if (assigned.startsWith(QLatin1String("__bus:"))) {
+            const int busIdx = assigned.mid(6).toInt();
+            if (busIdx >= 0 && busIdx < NUM_OUTPUT_BUSES) {
+                obj = outputMixer(busIdx);
+                label = m_outputs[busIdx].name;
+            }
+        } else if (!assigned.isEmpty() && assigned != QLatin1String("__auto__")) {
+            if (ChannelStrip *ch = findChannel(assigned)) {
+                if (ch->hasVideo()) {
+                    obj = ch->outputObject();
+                    label = ch->name();
+                    tallyId = ch->id();
+                }
+            }
+        } else {
+            if (mvIdx < videoChannels.size()) {
+                ChannelStrip *ch = videoChannels[mvIdx];
+                obj = ch->outputObject();
+                label = ch->name();
+                tallyId = ch->id();
+            }
+        }
+
+        if (!obj)
+            continue;
+
+        m_multiview->setGridPos(obj, row, col, 0, label.toStdString());
+        if (assigned == QLatin1String("__pgm__") || (!tallyId.isEmpty() && tallyId == m_programChannelId))
             m_multiview->setGridPGM(row, col);
-        else if (ch->id() == m_previewChannelId)
+        else if (assigned == QLatin1String("__pvw__") || (!tallyId.isEmpty() && tallyId == m_previewChannelId))
             m_multiview->setGridPVW(row, col);
-        ++mvIdx;
     }
 }
 
@@ -3929,6 +4355,9 @@ void BroadcastEngine::newProject() {
     }
     syncAllOutputs(false);
     m_multiview.reset();
+    m_mvBaseCount = 0;
+    m_mvSwapPvwPgm = false;
+    m_mvSlotAssignments.clear();
 
     m_soloPreviewChannelId.clear();
     for (const auto &ch : m_channels) {
@@ -3997,6 +4426,13 @@ QByteArray BroadcastEngine::serializeProjectJson() const {
     root["overlay_duration_ms"] = m_overlayDurationMs;
     root["transition_type"] = m_transitionType;
     root["multiview_orientation"] = static_cast<int>(m_mvOrientation);
+    root["multiview_base_count"] = m_mvBaseCount;
+    root["multiview_swap_pvw_pgm"] = m_mvSwapPvwPgm;
+    QJsonArray mvSlotsArr;
+    for (const QString &slotSrc : m_mvSlotAssignments) {
+        mvSlotsArr.append(slotSrc);
+    }
+    root["multiview_slots"] = mvSlotsArr;
     root["preview_channel"] = m_previewChannelId;
     root["program_channel"] = m_programChannelId;
 
@@ -4211,7 +4647,15 @@ bool BroadcastEngine::loadProjectInternal(const QString &filePath, bool updateCu
     }
     if (root.contains("multiview_orientation")) {
         const int mvOri = std::clamp(root.value("multiview_orientation").toInt(0), 0, 3);
-        setMultiviewOrientation(static_cast<MultiviewOrientation>(mvOri));
+        m_mvOrientation = static_cast<MultiviewOrientation>(mvOri);
+    }
+    m_mvBaseCount = std::clamp(root.value("multiview_base_count").toInt(0), 0, 4);
+    m_mvSwapPvwPgm = root.value("multiview_swap_pvw_pgm").toBool(false);
+    m_mvSlotAssignments.clear();
+    if (root.contains("multiview_slots") && root.value("multiview_slots").isArray()) {
+        for (const QJsonValue &sv : root.value("multiview_slots").toArray()) {
+            m_mvSlotAssignments.append(sv.toString());
+        }
     }
 
     const QJsonArray chArr = root.value("channels").toArray();

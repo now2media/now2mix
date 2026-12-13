@@ -13,6 +13,8 @@
 #include "LCharacter.h"
 #include "LFormat.h"
 
+class GfxSequenceData;
+
 enum class CgItemType {
     Box = 0,
     Text = 1,
@@ -125,6 +127,9 @@ public:
 
     QJsonObject toManifestJson() const;
     bool loadFromManifestJson(const QJsonObject &root);
+
+    static CgProjectData fromGfxSequence(const GfxSequenceData &gfx);
+    QJsonObject toGfxSequenceJson() const;
 
     // Import an external image file into the self-contained package asset map & cache
     QString importImageAsset(const QString &sourceImagePath);

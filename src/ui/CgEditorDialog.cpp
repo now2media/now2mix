@@ -96,10 +96,23 @@ CgEditorDialog::CgEditorDialog(BroadcastEngine *engine, ChannelStrip *strip, QWi
       m_previewRebuildTimer(new QTimer(this)),
       m_liveSyncTimer(new QTimer(this)) {
     ui->setupUi(this);
+    setWindowFlags(Qt::Window |
+                   Qt::WindowTitleHint |
+                   Qt::WindowSystemMenuHint |
+                   Qt::WindowMinimizeButtonHint |
+                   Qt::WindowMaximizeButtonHint |
+                   Qt::WindowFullscreenButtonHint |
+                   Qt::WindowCloseButtonHint);
+    setSizeGripEnabled(true);
 
     setWindowTitle(tr("CG Designer"));
     if (m_strip) {
-        m_working = m_strip->cgData();
+        if (m_strip->isGfx()) {
+            m_working = CgProjectData::fromGfxSequence(m_strip->gfxData());
+            ui->btnSavePackage->setText(tr("Save .gfxs"));
+        } else {
+            m_working = m_strip->cgData();
+        }
     }
     if (m_engine && m_engine->videoFormat().width > 0 && m_engine->videoFormat().height > 0) {
         if (m_working.items().empty()) {
@@ -853,6 +866,15 @@ void CgEditorDialog::onLoadPackageClicked() {
 }
 
 void CgEditorDialog::onSavePackageClicked() {
+    if (m_strip && m_strip->isGfx() && !m_strip->gfxData().filePath().isEmpty()) {
+        if (!m_strip->applyGfxFromCgData(m_working, true, true, buildPackageThumbnailImage())) {
+            QMessageBox::warning(this, tr("Save .gfxs"), tr("Failed to save .gfxs template file."));
+            return;
+        }
+        emit cgModified();
+        return;
+    }
+
     const QString suggestedName = m_working.name().trimmed().isEmpty()
                                       ? QStringLiteral("custom_cg.n2mcg")
                                       : (m_working.name().trimmed() + QStringLiteral(".n2mcg"));
@@ -884,6 +906,18 @@ void CgEditorDialog::onSavePackageClicked() {
 }
 
 void CgEditorDialog::onApplyToChannelClicked() {
+    if (m_strip && m_strip->isGfx()) {
+        if (!m_strip->gfxData().filePath().isEmpty()) {
+            if (!m_strip->applyGfxFromCgData(m_working, true, true, buildPackageThumbnailImage())) {
+                QMessageBox::warning(this, tr("Save .gfxs"), tr("Failed to save .gfxs template file."));
+                return;
+            }
+        } else {
+            m_strip->applyGfxFromCgData(m_working, true, false);
+        }
+        emit cgModified();
+        return;
+    }
     pushWorkingDataToChannel();
 }
 
@@ -934,12 +968,17 @@ void CgEditorDialog::scheduleChannelLiveSync() {
 }
 
 void CgEditorDialog::pushWorkingDataToChannel() {
-    if (!m_strip || !m_strip->isCg())
+    if (!m_strip)
         return;
-    m_working.setPreviewImage(buildPackageThumbnailImage());
-    m_strip->applyCgData(m_working, true);
-    updateTimerControlButtons();
-    emit cgModified();
+    if (m_strip->isCg()) {
+        m_working.setPreviewImage(buildPackageThumbnailImage());
+        m_strip->applyCgData(m_working, true);
+        updateTimerControlButtons();
+        emit cgModified();
+    } else if (m_strip->isGfx()) {
+        m_strip->applyGfxFromCgData(m_working, true);
+        emit cgModified();
+    }
 }
 
 void CgEditorDialog::pollPreviewFrame() {

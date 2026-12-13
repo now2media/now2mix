@@ -1,0 +1,375 @@
+{
+  "name": "Two-Tone Stacked Teal",
+  "fps": 30.0,
+  "totalFrames": 90,
+  "inStopFrame": 30,
+  "outStartFrame": 60,
+  "hasLoop": false,
+  "loopFrame": 0,
+  "items": [
+    {
+      "id": "b_top",
+      "name": "Teal Name Plate",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 105,
+        "y": 854,
+        "w": 480,
+        "h": 56
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#0d9488",
+      "bgGradient": 2,
+      "bgGradientColor2": "#14b8a6",
+      "bgAlpha": 100,
+      "bgRadius": 6,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 4,
+      "bgShadowAlpha": 40,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": -500.0
+            },
+            {
+              "frame": 16,
+              "value": 105.0
+            },
+            {
+              "frame": 65,
+              "value": 105.0
+            },
+            {
+              "frame": 84,
+              "value": -500.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 854.0
+            },
+            {
+              "frame": 90,
+              "value": 854.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 0.0
+            },
+            {
+              "frame": 6,
+              "value": 1.0
+            },
+            {
+              "frame": 65,
+              "value": 1.0
+            },
+            {
+              "frame": 84,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b_bot",
+      "name": "Slate Role Plate",
+      "typeStr": "Box",
+      "baseRect": {
+        "x": 105,
+        "y": 914,
+        "w": 720,
+        "h": 52
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "fillColor": "#1e293b",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 96,
+      "bgRadius": 6,
+      "borderWidth": 0,
+      "borderColor": "#ffffff",
+      "borderAlpha": 100,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 5,
+      "bgShadowAlpha": 45,
+      "bgShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 4,
+              "value": -740.0
+            },
+            {
+              "frame": 20,
+              "value": 105.0
+            },
+            {
+              "frame": 62,
+              "value": 105.0
+            },
+            {
+              "frame": 82,
+              "value": -740.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 914.0
+            },
+            {
+              "frame": 90,
+              "value": 914.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 4,
+              "value": 0.0
+            },
+            {
+              "frame": 10,
+              "value": 1.0
+            },
+            {
+              "frame": 62,
+              "value": 1.0
+            },
+            {
+              "frame": 82,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_title",
+      "name": "Main Title",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 122,
+        "y": 854,
+        "w": 446,
+        "h": 56
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "ZEYNEP AKSOY",
+      "font": "Sans Serif",
+      "fontSize": 30,
+      "textColor": "#ffffff",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 10,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 30,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": -480.0
+            },
+            {
+              "frame": 18,
+              "value": 122.0
+            },
+            {
+              "frame": 64,
+              "value": 122.0
+            },
+            {
+              "frame": 82,
+              "value": -480.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 854.0
+            },
+            {
+              "frame": 90,
+              "value": 854.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 2,
+              "value": 0.0
+            },
+            {
+              "frame": 8,
+              "value": 1.0
+            },
+            {
+              "frame": 64,
+              "value": 1.0
+            },
+            {
+              "frame": 82,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_sub",
+      "name": "Subtitle",
+      "typeStr": "Text",
+      "baseRect": {
+        "x": 122,
+        "y": 914,
+        "w": 686,
+        "h": 52
+      },
+      "startFrame": 0,
+      "endFrame": 90,
+      "rotation": 0.0,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "textContent": "HEAD OF BROADCAST ENGINEERING  •  STUDIO A",
+      "font": "Sans Serif",
+      "fontSize": 20,
+      "textColor": "#99f6e4",
+      "hAlign": "Left",
+      "vAlign": "Center",
+      "padding": 10,
+      "autoShrink": true,
+      "letterSpacing": 0.0,
+      "textBorderWidth": 0.0,
+      "textBorderColor": "#000000",
+      "bgColor": "transparent",
+      "bgGradient": 0,
+      "bgGradientColor2": "#000000",
+      "bgAlpha": 0,
+      "bgRadius": 0,
+      "bgShadowOffsetX": 0.0,
+      "bgShadowOffsetY": 0.0,
+      "bgShadowAlpha": 0,
+      "bgShadowColor": "#000000",
+      "textShadowOffsetX": 1.0,
+      "textShadowOffsetY": 2.0,
+      "textShadowAlpha": 0,
+      "textShadowColor": "#000000",
+      "tracks": [
+        {
+          "type": 0,
+          "keyframes": [
+            {
+              "frame": 6,
+              "value": -720.0
+            },
+            {
+              "frame": 22,
+              "value": 122.0
+            },
+            {
+              "frame": 61,
+              "value": 122.0
+            },
+            {
+              "frame": 80,
+              "value": -720.0
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "keyframes": [
+            {
+              "frame": 0,
+              "value": 914.0
+            },
+            {
+              "frame": 90,
+              "value": 914.0
+            }
+          ]
+        },
+        {
+          "type": 4,
+          "keyframes": [
+            {
+              "frame": 6,
+              "value": 0.0
+            },
+            {
+              "frame": 12,
+              "value": 1.0
+            },
+            {
+              "frame": 61,
+              "value": 1.0
+            },
+            {
+              "frame": 80,
+              "value": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
