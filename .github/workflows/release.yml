@@ -26,11 +26,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             cmake ninja-build g++ pkg-config \
-            qt6-base-dev qt6-base-dev-tools libqt6svg6-dev qt6-wayland \
+            qt6-base-dev qt6-base-dev-tools libqt6svg6-dev libqt6opengl6-dev qt6-wayland \
             libxcb-cursor0 libxcb-cursor-dev libgl1-mesa-dev \
+            libgl-dev libglx-dev libopengl-dev libxkbcommon-dev libvulkan-dev \
             libva-dev libvdpau-dev libasound2-dev libpulse-dev \
             libjack-jackd2-dev libcairo2-dev libavahi-client-dev \
-            patchelf curl tar zstd file binutils
+            patchelf curl tar unzip zstd file binutils
 
       - name: Read version from CMakeLists.txt
         run: |
