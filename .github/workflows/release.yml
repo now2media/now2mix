@@ -30,7 +30,7 @@ jobs:
             libxcb-cursor0 libxcb-cursor-dev libgl1-mesa-dev \
             libgl-dev libglx-dev libopengl-dev libxkbcommon-dev libvulkan-dev \
             libva-dev libvdpau-dev libasound2-dev libpulse-dev \
-            libjack-jackd2-dev libcairo2-dev libavahi-client-dev \
+            libjack-jackd2-dev libcairo2-dev libavahi-client-dev libsdl2-dev \
             patchelf curl tar unzip zstd file binutils
 
       - name: Read version from CMakeLists.txt
