@@ -260,15 +260,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install MacPorts Qt6 binary dependencies (x86_64)
-        run: |
-          MP_PKG="/tmp/MacPorts-2.12.7-15-Sequoia.pkg"
-          curl -fsSL --retry 3 --retry-delay 5 -o "$MP_PKG" \
-            "https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg"
-          sudo installer -pkg "$MP_PKG" -target /
-          export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
-          sudo port -N selfupdate
-          sudo port -N install qt6-qtbase qt6-qtsvg
+      - name: Install Qt 6 (x86_64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'mac'
+          target: 'desktop'
+          arch: 'clang_64'
+          modules: 'qtsvg'
 
       - name: Configure SDK license
         env:
@@ -315,7 +314,8 @@ jobs:
       - name: Build and bundle now2mix.app (macOS x86_64)
         run: |
           chmod +x build_macos.sh
-          ./build_macos.sh
+          export PATH="${Qt6_DIR}/bin:$PATH"
+          QT_PREFIX="${Qt6_DIR}" ./build_macos.sh
 
       - name: Package macOS x86_64 zip
         run: |
