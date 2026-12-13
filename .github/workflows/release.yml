@@ -62,13 +62,13 @@ jobs:
 
       - name: Download and extract Linux now2sdk
         env:
-          SDK_URL: ${{ secrets.NOW2SDK_LINUX_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.6-linux.tar.gz' }}
+          SDK_URL: ${{ secrets.NOW2SDK_LINUX_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.6-linux.zip' }}
         run: |
           rm -rf /tmp/sdk_dl /tmp/sdk_extract SDK/*
           mkdir -p /tmp/sdk_dl /tmp/sdk_extract SDK
-          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-linux.tar.gz "$SDK_URL"
-          ARCHIVE="/tmp/sdk_dl/now2sdk-linux.tar.gz"
-          tar -xf "$ARCHIVE" -C /tmp/sdk_extract
+          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-linux.zip "$SDK_URL"
+          ARCHIVE="/tmp/sdk_dl/now2sdk-linux.zip"
+          unzip -q "$ARCHIVE" -d /tmp/sdk_extract || tar -xf "$ARCHIVE" -C /tmp/sdk_extract
           HDR_PATH="$(find /tmp/sdk_extract -type f -path '*/header/now2sdk.h' | head -n 1)"
           test -n "$HDR_PATH"
           SDK_ROOT="$(dirname "$(dirname "$HDR_PATH")")"
@@ -260,14 +260,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install MacPorts Qt6 binary dependencies (x86_64)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
+          brew install cmake ninja
           MP_PKG="/tmp/MacPorts-2.12.7-15-Sequoia.pkg"
           curl -fsSL --retry 3 --retry-delay 5 -o "$MP_PKG" \
             "https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg"
           sudo installer -pkg "$MP_PKG" -target /
           export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
           sudo port -N selfupdate
-          sudo port -N install -b cmake ninja qt6-qtbase qt6-qtsvg
+          sudo port -N install qt6-qtbase qt6-qtsvg
 
       - name: Configure SDK license
         env:
@@ -293,13 +297,13 @@ jobs:
 
       - name: Download and extract macOS x86_64 now2sdk
         env:
-          MACOS_SDK_URL: ${{ secrets.NOW2SDK_MACOS_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.5-macos-x86_64.tar.gz' }}
+          MACOS_SDK_URL: ${{ secrets.NOW2SDK_MACOS_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.5-macos-x86_64.zip' }}
         run: |
           rm -rf /tmp/sdk_dl /tmp/macos_sdk_extract macos_SDKintel
           mkdir -p /tmp/sdk_dl /tmp/macos_sdk_extract macos_SDKintel
-          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-macos-x86_64.tar.gz "$MACOS_SDK_URL"
-          ARCHIVE="/tmp/sdk_dl/now2sdk-macos-x86_64.tar.gz"
-          tar -xzf "$ARCHIVE" -C /tmp/macos_sdk_extract
+          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-macos-x86_64.zip "$MACOS_SDK_URL"
+          ARCHIVE="/tmp/sdk_dl/now2sdk-macos-x86_64.zip"
+          unzip -q "$ARCHIVE" -d /tmp/macos_sdk_extract || tar -xzf "$ARCHIVE" -C /tmp/macos_sdk_extract
           HDR_PATH="$(find /tmp/macos_sdk_extract -type f -path '*/header/now2sdk.h' | head -n 1)"
           test -n "$HDR_PATH"
           SDK_ROOT="$(dirname "$(dirname "$HDR_PATH")")"
@@ -357,13 +361,13 @@ jobs:
 
       - name: Download and extract macOS arm64 now2sdk
         env:
-          MACOS_ARM64_SDK_URL: ${{ secrets.NOW2SDK_MACOS_ARM64_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.5-macos-arm64.tar.gz' }}
+          MACOS_ARM64_SDK_URL: ${{ secrets.NOW2SDK_MACOS_ARM64_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.5-macos-arm64.zip' }}
         run: |
           rm -rf /tmp/sdk_dl /tmp/macos_sdk_extract macos_SDKarm
           mkdir -p /tmp/sdk_dl /tmp/macos_sdk_extract macos_SDKarm
-          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-macos-arm64.tar.gz "$MACOS_ARM64_SDK_URL"
-          ARCHIVE="/tmp/sdk_dl/now2sdk-macos-arm64.tar.gz"
-          tar -xzf "$ARCHIVE" -C /tmp/macos_sdk_extract
+          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-macos-arm64.zip "$MACOS_ARM64_SDK_URL"
+          ARCHIVE="/tmp/sdk_dl/now2sdk-macos-arm64.zip"
+          unzip -q "$ARCHIVE" -d /tmp/macos_sdk_extract || tar -xzf "$ARCHIVE" -C /tmp/macos_sdk_extract
           HDR_PATH="$(find /tmp/macos_sdk_extract -type f -path '*/header/now2sdk.h' | head -n 1)"
           test -n "$HDR_PATH"
           SDK_ROOT="$(dirname "$(dirname "$HDR_PATH")")"
