@@ -261,11 +261,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install MacPorts Qt6 binary dependencies (x86_64)
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew install cmake ninja
           MP_PKG="/tmp/MacPorts-2.12.7-15-Sequoia.pkg"
           curl -fsSL --retry 3 --retry-delay 5 -o "$MP_PKG" \
             "https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg"
@@ -305,6 +301,10 @@ jobs:
           curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-macos-x86_64.zip "$MACOS_SDK_URL"
           ARCHIVE="/tmp/sdk_dl/now2sdk-macos-x86_64.zip"
           unzip -q "$ARCHIVE" -d /tmp/macos_sdk_extract || tar -xzf "$ARCHIVE" -C /tmp/macos_sdk_extract
+          INNER_TAR="$(find /tmp/macos_sdk_extract -maxdepth 2 -type f \( -name '*.tar.gz' -o -name '*.tgz' \) | head -n 1)"
+          if [ -n "$INNER_TAR" ]; then
+            tar -xzf "$INNER_TAR" -C /tmp/macos_sdk_extract
+          fi
           HDR_PATH="$(find /tmp/macos_sdk_extract -type f -path '*/header/now2sdk.h' | head -n 1)"
           test -n "$HDR_PATH"
           SDK_ROOT="$(dirname "$(dirname "$HDR_PATH")")"
@@ -369,6 +369,10 @@ jobs:
           curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-macos-arm64.zip "$MACOS_ARM64_SDK_URL"
           ARCHIVE="/tmp/sdk_dl/now2sdk-macos-arm64.zip"
           unzip -q "$ARCHIVE" -d /tmp/macos_sdk_extract || tar -xzf "$ARCHIVE" -C /tmp/macos_sdk_extract
+          INNER_TAR="$(find /tmp/macos_sdk_extract -maxdepth 2 -type f \( -name '*.tar.gz' -o -name '*.tgz' \) | head -n 1)"
+          if [ -n "$INNER_TAR" ]; then
+            tar -xzf "$INNER_TAR" -C /tmp/macos_sdk_extract
+          fi
           HDR_PATH="$(find /tmp/macos_sdk_extract -type f -path '*/header/now2sdk.h' | head -n 1)"
           test -n "$HDR_PATH"
           SDK_ROOT="$(dirname "$(dirname "$HDR_PATH")")"
