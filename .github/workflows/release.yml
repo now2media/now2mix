@@ -267,7 +267,6 @@ jobs:
           host: 'mac'
           target: 'desktop'
           arch: 'clang_64'
-          modules: 'qtsvg'
 
       - name: Configure SDK license
         env:
