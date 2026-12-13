@@ -233,6 +233,7 @@ elseif(APPLE)
 else()
     # Use RPATH so nested plugin dependencies resolve from the bundle directory
     target_link_options(now2mix PRIVATE "-Wl,--disable-new-dtags" "-Wl,-rpath-link,${SDK_DIR}:$<TARGET_FILE_DIR:Qt${QT_VERSION_MAJOR}::Core>")
+    target_link_libraries(now2mix PRIVATE "-Wl,--no-as-needed" Qt${QT_VERSION_MAJOR}::OpenGLWidgets Qt${QT_VERSION_MAJOR}::OpenGL "-Wl,--as-needed")
 
     # RPATH settings
     set_target_properties(now2mix PROPERTIES
@@ -266,8 +267,13 @@ else()
     add_custom_command(TARGET now2mix POST_BUILD
         COMMAND /bin/bash ${CMAKE_SOURCE_DIR}/deploy_linux_libs.sh $<TARGET_FILE_DIR:now2mix> ${SDK_DIR} ${CMAKE_SOURCE_DIR} $<TARGET_FILE:now2mix> $<TARGET_FILE:now2mix_launcher>
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/templates" "$<TARGET_FILE_DIR:now2mix>/templates"
-        COMMAND /bin/bash ${CMAKE_SOURCE_DIR}/build_win64.sh
     )
+    option(AUTO_BUILD_WIN64 "Automatically trigger Windows cross-build from Linux post-build" ON)
+    if(AUTO_BUILD_WIN64)
+        add_custom_command(TARGET now2mix POST_BUILD
+            COMMAND /bin/bash ${CMAKE_SOURCE_DIR}/build_win64.sh
+        )
+    endif()
 
     include(GNUInstallDirs)
     install(TARGETS now2mix

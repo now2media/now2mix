@@ -12,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QIcon>
+#include <QOpenGLWidget>
 #include <QPalette>
 #include <QPixmap>
 #include <QProcess>
@@ -162,6 +163,7 @@ int main(int argc, char *argv[]) {
 
   QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
   QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+  (void)&QOpenGLWidget::staticMetaObject;
 
   QApplication a(argc, argv);
   a.setOrganizationName("now2media");

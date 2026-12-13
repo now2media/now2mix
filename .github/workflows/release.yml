@@ -87,8 +87,9 @@ jobs:
         run: |
           test -x build/now2mix/now2mix
           test -x build/now2mix/now2mix.bin
-          if ls build/now2mix/ld-linux* build/now2mix/libresolv.so* >/dev/null 2>&1; then
-            echo "Error: ld-linux and libresolv should not be bundled" >&2
+          readelf -d build/now2mix/now2mix.bin | grep -q 'libQt6OpenGL'
+          if ls build/now2mix/ld-linux* build/now2mix/libresolv.so* build/now2mix/libGLdispatch* build/now2mix/libGLX* build/now2mix/libOpenGL* build/now2mix/libgbm* build/now2mix/libwayland-* >/dev/null 2>&1; then
+            echo "Error: host GLIBC/GL/Wayland libraries should not be bundled" >&2
             exit 1
           fi
           BUNDLE_DIR="$(pwd)/build/now2mix"
