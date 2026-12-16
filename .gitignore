@@ -19,8 +19,8 @@ CMakeLists.txt.user
 *.exe
 .DS_Store
 ._*
-SDK/*
-!SDK/.gitkeep
+linux_SDK/*
+!linux_SDK/.gitkeep
 win_SDK/*
 !win_SDK/.gitkeep
 macos_SDK/

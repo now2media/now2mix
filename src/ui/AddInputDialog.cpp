@@ -1,4 +1,5 @@
 #include "AddInputDialog.h"
+#include "LAudioSource.h"
 #include "LLive.h"
 #include "LReader.h"
 #include "ui_AddInputDialog.h"
@@ -347,8 +348,9 @@ void AddInputDialog::setInitialSpec(const InputCreationSpec &s) {
         ui->comboImageScale->setCurrentIndex(std::clamp(s.imageScaleMode, 0, 3));
         updateImagePreview(s.filePath);
     } else if (s.type == InputType::AudioInput) {
-        ui->comboAudioInputMode->setCurrentIndex(std::clamp(s.audioInputSubMode, 0, 1));
-        ui->stackedAudioSource->setCurrentIndex(std::clamp(s.audioInputSubMode, 0, 1));
+        const int uiMode = (s.audioInputSubMode == 1) ? 1 : 0;
+        ui->comboAudioInputMode->setCurrentIndex(uiMode);
+        ui->stackedAudioSource->setCurrentIndex(uiMode);
         ui->comboAudioInputChannels->setCurrentIndex(
             channelCountToComboIndex(s.audioChannels, false, ui->comboAudioInputChannels->count()));
         if (s.audioInputSubMode == 1) {
@@ -825,6 +827,23 @@ void AddInputDialog::populateAudioDevices() {
     std::thread([self, alive, token]() {
         std::vector<ProbedDeviceInfo> found;
         {
+            LAudioSource audProbe;
+            int sysCount = 0;
+            audProbe.DeviceGetCount(sysCount);
+            for (int i = 0; i < sysCount; ++i) {
+                std::string n, d;
+                audProbe.DeviceGetByIndex(i, n, d);
+                ProbedDeviceInfo dev;
+                dev.realDevIdx = i;
+                dev.isSystemAudio = true;
+                dev.name = QString::fromStdString(n);
+                const QString qd = QString::fromStdString(d);
+                dev.channels.push_back(
+                    {qd.isEmpty() ? QStringLiteral("System Audio Capture") : qd, {}});
+                found.push_back(std::move(dev));
+            }
+        }
+        {
             LLive probe;
             probe.setProps("decklink", "true");
             probe.setProps("usb", "true");
@@ -839,6 +858,7 @@ void AddInputDialog::populateAudioDevices() {
                 probe.DeviceGetByIndex(i, n, d);
                 ProbedDeviceInfo dev;
                 dev.realDevIdx = i;
+                dev.isSystemAudio = false;
                 dev.name = QString::fromStdString(n);
                 int chCount = 0;
                 probe.DeviceChannelGetCount(i, chCount);
@@ -862,10 +882,21 @@ void AddInputDialog::populateAudioDevices() {
                 self->ui->comboAudioDevice->addItem(d.name, d.realDevIdx);
             }
             if (self->m_hasPendingInitialSpec && self->m_pendingInitialSpec.type == InputType::AudioInput &&
-                self->m_pendingInitialSpec.audioInputSubMode == 0) {
+                (self->m_pendingInitialSpec.audioInputSubMode == 0 ||
+                 self->m_pendingInitialSpec.audioInputSubMode == 2)) {
                 const auto &s = self->m_pendingInitialSpec;
                 if (!s.deviceName.isEmpty()) {
-                    const int devIdx = self->ui->comboAudioDevice->findText(s.deviceName);
+                    const bool wantSys = (s.audioInputSubMode == 2);
+                    int devIdx = -1;
+                    for (int i = 0; i < static_cast<int>(self->m_audDevices.size()); ++i) {
+                        const auto &d = self->m_audDevices[static_cast<size_t>(i)];
+                        if (d.isSystemAudio == wantSys && d.name == s.deviceName) {
+                            devIdx = i;
+                            break;
+                        }
+                    }
+                    if (devIdx < 0)
+                        devIdx = self->ui->comboAudioDevice->findText(s.deviceName);
                     if (devIdx >= 0)
                         self->ui->comboAudioDevice->setCurrentIndex(devIdx);
                 }
@@ -874,7 +905,8 @@ void AddInputDialog::populateAudioDevices() {
             self->onAudDevChanged(self->ui->comboAudioDevice->currentIndex());
 
             if (self->m_hasPendingInitialSpec && self->m_pendingInitialSpec.type == InputType::AudioInput &&
-                self->m_pendingInitialSpec.audioInputSubMode == 0) {
+                (self->m_pendingInitialSpec.audioInputSubMode == 0 ||
+                 self->m_pendingInitialSpec.audioInputSubMode == 2)) {
                 const auto &s = self->m_pendingInitialSpec;
                 if (!s.channelName.isEmpty()) {
                     const int chIdx = self->ui->comboAudioDeviceChannel->findText(s.channelName);
@@ -1282,23 +1314,30 @@ InputCreationSpec AddInputDialog::spec() const {
                 s.name = QFileInfo(s.filePath).completeBaseName();
             break;
 
-        case InputType::AudioInput:
-            s.audioInputSubMode = ui->comboAudioInputMode->currentIndex();
+        case InputType::AudioInput: {
+            const int uiMode = ui->comboAudioInputMode->currentIndex();
             s.audioChannels = comboIndexToChannelCount(ui->comboAudioInputChannels->currentIndex(), false);
-            if (s.audioInputSubMode == 1) {
+            if (uiMode == 1) {
+                s.audioInputSubMode = 1;
                 s.filePath = ui->editAudioFile->text().trimmed();
                 s.loop = ui->chkAudioFileLoop->isChecked();
                 if (s.name.isEmpty())
                     s.name = QFileInfo(s.filePath).completeBaseName();
             } else {
-                s.deviceIndex = ui->comboAudioDevice->currentData().toInt();
-                s.channelIndex = std::max(0, ui->comboAudioDeviceChannel->currentIndex());
+                const int comboIdx = ui->comboAudioDevice->currentIndex();
+                const bool isSys = (comboIdx >= 0 && comboIdx < static_cast<int>(m_audDevices.size()) &&
+                                    m_audDevices[static_cast<size_t>(comboIdx)].isSystemAudio);
+                s.audioInputSubMode = isSys ? 2 : 0;
+                s.deviceIndex = isSys ? m_audDevices[static_cast<size_t>(comboIdx)].realDevIdx
+                                      : ui->comboAudioDevice->currentData().toInt();
+                s.channelIndex = isSys ? 0 : std::max(0, ui->comboAudioDeviceChannel->currentIndex());
                 s.deviceName = ui->comboAudioDevice->currentText();
                 s.channelName = ui->comboAudioDeviceChannel->currentText();
                 if (s.name.isEmpty())
                     s.name = s.deviceName;
             }
             break;
+        }
 
         case InputType::Gfx:
             s.emptyGfx = ui->chkEmptyGfx->isChecked();

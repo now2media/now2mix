@@ -12,6 +12,7 @@
 #include "LSwitcher.h"
 #include "MultiviewScopesDialog.h"
 #include "OutputSettingsDialog.h"
+#include "ProcessResourceMonitor.h"
 #include "SoundcraftFaderWell.h"
 #include "SubChannelMixerDialog.h"
 #include "ui_MainWindow.h"
@@ -202,6 +203,7 @@ MainWindow::MainWindow(QWidget *parent)
       m_pstPreview(std::make_unique<LPreview>()),
       m_pgmPreview(std::make_unique<LPreview>()),
       m_telemetryTimer(new QTimer(this)),
+      m_resourceMonitor(std::make_unique<ProcessResourceMonitor>()),
       m_autoSaveTimer(new QTimer(this)) {
     ui->setupUi(this);
 
@@ -312,6 +314,9 @@ MainWindow::~MainWindow() {
     if (m_telemetryTimer) {
         m_telemetryTimer->stop();
     }
+    if (m_resourceMonitor) {
+        m_resourceMonitor->stop();
+    }
     shutdownAutoSaveWorker();
     m_audioSettingsDialog.reset();
     m_subMixerDialog.reset();
@@ -354,7 +359,7 @@ void MainWindow::initializePreviews() {
     m_pgmPreview->setProps("maintain_ar", "true");
     m_pgmPreview->setProps("audio_meter", "true");
     m_pgmPreview->setProps("audio_monitor_mode", "broadcast_pairs");
-    m_pgmPreview->setProps("timecode.preview", "true");
+    m_pgmPreview->setProps("timecode.preview", "false");
     const bool pgmAud = m_engine->isMainAudioPreviewEnabled() && m_engine->soloPreviewChannelId().isEmpty();
     m_pgmPreview->previewEnable(ui->pgmVideoWidget, pgmAud, true);
     LObject *pgmBusObj = m_engine->outputMixer(m_monitoredPgmBus);
@@ -1027,6 +1032,9 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     }
     if (m_telemetryTimer) {
         m_telemetryTimer->stop();
+    }
+    if (m_resourceMonitor) {
+        m_resourceMonitor->stop();
     }
     shutdownAutoSaveWorker();
     flushAutoSave(false);
@@ -3185,11 +3193,12 @@ void MainWindow::balanceBottomBarWings() {
     if (!ui || !ui->atemBottomBar || !ui->atemBarLeftBox || !ui->atemBarRightBox)
         return;
     const int leftW = ui->atemBarLeftBox->sizeHint().width();
+    const int rightHintW = ui->atemBarRightBox->sizeHint().width();
     const int centerW = ui->btnAtemTabInputs->width() +
                         ui->btnAtemTabAudio->width() +
                         ui->btnAtemSettings->width();
     const int availHalf = std::max(80, (ui->atemBottomBar->width() - 24 - centerW - 16) / 2);
-    const int targetRightW = std::min(leftW, availHalf);
+    const int targetRightW = std::min(std::max(leftW, rightHintW), availHalf);
     if (ui->atemBarRightBox->width() != targetRightW) {
         ui->atemBarRightBox->setFixedWidth(targetRightW);
     }
@@ -3816,6 +3825,34 @@ void MainWindow::onTelemetryTick() {
     if (++m_streamHealthTick >= 5) {
         m_streamHealthTick = 0;
         updateStreamHealthIndicator();
+    }
+    if (m_resourceMonitor && ui->lblSystemStats) {
+        if (m_resourceTick == 0 || m_resourceTick >= 10) {
+            m_resourceTick = 1;
+            const ProcessResourceStats rs = m_resourceMonitor->latest();
+            const QString gpuText = (rs.gpuPercent >= 0.0)
+                                        ? QString("%1%").arg(qRound(rs.gpuPercent))
+                                        : QStringLiteral("--");
+            const QString ramText = (rs.ramMB >= 1024.0)
+                                        ? QString("%1 GB").arg(rs.ramMB / 1024.0, 0, 'f', 1)
+                                        : QString("%1 MB").arg(qRound(rs.ramMB));
+            const QString nextResText =
+                QStringLiteral("CPU %1%  •  GPU %2  •  RAM %3")
+                    .arg(qRound(rs.cpuPercent))
+                    .arg(gpuText, ramText);
+            if (nextResText != m_lastResourceText) {
+                const bool firstOrLenChanged =
+                    m_lastResourceText.isEmpty() ||
+                    std::abs(nextResText.size() - m_lastResourceText.size()) >= 2;
+                m_lastResourceText = nextResText;
+                ui->lblSystemStats->setText(nextResText);
+                if (firstOrLenChanged) {
+                    balanceBottomBarWings();
+                }
+            }
+        } else {
+            ++m_resourceTick;
+        }
     }
     if (++m_autoSaveCheckTick >= 50) {
         m_autoSaveCheckTick = 0;

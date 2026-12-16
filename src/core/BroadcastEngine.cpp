@@ -2072,6 +2072,7 @@ LMixer *BroadcastEngine::outputMixer(int index) {
         out.mixer = std::make_unique<LMixer>();
         out.mixer->setProps("bg.alpha", "true");
         out.mixer->setProps("scale_mode", "canvas");
+        out.mixer->setProps("passthrough", "true");
         out.mixer->setVideoFormat(m_videoFormat);
         out.mixer->setAudioFormat(m_audioFormat);
         syncSingleOutputMixer(index, false);
@@ -2333,6 +2334,7 @@ void BroadcastEngine::applyTransitionAudioCrossfade() {
         const bool effectivelyAudible = stripAudible && (factor > 0.001f);
         const int srcChMax = std::clamp(ch->audioChannelCount(), 2, 16);
         const std::string id = ch->id().toStdString();
+        auto stateIt = m_appliedAudioStates.find(ch->id());
 
         for (int c = 0; c < 16; ++c) {
             const int scaledGain = std::clamp(static_cast<int>(std::lround(ch->sourceChannelGain(c) * factor)), 0, 100);
@@ -2340,6 +2342,13 @@ void BroadcastEngine::applyTransitionAudioCrossfade() {
             const bool muteInMix = !effectivelyAudible || ch->sourceChannelMuted(c) || unrouted;
             m_mainAudioMixer->setChannelGain(id, c, scaledGain);
             m_mainAudioMixer->setChannelMute(id, c, muteInMix);
+            if (stateIt != m_appliedAudioStates.end()) {
+                stateIt->second.chGains[static_cast<size_t>(c)] = scaledGain;
+                stateIt->second.chMutes[static_cast<size_t>(c)] = muteInMix;
+            }
+        }
+        if (stateIt != m_appliedAudioStates.end()) {
+            stateIt->second.effectivelyAudible = effectivelyAudible;
         }
     }
 }

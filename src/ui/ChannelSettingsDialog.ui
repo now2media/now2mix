@@ -194,6 +194,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
         <layout class="QVBoxLayout" name="pageGeneralLayout">
          <item>
           <widget class="QGroupBox" name="groupIdentity">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Input Identity / Source</string>
            </property>
@@ -261,6 +267,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupVtpTier">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>VTP 2.0 Network Receiver</string>
            </property>
@@ -283,6 +295,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupMatteColor">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Color Matte Generator</string>
            </property>
@@ -310,7 +328,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item>
              <spacer name="matteColorSpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>
@@ -325,6 +343,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupTransitionFlags">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Program Transition Automation</string>
            </property>
@@ -361,6 +385,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupGeneralVideo">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Source Video Processing</string>
            </property>
@@ -382,7 +412,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item>
              <spacer name="genVidSpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>
@@ -397,6 +427,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupGeneralAudio">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Audio Processing / Routing</string>
            </property>
@@ -415,7 +451,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item>
              <spacer name="genAudSpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>
@@ -431,7 +467,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          <item>
           <spacer name="genBottomSpacer">
            <property name="orientation">
-            <enum>Qt::Orientation::Vertical</enum>
+            <enum>Qt::Vertical</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -447,6 +483,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
         <layout class="QVBoxLayout" name="pageGfxLayout">
          <item>
           <widget class="QGroupBox" name="groupGfxFile">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>GFX Sequence (.gfxs)</string>
            </property>
@@ -517,6 +559,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupGfxLayers">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+             <horstretch>0</horstretch>
+             <verstretch>1</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Editable Text / Image Layers</string>
            </property>
@@ -735,7 +783,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
               <item>
                <widget class="Line" name="sceneSourceSep">
                 <property name="orientation">
-                 <enum>Qt::Orientation::Vertical</enum>
+                 <enum>Qt::Vertical</enum>
                 </property>
                </widget>
               </item>
@@ -779,7 +827,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
               <item>
                <spacer name="sceneAddBarSpacer">
                 <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
+                 <enum>Qt::Horizontal</enum>
                 </property>
                 <property name="sizeHint" stdset="0">
                  <size>
@@ -1011,7 +1059,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
              <widget class="QSlider" name="sliderLayerX">
               <property name="minimum"><number>-1920</number></property>
               <property name="maximum"><number>3840</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="0" column="2">
@@ -1027,7 +1075,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
              <widget class="QSlider" name="sliderLayerY">
               <property name="minimum"><number>-1080</number></property>
               <property name="maximum"><number>2160</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="0" column="5">
@@ -1044,7 +1092,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
               <property name="minimum"><number>32</number></property>
               <property name="maximum"><number>3840</number></property>
               <property name="value"><number>1920</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="1" column="2">
@@ -1062,7 +1110,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
               <property name="minimum"><number>32</number></property>
               <property name="maximum"><number>2160</number></property>
               <property name="value"><number>1080</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="1" column="5">
@@ -1106,7 +1154,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item row="0" column="1">
              <widget class="QSlider" name="sliderCropL">
               <property name="maximum"><number>90</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="0" column="2">
@@ -1120,7 +1168,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item row="0" column="4">
              <widget class="QSlider" name="sliderCropR">
               <property name="maximum"><number>90</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="0" column="5">
@@ -1134,7 +1182,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item row="1" column="1">
              <widget class="QSlider" name="sliderCropT">
               <property name="maximum"><number>90</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="1" column="2">
@@ -1148,7 +1196,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item row="1" column="4">
              <widget class="QSlider" name="sliderCropB">
               <property name="maximum"><number>90</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="1" column="5">
@@ -1181,7 +1229,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
              <widget class="QSlider" name="sliderLayerAlpha">
               <property name="maximum"><number>255</number></property>
               <property name="value"><number>255</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="0" column="2">
@@ -1196,7 +1244,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item row="0" column="4">
              <widget class="QSlider" name="sliderLayerBorder">
               <property name="maximum"><number>40</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="0" column="5">
@@ -1210,7 +1258,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item row="1" column="1">
              <widget class="QSlider" name="sliderLayerRadius">
               <property name="maximum"><number>100</number></property>
-              <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+              <property name="orientation"><enum>Qt::Horizontal</enum></property>
              </widget>
             </item>
             <item row="1" column="2">
@@ -1259,7 +1307,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
            <item>
             <spacer name="colorHeaderSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
+              <enum>Qt::Horizontal</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -1299,49 +1347,61 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupColorPrimary">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Primary Grading / RGB Gain</string>
            </property>
            <layout class="QGridLayout" name="colorSlidersGrid">
             <item row="0" column="0"><widget class="QLabel" name="lblCBri"><property name="text"><string>Brightness:</string></property></widget></item>
-            <item row="0" column="1"><widget class="QSlider" name="sliderBrightness"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="0" column="1"><widget class="QSlider" name="sliderBrightness"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="0" column="2"><widget class="QSpinBox" name="spinBrightness"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property></widget></item>
             <item row="0" column="3"><widget class="QLabel" name="lblCCon"><property name="text"><string>Contrast (%):</string></property></widget></item>
-            <item row="0" column="4"><widget class="QSlider" name="sliderContrast"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="0" column="4"><widget class="QSlider" name="sliderContrast"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="0" column="5"><widget class="QSpinBox" name="spinContrast"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property></widget></item>
 
             <item row="1" column="0"><widget class="QLabel" name="lblCSat"><property name="text"><string>Saturation (%):</string></property></widget></item>
-            <item row="1" column="1"><widget class="QSlider" name="sliderSaturation"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="1" column="1"><widget class="QSlider" name="sliderSaturation"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="1" column="2"><widget class="QSpinBox" name="spinSaturation"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property></widget></item>
             <item row="1" column="3"><widget class="QLabel" name="lblCExp"><property name="text"><string>Exposure:</string></property></widget></item>
-            <item row="1" column="4"><widget class="QSlider" name="sliderExposure"><property name="minimum"><number>-300</number></property><property name="maximum"><number>300</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="1" column="4"><widget class="QSlider" name="sliderExposure"><property name="minimum"><number>-300</number></property><property name="maximum"><number>300</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="1" column="5"><widget class="QSpinBox" name="spinExposure"><property name="minimum"><number>-300</number></property><property name="maximum"><number>300</number></property></widget></item>
 
             <item row="2" column="0"><widget class="QLabel" name="lblCTmp"><property name="text"><string>Temperature:</string></property></widget></item>
-            <item row="2" column="1"><widget class="QSlider" name="sliderTemp"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="2" column="1"><widget class="QSlider" name="sliderTemp"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="2" column="2"><widget class="QSpinBox" name="spinTemp"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property></widget></item>
             <item row="2" column="3"><widget class="QLabel" name="lblCTnt"><property name="text"><string>Tint:</string></property></widget></item>
-            <item row="2" column="4"><widget class="QSlider" name="sliderTint"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="2" column="4"><widget class="QSlider" name="sliderTint"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="2" column="5"><widget class="QSpinBox" name="spinTint"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property></widget></item>
 
             <item row="3" column="0"><widget class="QLabel" name="lblCHue"><property name="text"><string>Hue (deg):</string></property></widget></item>
-            <item row="3" column="1"><widget class="QSlider" name="sliderHue"><property name="minimum"><number>-180</number></property><property name="maximum"><number>180</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="3" column="1"><widget class="QSlider" name="sliderHue"><property name="minimum"><number>-180</number></property><property name="maximum"><number>180</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="3" column="2"><widget class="QSpinBox" name="spinHue"><property name="minimum"><number>-180</number></property><property name="maximum"><number>180</number></property></widget></item>
             <item row="3" column="3"><widget class="QLabel" name="lblCRed"><property name="text"><string>Red (%):</string></property></widget></item>
-            <item row="3" column="4"><widget class="QSlider" name="sliderRed"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="3" column="4"><widget class="QSlider" name="sliderRed"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="3" column="5"><widget class="QSpinBox" name="spinRed"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property></widget></item>
 
             <item row="4" column="0"><widget class="QLabel" name="lblCGrn"><property name="text"><string>Green (%):</string></property></widget></item>
-            <item row="4" column="1"><widget class="QSlider" name="sliderGreen"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="4" column="1"><widget class="QSlider" name="sliderGreen"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="4" column="2"><widget class="QSpinBox" name="spinGreen"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property></widget></item>
             <item row="4" column="3"><widget class="QLabel" name="lblCBlu"><property name="text"><string>Blue (%):</string></property></widget></item>
-            <item row="4" column="4"><widget class="QSlider" name="sliderBlue"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="4" column="4"><widget class="QSlider" name="sliderBlue"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="4" column="5"><widget class="QSpinBox" name="spinBlue"><property name="maximum"><number>200</number></property><property name="value"><number>100</number></property></widget></item>
            </layout>
           </widget>
          </item>
          <item>
           <widget class="QGroupBox" name="groupColorLut">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>3D Cube LUT (.cube)</string>
            </property>
@@ -1369,7 +1429,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item>
              <layout class="QHBoxLayout" name="lutMixRow">
               <item><widget class="QLabel" name="lblLutMix"><property name="text"><string>LUT Intensity (%):</string></property></widget></item>
-              <item><widget class="QSlider" name="sliderLutMix"><property name="maximum"><number>100</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+              <item><widget class="QSlider" name="sliderLutMix"><property name="maximum"><number>100</number></property><property name="value"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
               <item><widget class="QSpinBox" name="spinLutMix"><property name="maximum"><number>100</number></property><property name="value"><number>100</number></property></widget></item>
              </layout>
             </item>
@@ -1378,6 +1438,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupColorMatch">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Reference Camera Color Match</string>
            </property>
@@ -1412,7 +1478,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <spacer name="colorVertSpacer">
-           <property name="orientation"><enum>Qt::Orientation::Vertical</enum></property>
+           <property name="orientation"><enum>Qt::Vertical</enum></property>
            <property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property>
           </spacer>
          </item>
@@ -1422,6 +1488,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
         <layout class="QVBoxLayout" name="pageKeyingLayout">
          <item>
           <widget class="QGroupBox" name="groupChromaKey">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Chroma Key (GPU YCbCr Chrominance Keyer)</string>
            </property>
@@ -1452,7 +1524,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
               </item>
               <item>
                <spacer name="chromaColSpacer">
-                <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+                <property name="orientation"><enum>Qt::Horizontal</enum></property>
                 <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
                </spacer>
               </item>
@@ -1461,15 +1533,15 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item>
              <layout class="QGridLayout" name="chromaGrid">
               <item row="0" column="0"><widget class="QLabel" name="lblCSim"><property name="text"><string>Similarity (%):</string></property></widget></item>
-              <item row="0" column="1"><widget class="QSlider" name="sliderChromaSimilarity"><property name="maximum"><number>100</number></property><property name="value"><number>35</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+              <item row="0" column="1"><widget class="QSlider" name="sliderChromaSimilarity"><property name="maximum"><number>100</number></property><property name="value"><number>35</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
               <item row="0" column="2"><widget class="QSpinBox" name="spinChromaSimilarity"><property name="maximum"><number>100</number></property><property name="value"><number>35</number></property></widget></item>
 
               <item row="1" column="0"><widget class="QLabel" name="lblCSmo"><property name="text"><string>Smoothness (%):</string></property></widget></item>
-              <item row="1" column="1"><widget class="QSlider" name="sliderChromaSmoothness"><property name="maximum"><number>100</number></property><property name="value"><number>10</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+              <item row="1" column="1"><widget class="QSlider" name="sliderChromaSmoothness"><property name="maximum"><number>100</number></property><property name="value"><number>10</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
               <item row="1" column="2"><widget class="QSpinBox" name="spinChromaSmoothness"><property name="maximum"><number>100</number></property><property name="value"><number>10</number></property></widget></item>
 
               <item row="2" column="0"><widget class="QLabel" name="lblCSpi"><property name="text"><string>Spill Suppress (%):</string></property></widget></item>
-              <item row="2" column="1"><widget class="QSlider" name="sliderChromaSpill"><property name="maximum"><number>100</number></property><property name="value"><number>25</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+              <item row="2" column="1"><widget class="QSlider" name="sliderChromaSpill"><property name="maximum"><number>100</number></property><property name="value"><number>25</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
               <item row="2" column="2"><widget class="QSpinBox" name="spinChromaSpill"><property name="maximum"><number>100</number></property><property name="value"><number>25</number></property></widget></item>
              </layout>
             </item>
@@ -1478,6 +1550,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupLumaKey">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title">
             <string>Luma Key (GPU Luminance Keyer)</string>
            </property>
@@ -1489,15 +1567,15 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
            </property>
            <layout class="QGridLayout" name="lumaGrid">
             <item row="0" column="0"><widget class="QLabel" name="lblLMin"><property name="text"><string>Clip Low (%):</string></property></widget></item>
-            <item row="0" column="1"><widget class="QSlider" name="sliderLumaMin"><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="0" column="1"><widget class="QSlider" name="sliderLumaMin"><property name="maximum"><number>100</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="0" column="2"><widget class="QSpinBox" name="spinLumaMin"><property name="maximum"><number>100</number></property></widget></item>
 
             <item row="1" column="0"><widget class="QLabel" name="lblLMax"><property name="text"><string>Clip High (%):</string></property></widget></item>
-            <item row="1" column="1"><widget class="QSlider" name="sliderLumaMax"><property name="maximum"><number>100</number></property><property name="value"><number>10</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="1" column="1"><widget class="QSlider" name="sliderLumaMax"><property name="maximum"><number>100</number></property><property name="value"><number>10</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="1" column="2"><widget class="QSpinBox" name="spinLumaMax"><property name="maximum"><number>100</number></property><property name="value"><number>10</number></property></widget></item>
 
             <item row="2" column="0"><widget class="QLabel" name="lblLSof"><property name="text"><string>Softness (%):</string></property></widget></item>
-            <item row="2" column="1"><widget class="QSlider" name="sliderLumaSoftness"><property name="maximum"><number>100</number></property><property name="value"><number>5</number></property><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property></widget></item>
+            <item row="2" column="1"><widget class="QSlider" name="sliderLumaSoftness"><property name="maximum"><number>100</number></property><property name="value"><number>5</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
             <item row="2" column="2"><widget class="QSpinBox" name="spinLumaSoftness"><property name="maximum"><number>100</number></property><property name="value"><number>5</number></property></widget></item>
 
             <item row="3" column="1" colspan="2">
@@ -1510,7 +1588,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <spacer name="keyVertSpacer">
-           <property name="orientation"><enum>Qt::Orientation::Vertical</enum></property>
+           <property name="orientation"><enum>Qt::Vertical</enum></property>
            <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
           </spacer>
          </item>
@@ -1576,7 +1654,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
               <item>
                <spacer name="plTransportSpacer">
                 <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
+                 <enum>Qt::Horizontal</enum>
                 </property>
                 <property name="sizeHint" stdset="0">
                  <size>
@@ -1639,7 +1717,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
               <item>
                <spacer name="plBottomRowSpacer">
                 <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
+                 <enum>Qt::Horizontal</enum>
                 </property>
                 <property name="sizeHint" stdset="0">
                  <size>
@@ -1677,6 +1755,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupOvPresets">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title"><string>Overlay / PiP Quick Presets</string></property>
            <layout class="QHBoxLayout" name="ovPresetsLayout">
             <item><widget class="QPushButton" name="btnOvPresetFull"><property name="text"><string>Full Screen</string></property></widget></item>
@@ -1691,6 +1775,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupOvGeometry">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title"><string>Position &amp;&amp; Size (Master Canvas Pixels)</string></property>
            <layout class="QGridLayout" name="ovGeometryGrid">
             <item row="0" column="0"><widget class="QLabel" name="lblOvX"><property name="text"><string>X (px):</string></property></widget></item>
@@ -1706,6 +1796,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupOvCrop">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title"><string>Crop Edges (%)</string></property>
            <layout class="QGridLayout" name="ovCropGrid">
             <item row="0" column="0"><widget class="QLabel" name="lblOvCropL"><property name="text"><string>Left %:</string></property></widget></item>
@@ -1721,6 +1817,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QGroupBox" name="groupOvStyle">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="title"><string>Border &amp;&amp; Rounded Corners</string></property>
            <layout class="QHBoxLayout" name="ovStyleLayout">
             <item><widget class="QLabel" name="lblOvRadius"><property name="text"><string>Corner Radius (%):</string></property></widget></item>
@@ -1734,6 +1836,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          </item>
          <item>
           <widget class="QLabel" name="lblOvHint">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
            <property name="styleSheet"><string notr="true">color: #94a3b8; font-size: 11px;</string></property>
            <property name="text"><string>Applied when this input is sent to OV 1-8 or zoomed to fullscreen via Merge transition.</string></property>
           </widget>

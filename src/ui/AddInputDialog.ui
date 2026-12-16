@@ -184,6 +184,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
           <layout class="QVBoxLayout" name="pageVideoLayout">
            <item>
             <widget class="QGroupBox" name="groupVideo">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>Video File</string>
              </property>
@@ -216,15 +222,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
               <item row="1" column="0">
                <widget class="QLabel" name="lblVidTrack">
                 <property name="text">
-                 <string>Audio Track:</string>
+                 <string>Audio Track (0 = Default):</string>
                 </property>
                </widget>
               </item>
               <item row="1" column="1">
                <widget class="QSpinBox" name="spinVideoAudioTrack">
-                <property name="specialValueText">
-                 <string>Default Track (0)</string>
-                </property>
                 <property name="maximum">
                  <number>15</number>
                 </property>
@@ -273,7 +276,7 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            <item>
             <spacer name="vidSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -357,7 +360,7 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
                 <item>
                  <spacer name="listFootSpacer">
                   <property name="orientation">
-                   <enum>Qt::Orientation::Horizontal</enum>
+                   <enum>Qt::Horizontal</enum>
                   </property>
                   <property name="sizeHint" stdset="0">
                    <size>
@@ -394,6 +397,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
           <layout class="QVBoxLayout" name="pageCameraLayout">
            <item>
             <widget class="QGroupBox" name="groupCamera">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>Camera / Capture Card (SDI / HDMI / USB)</string>
              </property>
@@ -479,7 +488,7 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            <item>
             <spacer name="camSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -495,6 +504,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
           <layout class="QVBoxLayout" name="pageNetworkLayout">
            <item>
             <widget class="QGroupBox" name="groupNetSource">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>Network / Screen Capture</string>
              </property>
@@ -563,6 +578,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            </item>
            <item>
             <widget class="QStackedWidget" name="stackedNetOptions">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="currentIndex">
               <number>0</number>
              </property>
@@ -615,6 +636,19 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
                  </property>
                 </widget>
                </item>
+               <item>
+                <spacer name="ndiSubSpacer">
+                 <property name="orientation">
+                  <enum>Qt::Vertical</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>20</width>
+                   <height>10</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
               </layout>
              </widget>
              <widget class="QWidget" name="subPageDesktop">
@@ -636,7 +670,7 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            <item>
             <spacer name="netSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -652,6 +686,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
           <layout class="QVBoxLayout" name="pageStreamLayout">
            <item>
             <widget class="QGroupBox" name="groupStream">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>IP Stream / SRT / RTMP / HLS</string>
              </property>
@@ -689,7 +729,7 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
               <item row="2" column="0">
                <widget class="QLabel" name="lblStrBuf">
                 <property name="text">
-                 <string>Buffer &amp; Audio:</string>
+                 <string>Buffer (MB) &amp; Audio:</string>
                 </property>
                </widget>
               </item>
@@ -697,9 +737,6 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
                <layout class="QHBoxLayout" name="strBufRow">
                 <item>
                  <widget class="QSpinBox" name="spinStreamBufferMb">
-                  <property name="suffix">
-                   <string> MB</string>
-                  </property>
                   <property name="minimum">
                    <number>1</number>
                   </property>
@@ -736,6 +773,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            </item>
            <item>
             <widget class="QStackedWidget" name="stackedStreamProtoOptions">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="currentIndex">
               <number>0</number>
              </property>
@@ -744,15 +787,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
                <item row="0" column="0">
                 <widget class="QLabel" name="lblSrtLat">
                  <property name="text">
-                  <string>SRT Latency:</string>
+                  <string>SRT Latency (ms):</string>
                  </property>
                 </widget>
                </item>
                <item row="0" column="1">
                 <widget class="QSpinBox" name="spinSrtLatency">
-                 <property name="suffix">
-                  <string> ms</string>
-                 </property>
                  <property name="minimum">
                   <number>20</number>
                  </property>
@@ -825,7 +865,7 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            <item>
             <spacer name="strVertSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -920,6 +960,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
           <layout class="QVBoxLayout" name="pageAudioInputLayout">
            <item>
             <widget class="QGroupBox" name="groupAudioInput">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>Audio Input / Audio File</string>
              </property>
@@ -959,6 +1005,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
               </item>
               <item>
                <widget class="QStackedWidget" name="stackedAudioSource">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
                 <property name="currentIndex">
                  <number>0</number>
                 </property>
@@ -1029,7 +1081,7 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            <item>
             <spacer name="audInSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -1052,6 +1104,12 @@ QListWidget::item:selected { background-color: #1d4ed8; color: #ffffff; }</strin
            </item>
            <item>
             <widget class="QGroupBox" name="groupGfxTemplates">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>1</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>GFX Templates (templates/gfx)</string>
              </property>
@@ -1168,6 +1226,12 @@ QListWidget::item:selected {
           <layout class="QVBoxLayout" name="pageMixerSceneLayout">
            <item>
             <widget class="QGroupBox" name="groupMixerScene">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>Mixer / Overlay Scene (M/E + DSK Layer Compositor)</string>
              </property>
@@ -1194,7 +1258,7 @@ QListWidget::item:selected {
            <item>
             <spacer name="mixerSceneSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -1210,6 +1274,12 @@ QListWidget::item:selected {
           <layout class="QVBoxLayout" name="pageMatteBarsLayout">
            <item>
             <widget class="QGroupBox" name="groupMatteBars">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>Color Matte / SMPTE Color Bars</string>
              </property>
@@ -1250,7 +1320,7 @@ QListWidget::item:selected {
            <item>
             <spacer name="scVertSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
@@ -1266,6 +1336,12 @@ QListWidget::item:selected {
           <layout class="QVBoxLayout" name="pageCgLayout">
            <item>
             <widget class="QGroupBox" name="groupCgStart">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>CG / Title Designer (Self-Contained .n2mcg Package)</string>
              </property>
@@ -1304,6 +1380,12 @@ QListWidget::item:selected {
            </item>
            <item>
             <widget class="QGroupBox" name="groupCgPackages">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>1</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>Saved .n2mcg Packages</string>
              </property>
@@ -1406,7 +1488,7 @@ QListWidget::item:selected { background-color: #1e3a8a; border: 2px solid #3b82f
    <item>
     <widget class="QDialogButtonBox" name="buttonBox">
      <property name="orientation">
-      <enum>Qt::Orientation::Horizontal</enum>
+      <enum>Qt::Horizontal</enum>
      </property>
      <property name="standardButtons">
       <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>

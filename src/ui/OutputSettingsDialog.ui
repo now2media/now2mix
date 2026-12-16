@@ -30,6 +30,12 @@
       <layout class="QVBoxLayout" name="tabMasterLayout">
        <item>
         <widget class="QGroupBox" name="groupMasterFmt">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Master Production Video / Audio Format</string>
          </property>
@@ -59,6 +65,12 @@
        </item>
        <item>
         <widget class="QGroupBox" name="groupStinger">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Stinger Transition Animation</string>
          </property>
@@ -116,6 +128,12 @@
        </item>
        <item>
         <widget class="QGroupBox" name="groupOverlaySettings">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Overlay Transition</string>
          </property>
@@ -148,6 +166,12 @@
        </item>
        <item>
         <widget class="QGroupBox" name="groupOutputRouting">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Outputs 1–4 / Overlays</string>
          </property>
@@ -283,7 +307,7 @@
          <item>
           <spacer name="applyMasterSpacer">
            <property name="orientation">
-            <enum>Qt::Orientation::Horizontal</enum>
+            <enum>Qt::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -308,7 +332,7 @@
        <item>
         <spacer name="masterVertSpacer">
          <property name="orientation">
-          <enum>Qt::Orientation::Vertical</enum>
+          <enum>Qt::Vertical</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>
@@ -327,6 +351,12 @@
       <layout class="QVBoxLayout" name="tabRecordingLayout">
        <item>
         <widget class="QTabWidget" name="recorderSubTabs">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="currentIndex">
           <number>0</number>
          </property>
@@ -693,6 +723,12 @@
        </item>
        <item>
         <widget class="QLabel" name="lblRecStats">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="styleSheet">
           <string notr="true">background-color: #10131a; border: 1px solid #2d3242; border-radius: 4px; padding: 8px; font-family: monospace;</string>
          </property>
@@ -723,7 +759,7 @@
          <item>
           <spacer name="recActSpacer">
            <property name="orientation">
-            <enum>Qt::Orientation::Horizontal</enum>
+            <enum>Qt::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -755,7 +791,7 @@
        <item>
         <spacer name="recVertSpacer">
          <property name="orientation">
-          <enum>Qt::Orientation::Vertical</enum>
+          <enum>Qt::Vertical</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>
@@ -774,6 +810,12 @@
       <layout class="QVBoxLayout" name="tabStreamingLayout">
        <item>
         <widget class="QTabWidget" name="streamSubTabs">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="currentIndex">
           <number>0</number>
          </property>
@@ -865,6 +907,12 @@
            </item>
            <item row="11" column="0" colspan="2">
             <widget class="QGroupBox" name="groupStreamAdvanced_1">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title"><string>Advanced Encoder Settings</string></property>
              <property name="checkable"><bool>true</bool></property>
              <property name="checked"><bool>false</bool></property>
@@ -982,6 +1030,12 @@
            </item>
            <item row="11" column="0" colspan="2">
             <widget class="QGroupBox" name="groupStreamAdvanced_2">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title"><string>Advanced Encoder Settings</string></property>
              <property name="checkable"><bool>true</bool></property>
              <property name="checked"><bool>false</bool></property>
@@ -1099,6 +1153,12 @@
            </item>
            <item row="11" column="0" colspan="2">
             <widget class="QGroupBox" name="groupStreamAdvanced_3">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title"><string>Advanced Encoder Settings</string></property>
              <property name="checkable"><bool>true</bool></property>
              <property name="checked"><bool>false</bool></property>
@@ -1216,6 +1276,12 @@
            </item>
            <item row="11" column="0" colspan="2">
             <widget class="QGroupBox" name="groupStreamAdvanced_4">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title"><string>Advanced Encoder Settings</string></property>
              <property name="checkable"><bool>true</bool></property>
              <property name="checked"><bool>false</bool></property>
@@ -1333,6 +1399,12 @@
            </item>
            <item row="11" column="0" colspan="2">
             <widget class="QGroupBox" name="groupStreamAdvanced_5">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title"><string>Advanced Encoder Settings</string></property>
              <property name="checkable"><bool>true</bool></property>
              <property name="checked"><bool>false</bool></property>
@@ -1366,6 +1438,12 @@
        </item>
        <item>
         <widget class="QLabel" name="lblStreamStats">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="styleSheet">
           <string notr="true">background-color: #10131a; border: 1px solid #2d3242; border-radius: 4px; padding: 8px; font-family: monospace;</string>
          </property>
@@ -1389,7 +1467,7 @@
          <item>
           <spacer name="strActSpacer">
            <property name="orientation">
-            <enum>Qt::Orientation::Horizontal</enum>
+            <enum>Qt::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -1421,7 +1499,7 @@
        <item>
         <spacer name="strVertSpacer">
          <property name="orientation">
-          <enum>Qt::Orientation::Vertical</enum>
+          <enum>Qt::Vertical</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>
@@ -1468,7 +1546,7 @@
          <item>
           <spacer name="extTopSpacer">
            <property name="orientation">
-            <enum>Qt::Orientation::Horizontal</enum>
+            <enum>Qt::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -1565,6 +1643,12 @@
              </property>
              <item>
               <widget class="QGroupBox" name="groupExtCommon">
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
                <property name="title">
                 <string>Output Source &amp;&amp; Status</string>
                </property>
@@ -1647,6 +1731,12 @@
              </item>
              <item>
               <widget class="QStackedWidget" name="stackExtTypeParams">
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+                 <horstretch>0</horstretch>
+                 <verstretch>1</verstretch>
+                </sizepolicy>
+               </property>
                <property name="currentIndex">
                 <number>0</number>
                </property>
@@ -1658,6 +1748,12 @@
                  <property name="bottomMargin"><number>0</number></property>
                  <item>
                   <widget class="QGroupBox" name="groupExtDevice">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
                    <property name="title">
                     <string>Hardware SDI / HDMI Device Settings</string>
                    </property>
@@ -1720,7 +1816,7 @@
                   </widget>
                  </item>
                  <item>
-                  <spacer name="extHwSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                  <spacer name="extHwSp"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
                  </item>
                 </layout>
                </widget>
@@ -1732,6 +1828,12 @@
                  <property name="bottomMargin"><number>0</number></property>
                  <item>
                   <widget class="QGroupBox" name="groupExtNdi">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
                    <property name="title">
                     <string>NDI Network Output Settings</string>
                    </property>
@@ -1769,7 +1871,7 @@
                   </widget>
                  </item>
                  <item>
-                  <spacer name="extNdiSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                  <spacer name="extNdiSp"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
                  </item>
                 </layout>
                </widget>
@@ -1781,6 +1883,12 @@
                  <property name="bottomMargin"><number>0</number></property>
                  <item>
                   <widget class="QGroupBox" name="groupExtVtp">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
                    <property name="title">
                     <string>VTP 2.0 Sender Settings</string>
                    </property>
@@ -1858,7 +1966,7 @@
                   </widget>
                  </item>
                  <item>
-                  <spacer name="extVtpSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                  <spacer name="extVtpSp"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
                  </item>
                 </layout>
                </widget>
@@ -1870,6 +1978,12 @@
                  <property name="bottomMargin"><number>0</number></property>
                  <item>
                   <widget class="QGroupBox" name="groupExtSrt">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
                    <property name="title">
                     <string>SRT Output Settings</string>
                    </property>
@@ -2010,7 +2124,7 @@
                   </widget>
                  </item>
                  <item>
-                  <spacer name="extSrtSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                  <spacer name="extSrtSp"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
                  </item>
                 </layout>
                </widget>
@@ -2022,6 +2136,12 @@
                  <property name="bottomMargin"><number>0</number></property>
                  <item>
                   <widget class="QGroupBox" name="groupExtDisplay">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
                    <property name="title">
                     <string>Monitor / Secondary Display Settings</string>
                    </property>
@@ -2066,6 +2186,12 @@
                  </item>
                  <item>
                   <widget class="QGroupBox" name="groupExtScope">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
                    <property name="title">
                     <string>Video Scopes Configuration</string>
                    </property>
@@ -2102,7 +2228,7 @@
                      <layout class="QHBoxLayout" name="extScopeOptsRow">
                       <item>
                        <widget class="QLabel" name="lblExtScopeBri">
-                        <property name="text"><string>Brightness:</string></property>
+                        <property name="text"><string>Brightness (%):</string></property>
                        </widget>
                       </item>
                       <item>
@@ -2111,7 +2237,6 @@
                         <property name="maximum"><number>400</number></property>
                         <property name="singleStep"><number>10</number></property>
                         <property name="value"><number>120</number></property>
-                        <property name="suffix"><string>%</string></property>
                        </widget>
                       </item>
                       <item>
@@ -2126,7 +2251,7 @@
                   </widget>
                  </item>
                  <item>
-                  <spacer name="extDispSp"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
+                  <spacer name="extDispSp"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer>
                  </item>
                 </layout>
                </widget>
@@ -2137,7 +2262,7 @@
                <item>
                 <spacer name="extSingleActSpacer">
                  <property name="orientation">
-                  <enum>Qt::Orientation::Horizontal</enum>
+                  <enum>Qt::Horizontal</enum>
                  </property>
                  <property name="sizeHint" stdset="0">
                   <size>
@@ -2170,6 +2295,12 @@
        </item>
        <item>
         <widget class="QLabel" name="lblExtStats">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="styleSheet">
           <string notr="true">background-color: #10131a; border: 1px solid #2d3242; border-radius: 4px; padding: 8px; font-family: monospace;</string>
          </property>
@@ -2233,7 +2364,7 @@
          <item>
           <spacer name="mvTopSpacer">
            <property name="orientation">
-            <enum>Qt::Orientation::Horizontal</enum>
+            <enum>Qt::Horizontal</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -2306,6 +2437,12 @@
        </item>
        <item>
         <widget class="QLabel" name="lblMvHint">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="styleSheet">
           <string notr="true">background-color: #10131a; border: 1px solid #2d3242; border-radius: 4px; padding: 7px 10px; color: #94a3b8; font-size: 11px;</string>
          </property>

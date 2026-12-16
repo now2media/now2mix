@@ -25,6 +25,7 @@ public:
     };
     struct ProbedDeviceInfo {
         int realDevIdx = 0;
+        bool isSystemAudio = false;
         QString name;
         std::vector<ProbedChannelInfo> channels;
     };

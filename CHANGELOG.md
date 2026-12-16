@@ -2,6 +2,15 @@
 
 All notable changes to now2mix are documented in this file.
 
+## [0.1.7]
+
+- Added OS sound card, microphone, and line-in input capture via `LAudioSource`.
+- Added Noise Reduction (`afftdn`) and dual-threshold hysteresis Noise Gate (Close Threshold, Open Threshold, Hold Time) to Audio Settings.
+- Added live process CPU, GPU, and RAM telemetry to the bottom status bar across Linux, Windows, and macOS.
+- Redesigned input cards: removed PVW button and OV label, added flush top-left input index badge, moved delete button to top-right header, added per-card audio mute toggle, and aligned CUT/AUTO left with audio/settings/mute right.
+- Fixed Qt 6.2 `uic` vertical spacer enums and top-alignment layouts across settings dialogs, and removed non-numeric unit suffixes from spinboxes.
+- Updated Linux and Windows builds to `now2sdk` `0.2.6` (macOS remains on `0.1.6` for this release).
+
 ## [0.1.6]
 
 - Added a dedicated Multiview layout tab in Output Settings with 4/10/20/34-View grids, PVW/PGM position and swap controls, and per-window source assignment.

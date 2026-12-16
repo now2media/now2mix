@@ -43,7 +43,7 @@
     <item>
      <widget class="QSplitter" name="mainVerticalSplitter">
       <property name="orientation">
-       <enum>Qt::Orientation::Vertical</enum>
+       <enum>Qt::Vertical</enum>
       </property>
       <property name="childrenCollapsible">
        <bool>false</bool>
@@ -148,7 +148,7 @@ QGroupBox#pstGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0
                 <item>
                  <spacer name="pstFooterSpacer">
                   <property name="orientation">
-                   <enum>Qt::Orientation::Horizontal</enum>
+                   <enum>Qt::Horizontal</enum>
                   </property>
                   <property name="sizeHint" stdset="0">
                    <size>
@@ -218,6 +218,12 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
            </property>
            <item>
             <widget class="QGroupBox" name="transitionGroupBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>TRANSITION</string>
              </property>
@@ -319,7 +325,10 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
                 <item>
                  <spacer name="transLeftVertSpacer">
                   <property name="orientation">
-                   <enum>Qt::Orientation::Vertical</enum>
+                   <enum>Qt::Vertical</enum>
+                  </property>
+                  <property name="sizeType">
+                   <enum>QSizePolicy::Fixed</enum>
                   </property>
                   <property name="sizeHint" stdset="0">
                    <size>
@@ -337,7 +346,7 @@ QWidget#centerTransitionWidget QGroupBox::title { subcontrol-origin: margin; lef
                   <item>
                    <spacer name="cutAutoLeftSpacer">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -398,7 +407,7 @@ QPushButton:pressed { background-color: qradialgradient(cx:0.5, cy:0.5, radius:0
                   <item>
                    <spacer name="cutAutoRightSpacer">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -481,7 +490,7 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                     <number>1000</number>
                    </property>
                    <property name="orientation">
-                    <enum>Qt::Orientation::Vertical</enum>
+                    <enum>Qt::Vertical</enum>
                    </property>
                    <property name="invertedAppearance">
                     <bool>true</bool>
@@ -499,6 +508,12 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
            </item>
            <item>
             <widget class="QGroupBox" name="dskGroupBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>OVERLAYS (1–8)</string>
              </property>
@@ -526,7 +541,7 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                 <item>
                  <spacer name="dskGridLeftSpacer">
                   <property name="orientation">
-                   <enum>Qt::Orientation::Horizontal</enum>
+                   <enum>Qt::Horizontal</enum>
                   </property>
                   <property name="sizeHint" stdset="0">
                    <size>
@@ -613,7 +628,7 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                 <item>
                  <spacer name="dskGridRightSpacer">
                   <property name="orientation">
-                   <enum>Qt::Orientation::Horizontal</enum>
+                   <enum>Qt::Horizontal</enum>
                   </property>
                   <property name="sizeHint" stdset="0">
                    <size>
@@ -643,7 +658,7 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                 <item>
                  <spacer name="ovFootSpacer">
                   <property name="orientation">
-                   <enum>Qt::Orientation::Horizontal</enum>
+                   <enum>Qt::Horizontal</enum>
                   </property>
                   <property name="sizeHint" stdset="0">
                    <size>
@@ -660,6 +675,12 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
            </item>
            <item>
             <widget class="QGroupBox" name="outputQuickGroupBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="title">
               <string>RECORD / STREAM / OUTPUT</string>
              </property>
@@ -692,7 +713,7 @@ QSlider::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y
                   <item>
                    <spacer name="recCapLeftSp">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -731,7 +752,7 @@ ALL</string>
                   <item>
                    <spacer name="recCapRightSp">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -790,7 +811,7 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
                   <item>
                    <spacer name="streamCapLeftSp">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -829,7 +850,7 @@ ALL</string>
                   <item>
                    <spacer name="streamCapRightSp">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -888,7 +909,7 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
                   <item>
                    <spacer name="extOutCapLeftSp">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -927,7 +948,7 @@ ALL</string>
                   <item>
                    <spacer name="extOutCapRightSp">
                     <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
+                     <enum>Qt::Horizontal</enum>
                     </property>
                     <property name="sizeHint" stdset="0">
                      <size>
@@ -979,12 +1000,12 @@ QPushButton:hover { background-color: #2e3342; border-color: #71717a; color: #ff
            <item>
             <spacer name="centerControlsSpacer">
              <property name="orientation">
-              <enum>Qt::Orientation::Vertical</enum>
+              <enum>Qt::Vertical</enum>
              </property>
              <property name="sizeHint" stdset="0">
               <size>
                <width>20</width>
-               <height>10</height>
+               <height>0</height>
               </size>
              </property>
             </spacer>
@@ -1103,7 +1124,7 @@ QComboBox QAbstractItemView { background-color: #181a20; border: 1px solid #ef44
                 <item>
                  <spacer name="pgmMidSpacer">
                   <property name="orientation">
-                   <enum>Qt::Orientation::Horizontal</enum>
+                   <enum>Qt::Horizontal</enum>
                   </property>
                   <property name="sizeHint" stdset="0">
                    <size>
@@ -1306,7 +1327,7 @@ QPushButton:hover { background-color: #2563eb; border-color: #60a5fa; color: #ff
             <item>
              <spacer name="sequenceBarSpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>
@@ -1481,7 +1502,7 @@ QPushButton:hover { background-color: #293042; color: #ffffff; border-color: #4f
             <item>
              <spacer name="minimizedTraySpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>
@@ -2310,7 +2331,7 @@ QPushButton:hover { color: #ffffff; }</string>
        <item>
         <spacer name="atemCenterLeftSpacer">
          <property name="orientation">
-          <enum>Qt::Orientation::Horizontal</enum>
+          <enum>Qt::Horizontal</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>
@@ -2416,7 +2437,7 @@ QPushButton:hover { color: #ffffff; }</string>
        <item>
         <spacer name="atemCenterRightSpacer">
          <property name="orientation">
-          <enum>Qt::Orientation::Horizontal</enum>
+          <enum>Qt::Horizontal</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>
@@ -2430,7 +2451,7 @@ QPushButton:hover { color: #ffffff; }</string>
         <widget class="QWidget" name="atemBarRightBox" native="true">
          <layout class="QHBoxLayout" name="atemRightLayout">
           <property name="spacing">
-           <number>0</number>
+           <number>12</number>
           </property>
           <property name="leftMargin">
            <number>0</number>
@@ -2447,7 +2468,7 @@ QPushButton:hover { color: #ffffff; }</string>
           <item>
            <spacer name="atemRightInnerSpacer">
             <property name="orientation">
-             <enum>Qt::Orientation::Horizontal</enum>
+             <enum>Qt::Horizontal</enum>
             </property>
             <property name="sizeHint" stdset="0">
              <size>
@@ -2456,6 +2477,19 @@ QPushButton:hover { color: #ffffff; }</string>
              </size>
             </property>
            </spacer>
+          </item>
+          <item>
+           <widget class="QLabel" name="lblSystemStats">
+            <property name="styleSheet">
+             <string notr="true">color: #9ca3af; font-size: 11px; font-family: monospace; font-weight: bold; background: transparent; border: none;</string>
+            </property>
+            <property name="text">
+             <string>CPU 0%  •  GPU --  •  RAM 0 MB</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+            </property>
+           </widget>
           </item>
           <item>
            <widget class="QLabel" name="lblChannelCount">

@@ -23,6 +23,7 @@ class ChannelCardWidget;
 class LObject;
 class LPreview;
 class MultiviewScopesDialog;
+class ProcessResourceMonitor;
 class SoundcraftFaderWell;
 class SubChannelMixerDialog;
 class QPushButton;
@@ -141,6 +142,9 @@ private:
     QString m_lastGridSignature;
 
     QTimer *m_telemetryTimer = nullptr;
+    std::unique_ptr<ProcessResourceMonitor> m_resourceMonitor;
+    int m_resourceTick = 0;
+    QString m_lastResourceText;
     QString m_lastStatusMessage;
     bool m_previewsInitialized = false;
     bool m_initialLayoutApplied = false;

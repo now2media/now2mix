@@ -24,6 +24,7 @@ class LStreamPlay;
 class LCharacter;
 class LSignal;
 class LAudioFilter;
+class LAudioSource;
 class LColor;
 class LMixer;
 class FirstFrameCueSink;
@@ -35,7 +36,7 @@ enum class InputType {
     NetworkCapture = 3, // VTP 2.0 / NDI / Desktop Capture (LLive)
     Stream = 4,         // SRT / RTMP / RTSP / UDP (LStreamPlay)
     Image = 5,          // Alpha Image / Logo (LSignal)
-    AudioInput = 6,     // Audio Device or Audio File (LLive / LFile)
+    AudioInput = 6,     // Audio Device or Audio File (LAudioSource / LLive / LFile)
     Gfx = 7,            // GFX Sequence (.gfxs / Empty GFX via LCharacter)
     MixerScene = 8,     // Mixer / Overlay Scene (LMixer with transparent background)
     MatteBars = 9,      // Color Matte (LSignal) / Color Bars (LLive)
@@ -49,8 +50,14 @@ enum class AudioActiveMode {
 };
 
 struct AudioDspConfig {
+    bool nrEnabled = false;
+    int nrAmountDb = 12;       // 1 .. 97 dB
+    int nrFloorDb = -50;       // -80 .. -20 dB
+
     bool gateEnabled = false;
-    int gateThresholdDb = -40; // -60 .. -5 dB
+    int gateThresholdDb = -32;     // Close threshold (-80 .. -5 dB)
+    int gateOpenThresholdDb = -26; // Open threshold (-80 .. 0 dB)
+    int gateHoldMs = 150;          // Hold time before closing (0 .. 1000 ms)
 
     bool compEnabled = false;
     int compThresholdDb = -18; // -40 .. 0 dB
@@ -139,7 +146,7 @@ struct InputCreationSpec {
     int bufferMb = 3;
 
     // Audio Input
-    int audioInputSubMode = 0; // 0=Audio Device (LLive), 1=Audio File (LFile)
+    int audioInputSubMode = 0; // 0=Audio Device (LLive), 1=Audio File (LFile), 2=System Audio Input (LAudioSource)
     int audioChannels = 2;     // 0=Disabled, 2, 4, 6, 8, 16
 
     // GFX (.gfxs) & CG (.n2mcg)
@@ -195,6 +202,7 @@ public:
     void changeSource(const InputCreationSpec &newSpec);
 
     LLive *liveSource() const { return m_live; }
+    LAudioSource *audioInputSource() const { return m_audioSource; }
     LFile *fileSource() const { return m_file; }
     LPlaylist *playlistSource() const { return m_playlist; }
     LStreamPlay *streamSource() const { return m_streamPlay; }
@@ -367,6 +375,7 @@ private:
 
     LObject *m_rawSource = nullptr;
     LLive *m_live = nullptr;
+    LAudioSource *m_audioSource = nullptr;
     LFile *m_file = nullptr;
     LPlaylist *m_playlist = nullptr;
     LStreamPlay *m_streamPlay = nullptr;

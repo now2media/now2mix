@@ -1,6 +1,7 @@
 #include "ChannelStrip.h"
 
 #include "LAudioFilter.h"
+#include "LAudioSource.h"
 #include "LCharacter.h"
 #include "LColor.h"
 #include "LFile.h"
@@ -838,6 +839,24 @@ void ChannelStrip::initializeSource() {
         });
       }
       m_rawSource = m_file;
+    } else if (m_spec.audioInputSubMode == 2) {
+      m_audioSource = new LAudioSource();
+      m_audioSource->setAudioFormat(srcAudio);
+
+      LAudioSource *audPtr = m_audioSource;
+      const InputCreationSpec specCopy = m_spec;
+      enqueueChannelBackgroundTask([gate, alive, audPtr, specCopy]() {
+        std::lock_guard<std::mutex> lk(*gate);
+        if (!*alive)
+          return;
+        if (!audPtr->DeviceSetByName(specCopy.deviceName.toStdString())) {
+          audPtr->DeviceSet(specCopy.deviceIndex);
+        }
+        if (*alive) {
+          audPtr->Start();
+        }
+      });
+      m_rawSource = m_audioSource;
     } else {
       m_live = new LLive();
       m_live->setProps("decklink", "true");
@@ -1024,6 +1043,7 @@ void ChannelStrip::stopAndDestroySource(
   }
 
   LLive *oldLive = std::exchange(m_live, nullptr);
+  LAudioSource *oldAudioSrc = std::exchange(m_audioSource, nullptr);
   LFile *oldFile = std::exchange(m_file, nullptr);
   LPlaylist *oldPlaylist = std::exchange(m_playlist, nullptr);
   LStreamPlay *oldStream = std::exchange(m_streamPlay, nullptr);
@@ -1034,10 +1054,11 @@ void ChannelStrip::stopAndDestroySource(
     m_rawSource = nullptr;
   }
 
-  if (oldLive || oldFile || oldPlaylist || oldStream || oldChar || oldSig) {
+  if (oldLive || oldAudioSrc || oldFile || oldPlaylist || oldStream || oldChar ||
+      oldSig) {
     enqueueChannelBackgroundTask(
-        [oldGate, oldLive, oldFile, oldPlaylist, oldStream, oldChar, oldSig,
-         oldCueSink, oldAudioFilter, oldColor]() mutable {
+        [oldGate, oldLive, oldAudioSrc, oldFile, oldPlaylist, oldStream, oldChar,
+         oldSig, oldCueSink, oldAudioFilter, oldColor]() mutable {
           {
             std::unique_lock<std::mutex> lk;
             if (oldGate) {
@@ -1046,6 +1067,10 @@ void ChannelStrip::stopAndDestroySource(
             if (oldLive) {
               oldLive->Stop();
               delete oldLive;
+            }
+            if (oldAudioSrc) {
+              oldAudioSrc->Stop();
+              delete oldAudioSrc;
             }
             if (oldFile) {
               oldFile->stop();
@@ -2051,7 +2076,8 @@ void ChannelStrip::pollLiveDiscovery() {
 }
 
 bool ChannelStrip::hasActiveAudioDsp() const {
-  return m_audioDsp.gateEnabled || m_audioDsp.compEnabled ||
+  return m_audioDsp.nrEnabled || m_audioDsp.gateEnabled ||
+         m_audioDsp.compEnabled ||
          (m_audioDsp.eqEnabled &&
           (m_audioDsp.highpassHz > 0 || m_audioDsp.bassDb != 0 ||
            m_audioDsp.midDb != 0 || m_audioDsp.trebleDb != 0));
@@ -2073,6 +2099,9 @@ void ChannelStrip::setAudioChannelCount(int chCount) {
     std::lock_guard<std::mutex> lk(*gate);
     if (m_live) {
       m_live->setAudioFormat(af);
+    }
+    if (m_audioSource) {
+      m_audioSource->setAudioFormat(af);
     }
     if (m_file) {
       m_file->setAudioFormat(af);
@@ -2232,8 +2261,21 @@ void ChannelStrip::rebuildAudioFilter() {
   if (!m_audioFilter)
     return;
 
+  LNoiseReductionProps nrProps;
+  nrProps.amountDb = static_cast<float>(std::clamp(m_audioDsp.nrAmountDb, 1, 97));
+  nrProps.noiseFloorDb =
+      static_cast<float>(std::clamp(m_audioDsp.nrFloorDb, -80, -20));
+  m_audioFilter->updateFilter(nrProps);
+  m_audioFilter->setProps("noise_reduction", m_audioDsp.nrEnabled);
+
+  const int closeDb = std::clamp(m_audioDsp.gateThresholdDb, -80, -5);
+  const int openDb = std::clamp(m_audioDsp.gateOpenThresholdDb, closeDb, 0);
+  const int holdMs = std::clamp(m_audioDsp.gateHoldMs, 0, 1000);
   LNoiseGateProps gateProps;
-  gateProps.thresholdDb = static_cast<float>(m_audioDsp.gateThresholdDb);
+  gateProps.thresholdDb = static_cast<float>(closeDb);
+  gateProps.openThresholdDb = static_cast<float>(openDb);
+  gateProps.rangeDb = (openDb > closeDb) ? -96.0f : -60.0f;
+  gateProps.holdMs = static_cast<float>(holdMs);
   m_audioFilter->updateFilter(gateProps);
   m_audioFilter->setProps("noise_gate", m_audioDsp.gateEnabled);
 
@@ -2548,8 +2590,13 @@ QJsonObject ChannelStrip::toJson() const {
   o["audio_routes"] = routesArr;
 
   QJsonObject dsp;
+  dsp["nr"] = m_audioDsp.nrEnabled;
+  dsp["nr_amount_db"] = m_audioDsp.nrAmountDb;
+  dsp["nr_floor_db"] = m_audioDsp.nrFloorDb;
   dsp["gate"] = m_audioDsp.gateEnabled;
   dsp["gate_db"] = m_audioDsp.gateThresholdDb;
+  dsp["gate_open_db"] = m_audioDsp.gateOpenThresholdDb;
+  dsp["gate_hold_ms"] = m_audioDsp.gateHoldMs;
   dsp["comp"] = m_audioDsp.compEnabled;
   dsp["comp_db"] = m_audioDsp.compThresholdDb;
   dsp["comp_ratio"] = m_audioDsp.compRatio;
@@ -2783,8 +2830,14 @@ void ChannelStrip::restoreSettingsFromJson(const QJsonObject &o) {
 
   const QJsonObject dsp = o.value("audio_dsp").toObject();
   if (!dsp.isEmpty()) {
+    m_audioDsp.nrEnabled = dsp.value("nr").toBool(false);
+    m_audioDsp.nrAmountDb = dsp.value("nr_amount_db").toInt(12);
+    m_audioDsp.nrFloorDb = dsp.value("nr_floor_db").toInt(-50);
     m_audioDsp.gateEnabled = dsp.value("gate").toBool(false);
-    m_audioDsp.gateThresholdDb = dsp.value("gate_db").toInt(-40);
+    m_audioDsp.gateThresholdDb = dsp.value("gate_db").toInt(-32);
+    m_audioDsp.gateOpenThresholdDb =
+        dsp.value("gate_open_db").toInt(m_audioDsp.gateThresholdDb);
+    m_audioDsp.gateHoldMs = dsp.value("gate_hold_ms").toInt(150);
     m_audioDsp.compEnabled = dsp.value("comp").toBool(false);
     m_audioDsp.compThresholdDb = dsp.value("comp_db").toInt(-18);
     m_audioDsp.compRatio = dsp.value("comp_ratio").toInt(4);

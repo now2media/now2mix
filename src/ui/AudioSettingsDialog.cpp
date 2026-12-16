@@ -88,7 +88,26 @@ AudioSettingsDialog::AudioSettingsDialog(BroadcastEngine *engine, ChannelStrip *
 
     // DSP
     connect(ui->groupNoiseGate, &QGroupBox::toggled, this, &AudioSettingsDialog::onDspEdited);
-    connect(ui->spinGateThresholdDb, QOverload<int>::of(&QSpinBox::valueChanged), this, &AudioSettingsDialog::onDspEdited);
+    connect(ui->spinGateThresholdDb, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
+        if (val > ui->spinGateOpenThresholdDb->value()) {
+            ui->spinGateOpenThresholdDb->blockSignals(true);
+            ui->spinGateOpenThresholdDb->setValue(val);
+            ui->spinGateOpenThresholdDb->blockSignals(false);
+        }
+        onDspEdited();
+    });
+    connect(ui->spinGateOpenThresholdDb, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
+        if (val < ui->spinGateThresholdDb->value()) {
+            ui->spinGateThresholdDb->blockSignals(true);
+            ui->spinGateThresholdDb->setValue(val);
+            ui->spinGateThresholdDb->blockSignals(false);
+        }
+        onDspEdited();
+    });
+    connect(ui->spinGateHoldMs, QOverload<int>::of(&QSpinBox::valueChanged), this, &AudioSettingsDialog::onDspEdited);
+    connect(ui->groupNoiseReduction, &QGroupBox::toggled, this, &AudioSettingsDialog::onDspEdited);
+    connect(ui->spinNrAmountDb, QOverload<int>::of(&QSpinBox::valueChanged), this, &AudioSettingsDialog::onDspEdited);
+    connect(ui->spinNrFloorDb, QOverload<int>::of(&QSpinBox::valueChanged), this, &AudioSettingsDialog::onDspEdited);
     connect(ui->groupCompressor, &QGroupBox::toggled, this, &AudioSettingsDialog::onDspEdited);
     connect(ui->spinCompThresholdDb, QOverload<int>::of(&QSpinBox::valueChanged), this, &AudioSettingsDialog::onDspEdited);
     connect(ui->spinCompRatio, QOverload<int>::of(&QSpinBox::valueChanged), this, &AudioSettingsDialog::onDspEdited);
@@ -146,15 +165,21 @@ void AudioSettingsDialog::loadFromStrip() {
 
     const bool dspOk = m_strip->supportsAudioDsp();
     ui->groupNoiseGate->setEnabled(dspOk);
+    ui->groupNoiseReduction->setEnabled(dspOk);
     ui->groupCompressor->setEnabled(dspOk);
     ui->groupEq->setEnabled(dspOk);
     if (!dspOk) {
-        ui->lblDspNotice->setText(tr("Note: Gate/Compressor/EQ filters apply to Video, Audio File, and Camera/Live inputs."));
+        ui->lblDspNotice->setText(tr("Note: Noise/Gate/Compressor/EQ filters apply to Video, Audio File, and Camera/Live inputs."));
     }
 
     const AudioDspConfig &dsp = m_strip->audioDsp();
     ui->groupNoiseGate->setChecked(dsp.gateEnabled);
     ui->spinGateThresholdDb->setValue(dsp.gateThresholdDb);
+    ui->spinGateOpenThresholdDb->setValue(std::max(dsp.gateThresholdDb, dsp.gateOpenThresholdDb));
+    ui->spinGateHoldMs->setValue(dsp.gateHoldMs);
+    ui->groupNoiseReduction->setChecked(dsp.nrEnabled);
+    ui->spinNrAmountDb->setValue(dsp.nrAmountDb);
+    ui->spinNrFloorDb->setValue(dsp.nrFloorDb);
     ui->groupCompressor->setChecked(dsp.compEnabled);
     ui->spinCompThresholdDb->setValue(dsp.compThresholdDb);
     ui->spinCompRatio->setValue(dsp.compRatio);
@@ -452,8 +477,13 @@ void AudioSettingsDialog::onDspEdited() {
     if (!m_strip)
         return;
     AudioDspConfig dsp;
+    dsp.nrEnabled = ui->groupNoiseReduction->isChecked();
+    dsp.nrAmountDb = ui->spinNrAmountDb->value();
+    dsp.nrFloorDb = ui->spinNrFloorDb->value();
     dsp.gateEnabled = ui->groupNoiseGate->isChecked();
     dsp.gateThresholdDb = ui->spinGateThresholdDb->value();
+    dsp.gateOpenThresholdDb = ui->spinGateOpenThresholdDb->value();
+    dsp.gateHoldMs = ui->spinGateHoldMs->value();
     dsp.compEnabled = ui->groupCompressor->isChecked();
     dsp.compThresholdDb = ui->spinCompThresholdDb->value();
     dsp.compRatio = ui->spinCompRatio->value();

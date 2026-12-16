@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(now2mix VERSION 0.1.6 LANGUAGES CXX)
+project(now2mix VERSION 0.1.7 LANGUAGES CXX)
 
 add_compile_definitions(
     APP_VERSION="${PROJECT_VERSION}"
@@ -59,7 +59,7 @@ else()
     if(DEFINED NOW2SDK_DIR AND EXISTS "${NOW2SDK_DIR}")
         set(SDK_DIR "${NOW2SDK_DIR}")
     else()
-        set(SDK_DIR "${CMAKE_SOURCE_DIR}/SDK")
+        set(SDK_DIR "${CMAKE_SOURCE_DIR}/linux_SDK")
     endif()
     link_directories("${SDK_DIR}")
 
@@ -103,6 +103,8 @@ set(PROJECT_SOURCES
     src/core/ChannelStrip.cpp
     src/core/BroadcastEngine.h
     src/core/BroadcastEngine.cpp
+    src/core/ProcessResourceMonitor.h
+    src/core/ProcessResourceMonitor.cpp
     src/ui/SplashWidget.h
     src/ui/SplashWidget.cpp
     src/ui/SplashWidget.ui
@@ -224,6 +226,7 @@ elseif(APPLE)
         INSTALL_RPATH "@executable_path/../Frameworks"
         BUILD_WITH_INSTALL_RPATH TRUE
     )
+    target_link_libraries(now2mix PRIVATE "-framework IOKit" "-framework CoreFoundation")
     if(EXISTS "${CMAKE_SOURCE_DIR}/templates")
         add_custom_command(TARGET now2mix POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:now2mix>/Resources/templates"
@@ -233,7 +236,7 @@ elseif(APPLE)
 else()
     # Use RPATH so nested plugin dependencies resolve from the bundle directory
     target_link_options(now2mix PRIVATE "-Wl,--disable-new-dtags" "-Wl,-rpath-link,${SDK_DIR}:$<TARGET_FILE_DIR:Qt${QT_VERSION_MAJOR}::Core>")
-    target_link_libraries(now2mix PRIVATE "-Wl,--no-as-needed" Qt${QT_VERSION_MAJOR}::OpenGLWidgets Qt${QT_VERSION_MAJOR}::OpenGL "-Wl,--as-needed")
+    target_link_libraries(now2mix PRIVATE "-Wl,--no-as-needed" Qt${QT_VERSION_MAJOR}::OpenGLWidgets Qt${QT_VERSION_MAJOR}::OpenGL "-Wl,--as-needed" ${CMAKE_DL_LIBS})
 
     # RPATH settings
     set_target_properties(now2mix PROPERTIES

@@ -65,17 +65,17 @@ jobs:
         env:
           SDK_URL: ${{ secrets.NOW2SDK_LINUX_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.6-linux.zip' }}
         run: |
-          rm -rf /tmp/sdk_dl /tmp/sdk_extract SDK/*
-          mkdir -p /tmp/sdk_dl /tmp/sdk_extract SDK
+          rm -rf /tmp/sdk_dl /tmp/sdk_extract linux_SDK/*
+          mkdir -p /tmp/sdk_dl /tmp/sdk_extract linux_SDK
           curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sdk_dl/now2sdk-linux.zip "$SDK_URL"
           ARCHIVE="/tmp/sdk_dl/now2sdk-linux.zip"
           unzip -q "$ARCHIVE" -d /tmp/sdk_extract || tar -xf "$ARCHIVE" -C /tmp/sdk_extract
           HDR_PATH="$(find /tmp/sdk_extract -type f -path '*/header/now2sdk.h' | head -n 1)"
           test -n "$HDR_PATH"
           SDK_ROOT="$(dirname "$(dirname "$HDR_PATH")")"
-          cp -a "$SDK_ROOT"/. SDK/
-          test -f SDK/header/now2sdk.h
-          test -f SDK/libnow2sdk.so
+          cp -a "$SDK_ROOT"/. linux_SDK/
+          test -f linux_SDK/header/now2sdk.h
+          test -f linux_SDK/libnow2sdk.so
 
       - name: Configure and build Linux bundle
         run: |
@@ -172,7 +172,7 @@ jobs:
       - name: Download and extract Windows now2sdk & shared app-win-deps
         env:
           GH_TOKEN: ${{ secrets.NOW2SDK_TOKEN }}
-          WIN_SDK_URL: ${{ secrets.NOW2SDK_WIN_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.6-win64.zip' }}
+          WIN_SDK_URL: ${{ secrets.NOW2SDK_WIN_URL || 'https://sdk.now2media.com/sdk/now2sdk-0.2.6-win_64.zip' }}
         run: |
           rm -rf /tmp/sdk_dl /tmp/win_sdk_extract win_SDK/*
           mkdir -p /tmp/sdk_dl /tmp/win_sdk_extract win_SDK
@@ -256,6 +256,7 @@ jobs:
           path: dist/now2mix-win64.zip
 
   build-macos-x86_64:
+    if: false
     runs-on: macos-15-intel
     steps:
       - name: Checkout repository
@@ -329,6 +330,7 @@ jobs:
           path: dist/now2mix-macos-x86_64.zip
 
   build-macos-arm64:
+    if: false
     runs-on: macos-15
     steps:
       - name: Checkout repository
@@ -401,8 +403,6 @@ jobs:
     needs:
       - build-linux
       - build-windows
-      - build-macos-x86_64
-      - build-macos-arm64
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

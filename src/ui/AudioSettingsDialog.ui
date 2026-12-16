@@ -30,6 +30,12 @@
       <layout class="QVBoxLayout" name="tabGenLayout">
        <item>
         <widget class="QGroupBox" name="groupChannelFormat">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Source Channel Configuration</string>
          </property>
@@ -68,7 +74,7 @@
                <number>100</number>
               </property>
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
              </widget>
             </item>
@@ -90,7 +96,7 @@
           <item row="2" column="0">
            <widget class="QLabel" name="lblDelay">
             <property name="text">
-             <string>Audio Delay (Lip-Sync):</string>
+             <string>Audio Delay (ms):</string>
             </property>
            </widget>
           </item>
@@ -98,9 +104,6 @@
            <layout class="QHBoxLayout" name="delayAfvRow">
             <item>
              <widget class="QSpinBox" name="spinTrackDelayMs">
-              <property name="suffix">
-               <string> ms</string>
-              </property>
               <property name="maximum">
                <number>2000</number>
               </property>
@@ -112,7 +115,7 @@
             <item>
              <spacer name="delayRowSpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>
@@ -129,6 +132,12 @@
        </item>
        <item>
         <widget class="QGroupBox" name="groupRoutingMatrix">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>1</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Main Mixer Crosspoint Matrix (Input Channels -&gt; Main Outputs)</string>
          </property>
@@ -148,7 +157,7 @@
             <item>
              <spacer name="matrixTopSpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+               <enum>Qt::Horizontal</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>
@@ -226,11 +235,17 @@
      </widget>
      <widget class="QWidget" name="tabFilters">
       <attribute name="title">
-       <string>Gate / Compressor / EQ</string>
+       <string>Noise / Gate / Comp / EQ</string>
       </attribute>
       <layout class="QVBoxLayout" name="tabFiltersLayout">
        <item>
         <widget class="QLabel" name="lblDspNotice">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="styleSheet">
           <string notr="true">color: #a1a1aa;</string>
          </property>
@@ -241,6 +256,12 @@
        </item>
        <item>
         <widget class="QGroupBox" name="groupNoiseGate">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Noise Gate</string>
          </property>
@@ -250,27 +271,128 @@
          <property name="checked">
           <bool>false</bool>
          </property>
-         <layout class="QFormLayout" name="gateForm">
+         <layout class="QGridLayout" name="gateGrid">
           <item row="0" column="0">
            <widget class="QLabel" name="lblGateTh">
             <property name="text">
-             <string>Threshold:</string>
+             <string>Close Threshold (dB):</string>
             </property>
            </widget>
           </item>
           <item row="0" column="1">
            <widget class="QSpinBox" name="spinGateThresholdDb">
-            <property name="suffix">
-             <string> dB</string>
-            </property>
             <property name="minimum">
-             <number>-60</number>
+             <number>-80</number>
             </property>
             <property name="maximum">
              <number>-5</number>
             </property>
             <property name="value">
-             <number>-40</number>
+             <number>-32</number>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="2">
+           <widget class="QLabel" name="lblGateOpenTh">
+            <property name="text">
+             <string>Open Threshold (dB):</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="3">
+           <widget class="QSpinBox" name="spinGateOpenThresholdDb">
+            <property name="minimum">
+             <number>-80</number>
+            </property>
+            <property name="maximum">
+             <number>0</number>
+            </property>
+            <property name="value">
+             <number>-26</number>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="lblGateHold">
+            <property name="text">
+             <string>Hold Time (ms):</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QSpinBox" name="spinGateHoldMs">
+            <property name="minimum">
+             <number>0</number>
+            </property>
+            <property name="maximum">
+             <number>1000</number>
+            </property>
+            <property name="singleStep">
+             <number>25</number>
+            </property>
+            <property name="value">
+             <number>150</number>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="groupNoiseReduction">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="title">
+          <string>Noise Reduction (De-Noise)</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="checked">
+          <bool>false</bool>
+         </property>
+         <layout class="QGridLayout" name="nrGrid">
+          <item row="0" column="0">
+           <widget class="QLabel" name="lblNrAmount">
+            <property name="text">
+             <string>Reduction (dB):</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QSpinBox" name="spinNrAmountDb">
+            <property name="minimum">
+             <number>1</number>
+            </property>
+            <property name="maximum">
+             <number>97</number>
+            </property>
+            <property name="value">
+             <number>12</number>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="2">
+           <widget class="QLabel" name="lblNrFloor">
+            <property name="text">
+             <string>Noise Floor (dB):</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="3">
+           <widget class="QSpinBox" name="spinNrFloorDb">
+            <property name="minimum">
+             <number>-80</number>
+            </property>
+            <property name="maximum">
+             <number>-20</number>
+            </property>
+            <property name="value">
+             <number>-50</number>
             </property>
            </widget>
           </item>
@@ -279,6 +401,12 @@
        </item>
        <item>
         <widget class="QGroupBox" name="groupCompressor">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Compressor</string>
          </property>
@@ -292,15 +420,12 @@
           <item row="0" column="0">
            <widget class="QLabel" name="lblCompTh">
             <property name="text">
-             <string>Threshold:</string>
+             <string>Threshold (dB):</string>
             </property>
            </widget>
           </item>
           <item row="0" column="1">
            <widget class="QSpinBox" name="spinCompThresholdDb">
-            <property name="suffix">
-             <string> dB</string>
-            </property>
             <property name="minimum">
              <number>-45</number>
             </property>
@@ -315,15 +440,12 @@
           <item row="1" column="0">
            <widget class="QLabel" name="lblCompRatio">
             <property name="text">
-             <string>Ratio:</string>
+             <string>Ratio (:1):</string>
             </property>
            </widget>
           </item>
           <item row="1" column="1">
            <widget class="QSpinBox" name="spinCompRatio">
-            <property name="suffix">
-             <string>:1</string>
-            </property>
             <property name="minimum">
              <number>2</number>
             </property>
@@ -340,6 +462,12 @@
        </item>
        <item>
         <widget class="QGroupBox" name="groupEq">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
           <string>Equalizer / High-Pass Filter</string>
          </property>
@@ -353,18 +481,12 @@
           <item row="0" column="0">
            <widget class="QLabel" name="lblHpHz">
             <property name="text">
-             <string>High-Pass Cut:</string>
+             <string>High-Pass Cut (Hz):</string>
             </property>
            </widget>
           </item>
           <item row="0" column="1">
            <widget class="QSpinBox" name="spinHighPassHz">
-            <property name="specialValueText">
-             <string>Off</string>
-            </property>
-            <property name="suffix">
-             <string> Hz</string>
-            </property>
             <property name="maximum">
              <number>300</number>
             </property>
@@ -376,15 +498,12 @@
           <item row="0" column="2">
            <widget class="QLabel" name="lblBass">
             <property name="text">
-             <string>Bass (120 Hz):</string>
+             <string>Bass 120 Hz (dB):</string>
             </property>
            </widget>
           </item>
           <item row="0" column="3">
            <widget class="QSpinBox" name="spinBassDb">
-            <property name="suffix">
-             <string> dB</string>
-            </property>
             <property name="minimum">
              <number>-15</number>
             </property>
@@ -396,15 +515,12 @@
           <item row="1" column="0">
            <widget class="QLabel" name="lblMid">
             <property name="text">
-             <string>Mid (1 kHz):</string>
+             <string>Mid 1 kHz (dB):</string>
             </property>
            </widget>
           </item>
           <item row="1" column="1">
            <widget class="QSpinBox" name="spinMidDb">
-            <property name="suffix">
-             <string> dB</string>
-            </property>
             <property name="minimum">
              <number>-15</number>
             </property>
@@ -416,15 +532,12 @@
           <item row="1" column="2">
            <widget class="QLabel" name="lblTreble">
             <property name="text">
-             <string>Treble (6 kHz):</string>
+             <string>Treble 6 kHz (dB):</string>
             </property>
            </widget>
           </item>
           <item row="1" column="3">
            <widget class="QSpinBox" name="spinTrebleDb">
-            <property name="suffix">
-             <string> dB</string>
-            </property>
             <property name="minimum">
              <number>-15</number>
             </property>
@@ -439,7 +552,7 @@
        <item>
         <spacer name="dspSpacer">
          <property name="orientation">
-          <enum>Qt::Orientation::Vertical</enum>
+          <enum>Qt::Vertical</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>

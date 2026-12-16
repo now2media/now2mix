@@ -88,7 +88,7 @@
         <item>
          <widget class="Line" name="headerSep1">
           <property name="orientation">
-           <enum>Qt::Orientation::Vertical</enum>
+           <enum>Qt::Vertical</enum>
           </property>
          </widget>
         </item>
@@ -120,7 +120,7 @@
         <item>
          <widget class="Line" name="headerSep2">
           <property name="orientation">
-           <enum>Qt::Orientation::Vertical</enum>
+           <enum>Qt::Vertical</enum>
           </property>
          </widget>
         </item>
@@ -203,7 +203,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
          <string notr="true">color: #1e293b;</string>
         </property>
         <property name="orientation">
-         <enum>Qt::Orientation::Horizontal</enum>
+         <enum>Qt::Horizontal</enum>
         </property>
        </widget>
       </item>
@@ -275,7 +275,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
         <item>
          <spacer name="toolbarSpacer">
           <property name="orientation">
-           <enum>Qt::Orientation::Horizontal</enum>
+           <enum>Qt::Horizontal</enum>
           </property>
           <property name="sizeHint" stdset="0">
            <size>
@@ -486,6 +486,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
         </item>
         <item>
          <widget class="QGroupBox" name="groupCgTransition">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
           <property name="title">
            <string>IN / OUT Broadcast Animation</string>
           </property>
@@ -529,8 +535,8 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
                <height>26</height>
               </size>
              </property>
-             <property name="suffix">
-              <string> ms</string>
+             <property name="toolTip">
+              <string>Animation Duration (ms)</string>
              </property>
              <property name="minimum">
               <number>100</number>
@@ -587,6 +593,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             </property>
             <item>
              <widget class="QGroupBox" name="groupGeometry">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="title">
                <string>Selected Object Position &amp;&amp; Size</string>
               </property>
@@ -631,16 +643,22 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
                 <widget class="QSpinBox" name="spinItemH"><property name="minimumSize"><size><width>80</width><height>26</height></size></property><property name="minimum"><number>16</number></property><property name="maximum"><number>2160</number></property></widget>
                </item>
                <item row="3" column="0">
-                <widget class="QLabel" name="lblObjOp"><property name="text"><string>Opacity:</string></property></widget>
+                <widget class="QLabel" name="lblObjOp"><property name="text"><string>Opacity (%):</string></property></widget>
                </item>
                <item row="3" column="1" colspan="3">
-                <widget class="QSpinBox" name="spinItemOpacity"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="minimum"><number>0</number></property><property name="maximum"><number>100</number></property><property name="value"><number>100</number></property></widget>
+                <widget class="QSpinBox" name="spinItemOpacity"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="minimum"><number>0</number></property><property name="maximum"><number>100</number></property><property name="value"><number>100</number></property></widget>
                </item>
               </layout>
              </widget>
             </item>
             <item>
              <widget class="QGroupBox" name="groupTextContent">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="title"><string>Text / Crawl Content</string></property>
               <layout class="QVBoxLayout" name="groupTextContentLayout">
                <property name="spacing"><number>6</number></property>
@@ -688,6 +706,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             </item>
             <item>
              <widget class="QGroupBox" name="groupImageAsset">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="title"><string>Embedded Package Image</string></property>
               <layout class="QVBoxLayout" name="groupImageAssetLayout">
                <property name="spacing"><number>6</number></property>
@@ -725,6 +749,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             </item>
             <item>
              <widget class="QGroupBox" name="groupDateTimeProps">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="title"><string>Live Date / Time Format</string></property>
               <layout class="QFormLayout" name="dateTimeForm">
                <property name="leftMargin"><number>8</number></property>
@@ -751,6 +781,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             </item>
             <item>
              <widget class="QGroupBox" name="groupTimerProps">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="title"><string>Live Countdown / Stopwatch</string></property>
               <layout class="QFormLayout" name="timerForm">
                <property name="leftMargin"><number>8</number></property>
@@ -776,12 +812,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
                  <item><property name="text"><string>mmm:ss (90:00+)</string></property></item>
                 </widget>
                </item>
-               <item row="2" column="0"><widget class="QLabel" name="lblTmrStart"><property name="text"><string>Initial:</string></property></widget></item>
+               <item row="2" column="0"><widget class="QLabel" name="lblTmrStart"><property name="text"><string>Initial (m / s):</string></property></widget></item>
                <item row="2" column="1">
                 <layout class="QHBoxLayout" name="tmrInitRow">
                  <property name="spacing"><number>6</number></property>
-                 <item><widget class="QSpinBox" name="spinTimerMin"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="suffix"><string> m</string></property><property name="maximum"><number>999</number></property><property name="value"><number>5</number></property></widget></item>
-                 <item><widget class="QSpinBox" name="spinTimerSec"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="suffix"><string> s</string></property><property name="maximum"><number>59</number></property><property name="value"><number>0</number></property></widget></item>
+                 <item><widget class="QSpinBox" name="spinTimerMin"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="maximum"><number>999</number></property><property name="value"><number>5</number></property></widget></item>
+                 <item><widget class="QSpinBox" name="spinTimerSec"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="maximum"><number>59</number></property><property name="value"><number>0</number></property></widget></item>
                 </layout>
                </item>
                <item row="3" column="0"><widget class="QLabel" name="lblTmrCtrl"><property name="text"><string>Control:</string></property></widget></item>
@@ -797,6 +833,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             </item>
             <item>
              <widget class="QGroupBox" name="groupTypography">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="title">
                <string>Font &amp;&amp; Typography</string>
               </property>
@@ -828,13 +870,19 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
                <item row="3" column="1"><widget class="QSpinBox" name="spinOutlineWidth"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>24</number></property></widget></item>
                <item row="3" column="2" colspan="2"><widget class="QPushButton" name="btnOutlineColor"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="text"><string>#000000</string></property></widget></item>
                <item row="4" column="0" colspan="2"><widget class="QCheckBox" name="chkAutoShrink"><property name="text"><string>Auto-Fit Text</string></property><property name="checked"><bool>true</bool></property></widget></item>
-               <item row="4" column="2"><widget class="QLabel" name="lblTxtSh"><property name="text"><string>Shadow:</string></property></widget></item>
-               <item row="4" column="3"><widget class="QSpinBox" name="spinTextShadow"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="maximum"><number>100</number></property><property name="value"><number>50</number></property></widget></item>
+               <item row="4" column="2"><widget class="QLabel" name="lblTxtSh"><property name="text"><string>Shadow (%):</string></property></widget></item>
+               <item row="4" column="3"><widget class="QSpinBox" name="spinTextShadow"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>100</number></property><property name="value"><number>50</number></property></widget></item>
               </layout>
              </widget>
             </item>
             <item>
              <widget class="QGroupBox" name="groupBoxStyle">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="title">
                <string>Box / Background &amp;&amp; Border</string>
               </property>
@@ -847,8 +895,8 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
                <property name="verticalSpacing"><number>6</number></property>
                <item row="0" column="0"><widget class="QLabel" name="lblFill"><property name="text"><string>Fill:</string></property></widget></item>
                <item row="0" column="1"><widget class="QPushButton" name="btnFillColor"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="text"><string>#0F172A</string></property></widget></item>
-               <item row="0" column="2"><widget class="QLabel" name="lblBgAlpha"><property name="text"><string>Fill α:</string></property></widget></item>
-               <item row="0" column="3"><widget class="QSpinBox" name="spinBgAlpha"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="maximum"><number>100</number></property><property name="value"><number>90</number></property></widget></item>
+               <item row="0" column="2"><widget class="QLabel" name="lblBgAlpha"><property name="text"><string>Fill α (%):</string></property></widget></item>
+               <item row="0" column="3"><widget class="QSpinBox" name="spinBgAlpha"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>100</number></property><property name="value"><number>90</number></property></widget></item>
                <item row="1" column="0"><widget class="QLabel" name="lblGrad"><property name="text"><string>Grad:</string></property></widget></item>
                <item row="1" column="1" colspan="2">
                 <widget class="QComboBox" name="comboGradientMode">
@@ -859,12 +907,12 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
                 </widget>
                </item>
                <item row="1" column="3"><widget class="QPushButton" name="btnGradColor2"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="text"><string>#1E3A8A</string></property></widget></item>
-               <item row="2" column="0"><widget class="QLabel" name="lblRad"><property name="text"><string>Radius:</string></property></widget></item>
-               <item row="2" column="1"><widget class="QSpinBox" name="spinRadius"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> px</string></property><property name="maximum"><number>100</number></property><property name="value"><number>8</number></property></widget></item>
-               <item row="2" column="2"><widget class="QLabel" name="lblBoxSh"><property name="text"><string>Shadow:</string></property></widget></item>
-               <item row="2" column="3"><widget class="QSpinBox" name="spinBoxShadow"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> %</string></property><property name="maximum"><number>100</number></property><property name="value"><number>40</number></property></widget></item>
-               <item row="3" column="0"><widget class="QLabel" name="lblBdr"><property name="text"><string>Border:</string></property></widget></item>
-               <item row="3" column="1"><widget class="QSpinBox" name="spinBorderWidth"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="suffix"><string> px</string></property><property name="maximum"><number>40</number></property></widget></item>
+               <item row="2" column="0"><widget class="QLabel" name="lblRad"><property name="text"><string>Radius (px):</string></property></widget></item>
+               <item row="2" column="1"><widget class="QSpinBox" name="spinRadius"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>100</number></property><property name="value"><number>8</number></property></widget></item>
+               <item row="2" column="2"><widget class="QLabel" name="lblBoxSh"><property name="text"><string>Shadow (%):</string></property></widget></item>
+               <item row="2" column="3"><widget class="QSpinBox" name="spinBoxShadow"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>100</number></property><property name="value"><number>40</number></property></widget></item>
+               <item row="3" column="0"><widget class="QLabel" name="lblBdr"><property name="text"><string>Border (px):</string></property></widget></item>
+               <item row="3" column="1"><widget class="QSpinBox" name="spinBorderWidth"><property name="minimumSize"><size><width>88</width><height>26</height></size></property><property name="maximum"><number>40</number></property></widget></item>
                <item row="3" column="2" colspan="2"><widget class="QPushButton" name="btnBorderColor"><property name="minimumSize"><size><width>0</width><height>26</height></size></property><property name="text"><string>#38BDF8</string></property></widget></item>
               </layout>
              </widget>
@@ -872,7 +920,7 @@ QPushButton:hover { background-color: #b91c1c; border-color: #f87171; color: #ff
             <item>
              <spacer name="inspectorBottomSpacer">
               <property name="orientation">
-               <enum>Qt::Orientation::Vertical</enum>
+               <enum>Qt::Vertical</enum>
               </property>
               <property name="sizeHint" stdset="0">
                <size>

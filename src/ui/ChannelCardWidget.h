@@ -1,6 +1,7 @@
 #ifndef CHANNELCARDWIDGET_H
 #define CHANNELCARDWIDGET_H
 
+#include <QColor>
 #include <QFrame>
 #include <QPoint>
 #include <array>
@@ -78,6 +79,7 @@ private:
     bool canAcceptCardReorder(const class QMimeData *mime) const;
     void updateDropIndicatorFromLocalX(int localX);
     void clearDropIndicator();
+    void refreshAudioMuteButton();
 
     Ui::ChannelCardWidget *ui;
     BroadcastEngine *m_engine = nullptr;
@@ -93,6 +95,10 @@ private:
     bool m_dragArmed = false;
     QPoint m_dragStartGlobalPos;
     int m_dropIndicatorSide = 0;
+    int m_lastActiveAudioMode = -1;
+    QColor m_cardBgColor{QStringLiteral("#151821")};
+    QColor m_cardBorderColor{QStringLiteral("#2a2f3d")};
+    bool m_cardCollapsedStyle = false;
 };
 
 #endif // CHANNELCARDWIDGET_H
