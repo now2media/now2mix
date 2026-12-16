@@ -58,15 +58,15 @@ Official precompiled portable builds on GitHub Releases are **officially signed 
 
 ---
 
-## What's New in 0.1.6
+## What's New in 0.1.7
 
-- **Configurable Multiview Designer:** Added a dedicated Multiview tab in Output Settings with 4/10/20/34-View presets, PVW/PGM screen placement and swap controls, and per-window source routing.
-- **10 Built-in Lower-Third GFX Templates:** Added 10 distinct broadcast Lower-Third `.gfxs` templates with preview thumbnails in `templates/gfx/`, bundled automatically on Linux, Windows, and macOS.
-- **Visual GFX Editing in CG Designer:** Added an **Edit** button inside the GFX Editor tab to open `.gfxs` graphics directly in CG Designer with live sync back to the channel.
-- **Fullscreen Designers:** Enabled maximize and fullscreen modes for **CG Designer** and **Mixer Layers** dialogs.
-- **Input Position / PiP & Bidirectional Merge:** Added a dedicated Position / PiP tab with quick presets, crop, border, corner radius, and an interactive live preview canvas (drag and corner resize), plus smooth bidirectional **Merge** transitions between PiP overlays (or Scene sub-layers) and fullscreen.
-- **Ubuntu 22.04 LTS & Broader Linux Compatibility:** Linux release packages are now built against Ubuntu 22.04 LTS (`GLIBC 2.35`) without bundling host GLIBC libraries so `.deb` and portable bundles run cleanly across Ubuntu 22.04+, Debian 12+, Fedora, and Arch.
-- **Streamlined KJ & Output Workflow:** Restricted GFX and CG (KJ) inputs to overlay/DSK layers (removing PVW/CUT/AUTO clutter), clarified Outputs start/stop controls and red/green status indicators, fixed quick Add Input selection, duplicate title bar painting, and session autosave on exit.
+- **OS Sound Card & Microphone Inputs (`LAudioSource`):** Added native cross-platform OS audio device, microphone, and line-in capture directly inside Audio Input with live resampling and channel selection.
+- **Noise Reduction & Dual-Threshold Noise Gate:** Added real-time FFT Noise Reduction (`afftdn`) and dual-threshold hysteresis Noise Gate (separate Close Threshold, Open Threshold, and Hold Time) to per-channel Audio Settings.
+- **Live Resource Telemetry:** Added real-time process CPU, GPU, and RAM usage readouts in the bottom status bar across Linux, Windows, and macOS.
+- **Redesigned Input Cards:** Added flush top-left input number badges matching collapsed cards, moved the remove button to the top-right header, added per-card audio mute toggles, removed redundant PVW button and OV label, and aligned CUT/AUTO left with audio/settings/mute right.
+- **GPU Pipeline & Preview Efficiency (`now2sdk 0.2.6`):** Zero-copy shared OpenGL textures from `LMixer` to Qt `LPreview`, hardware video decoding (`CUDA`/`VAAPI`/`D3D11VA`/`VideoToolbox`), adaptive window-sized preview upload scaling, and VTP 2.0 discovery/transport fixes.
+- **UI Polish & Qt 6.2 Compatibility:** Fixed vertical spacer alignment across all settings dialogs on Ubuntu 22.04 (Qt 6.2 `uic`) and removed non-numeric unit suffixes from spinboxes for cleaner numeric editing.
+- **Release Note:** Version `0.1.7` ships for Linux x86_64 and Windows x64 (`now2sdk 0.2.6`); macOS packages remain available on `v0.1.6`.
 
 ---
 
@@ -114,7 +114,7 @@ Compose rich picture-in-picture, split-screen, and graphic scenes directly on a 
 
 ### 5. Full Crosspoint Matrix & Per-Input Audio DSP
 - Interactive **Crosspoint Routing Matrix** (`In 1..16 -> Main Out 1..16`) for routing any embedded track to any output channel.
-- Input Trim gain, **Lip-Sync Audio Delay (ms)**, per-channel fader controls with pair linking, and **Gate / Compressor / EQ** processing.
+- Input Trim gain, **Lip-Sync Audio Delay (ms)**, per-channel fader controls with pair linking, and **Noise Reduction / Dual-Threshold Gate / Compressor / EQ** processing.
 
 ![Audio Crosspoint Matrix](now2mix-image/9.png)
 
@@ -167,11 +167,11 @@ cd now2mix
 
 ### Step 2 — Download and Place `now2sdk`
 1. Download the latest **now2sdk** archive (Linux and/or Windows x64) from **[https://sdk.now2media.com](https://sdk.now2media.com)**.
-2. Extract the downloaded files directly into the `SDK/` (Linux) and/or `win_SDK/` (Windows x64) directories at the root of the repository:
+2. Extract the downloaded files directly into the `linux_SDK/` (Linux) and/or `win_SDK/` (Windows x64) directories at the root of the repository:
 
 ```text
 now2mix/
-├── SDK/                  <-- Linux now2sdk package goes here
+├── linux_SDK/            <-- Linux now2sdk package goes here
 │   ├── header/               (now2sdk.h, LSwitcher.h, LMultiview.h, ...)
 │   ├── libnow2sdk.so
 │   ├── libnow2sdk_qt.so

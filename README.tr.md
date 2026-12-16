@@ -34,15 +34,15 @@ GitHub Releases üzerindeki resmi derlenmiş paketler **now2media tarafından li
 
 ---
 
-## 0.1.6 Yenilikleri
+## 0.1.7 Yenilikleri
 
-- **Özelleştirilebilir Multiview Sekmesi:** Çıkış Ayarları içinde 4/10/20/34 pencere düzeni seçimi, PVW/PGM konum ve yer değiştirme kontrolleri ile her pencere için ayrı kaynak atama özelliği eklendi.
-- **10 Adet Hazır Lower-Third GFX Şablonu:** `templates/gfx/` altında önizleme görselleriyle birlikte birbirinden farklı 10 adet yayın KJ (`.gfxs`) şablonu eklendi ve Linux, Windows ve macOS çıktı paketlerine otomatik kopyalanması sağlandı.
-- **CG Designer ile GFX Düzenleme:** GFX Editor sekmesine eklenen **Edit** butonuyla `.gfxs` grafiklerinin CG Designer üzerinde görsel olarak düzenlenip canlı olarak kanala aktarılması sağlandı.
-- **Tam Ekran Tasarım Pencereleri:** **CG Designer** ve **Mixer Layers** pencereleri için büyütme ve tam ekran desteği açıldı.
-- **Giriş Konumlandırma (PiP) ve Çift Yönlü Merge Geçişi:** Giriş ayarlarına hazır şablonlar, kırpma, kenarlık, köşe yuvarlama ve sürükleyip boyutlandırılabilen canlı önizleme tuvali içeren **Position / PiP** sekmesi ile PiP overlay (veya sahne katmanı) ve tam ekran arasında çift yönlü animasyonlu **Merge** geçişi eklendi.
-- **Ubuntu 22.04 LTS ve Geniş Linux Uyumluluğu:** Linux dağıtım paketleri artık Ubuntu 22.04 LTS (`GLIBC 2.35`) üzerinde sistem GLIBC kütüphaneleri paketlenmeden derleniyor; `.deb` ve taşınabilir paketler Ubuntu 22.04+, Debian 12+, Fedora ve Arch sistemlerde sorunsuz çalışıyor.
-- **KJ ve Çıkış İyileştirmeleri:** KJ (GFX/CG) girişlerinin PVW/PGM switcher hattına gönderilmesi kapatılıp yalnızca DSK/Overlay olarak kullanılması sağlandı; Outputs sekmesindeki başlatma/durdurma ve durum LED'leri sadeleştirildi; Add Input hızlı menü ilk satırı, başlık çubuğu ve çıkışta ayar kaydetme hataları giderildi.
+- **Sistem Ses Kartı ve Mikrofon Girişleri (`LAudioSource`):** Canlı örnekleme hızı dönüşümü ve kanal seçimiyle doğrudan Audio Input sekmesinden Linux, Windows ve macOS ses kartı, mikrofon ve line-in yakalama desteği eklendi.
+- **Parazit Azaltma (Noise Reduction) ve Çift Eşikli Noise Gate:** Giriş Ses Ayarlarına gerçek zamanlı FFT gürültü azaltma (`afftdn`) ile ayrı Close Threshold, Open Threshold ve Hold Time kontrollü histerezis Noise Gate eklendi.
+- **Canlı Kaynak Kullanımı Göstergesi:** Alt durum çubuğuna Linux, Windows ve macOS için gerçek zamanlı işlemci (CPU), GPU ve RAM kullanım bilgisi eklendi.
+- **Yenilenen Giriş Kartları:** Geniş kartlarda da sol üstte giriş sıra numarası etiketi eklendi, silme butonu sağ üst başlığa taşındı, kart üzerine ses susturma (Mute) butonu eklendi, PVW butonu ile OV etiketi kaldırıldı ve CUT/AUTO sola, ses/ayar/mute butonları sağa hizalandı.
+- **GPU Hattı ve Önizleme Verimliliği (`now2sdk 0.2.6`):** `LMixer`'dan Qt `LPreview`'e sıfır kopyalı paylaşımlı OpenGL doku aktarımı, donanımsal video çözme (`CUDA`/`VAAPI`/`D3D11VA`/`VideoToolbox`), pencere boyutuna uyarlanan önizleme yükleme ve VTP 2.0 keşif/aktarım iyileştirmeleri eklendi.
+- **Arayüz ve Qt 6.2 Uyumu:** Ubuntu 22.04 (`Qt 6.2 uic`) üzerindeki tüm ayar pencerelerinde dikey hizalama düzeltildi ve spin kutularındaki birim sonekleri kaldırılarak yalnızca sayısal giriş bırakıldı.
+- **Sürüm Notu:** `0.1.7` sürümü Linux x86_64 ve Windows x64 (`now2sdk 0.2.6`) için yayınlanır; macOS paketleri `v0.1.6` sürümünde kalır.
 
 ---
 
@@ -90,7 +90,7 @@ Bir Mixer Sahnesi içinde GPU hızlandırmalı alfa tuval üzerinde en fazla 10 
 
 ### 5. Crosspoint Ses Matrisi ve Giriş Bazlı DSP
 - Herhangi bir gömülü giriş ses kanalını (`In 1..16`) ana mikserin dilediğiniz çıkış kanalına (`Main Out 1..16`) yönlendirebileceğiniz etkileşimli **Crosspoint Matrisi**.
-- Giriş Trim kazancı, **Dudak Senkronizasyonu için Ses Gecikmesi (Lip-Sync ms)**, kanal bazlı fader tablosu ve **Gate / Compressor / EQ** işlemcileri.
+- Giriş Trim kazancı, **Dudak Senkronizasyonu için Ses Gecikmesi (Lip-Sync ms)**, kanal bazlı fader tablosu ve **Noise Reduction / Çift Eşikli Gate / Compressor / EQ** işlemcileri.
 
 ![Ses Crosspoint Matrisi](now2mix-image/9.png)
 
@@ -143,11 +143,11 @@ cd now2mix
 
 ### Adım 2 — `now2sdk` Paketini İndirin ve Kopyalayın
 1. **[https://sdk.now2media.com](https://sdk.now2media.com)** adresinden hedef platformunuza uygun güncel **now2sdk** arşivini (Linux ve/veya Windows x64) indirin.
-2. İndirdiğiniz dosyaları proje kök dizininde hazır bulunan `SDK/` (Linux) ve/veya `win_SDK/` (Windows x64) klasörlerinin içine koyun:
+2. İndirdiğiniz dosyaları proje kök dizininde hazır bulunan `linux_SDK/` (Linux) ve/veya `win_SDK/` (Windows x64) klasörlerinin içine koyun:
 
 ```text
 now2mix/
-├── SDK/                  <-- Linux now2sdk dosyalarını buraya koyun
+├── linux_SDK/            <-- Linux now2sdk dosyalarını buraya koyun
 │   ├── header/               (now2sdk.h, LSwitcher.h, LMultiview.h, ...)
 │   ├── libnow2sdk.so
 │   ├── libnow2sdk_qt.so
